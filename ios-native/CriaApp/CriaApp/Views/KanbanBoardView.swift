@@ -175,7 +175,7 @@ struct KanbanBoardView: View {
         .environment(\.commentCounts, commentCounts)
         .task(id: view.localId) {
             let counts = await services.tableCommentCounts(projectLocalId: view.projectLocalId, viewLocalId: nil).counts
-            if !Task.isCancelled { commentCounts = counts }
+            if !Task.isCancelled, counts != commentCounts { commentCounts = counts }
         }
         #endif
         .errorHaptic(failure)

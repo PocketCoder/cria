@@ -6,6 +6,7 @@ final class TableExtrasTests: XCTestCase {
     override func setUp() {
         super.setUp()
         ExpandSupport.shared.reset()
+        ServerCommentCounts.shared.reset()
     }
 
     private func creatorJSON(id: Int, creator: String) -> String {
@@ -119,6 +120,18 @@ final class TableExtrasTests: XCTestCase {
         let query = server.requests.first?.url?.query ?? ""
         XCTAssertTrue(query.contains("expand=comment_count"), query)
         XCTAssertTrue(query.contains("page=1"), query)
+    }
+
+    func testServerCountsAreReusedWithinASyncInterval() async throws {
+        let (store, project) = try seededStore()
+        let server = StubServer()
+        server.json("GET /projects/1/views/13/tasks", #"[{"id": 1, "comment_count": 3}]"#)
+        let client = api(server)
+        _ = await TableCommentCounts.load(api: client, store: store, projectLocalId: project, viewLocalId: nil)
+        let second = await TableCommentCounts.load(api: client, store: store, projectLocalId: project, viewLocalId: nil)
+
+        XCTAssertEqual(second, TableCommentCounts(counts: [1: 3, 2: 1], fromServer: true))
+        XCTAssertEqual(server.requests.count, 1, "the second open reuses the first read")
     }
 
     func testRejectedExpandFallsBackToLocalCountsAndIsNotRetried() async throws {

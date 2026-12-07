@@ -51,9 +51,13 @@ final class AIStatus {
     private(set) var isOfferable = false
     private(set) var reason: String?
 
+    /// Called on every task, quick-add and settings open. Writing an unchanged value still invalidates every view
+    /// that reads it, so only a change is written.
     func refresh() async {
-        reason = await features.unavailableReason()
-        isOfferable = AIFeatures.isOfferable(reason: reason)
+        let next = await features.unavailableReason()
+        if next != reason { reason = next }
+        let offerable = AIFeatures.isOfferable(reason: next)
+        if offerable != isOfferable { isOfferable = offerable }
     }
 
     /// Text for the button's disabled state, nil when ready to run.

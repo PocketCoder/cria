@@ -177,7 +177,7 @@ struct TableViewScreen: View {
     private func loadCommentCounts() async {
         guard showsComments else { return }
         let result = await services.tableCommentCounts(projectLocalId: projectLocalId, viewLocalId: viewLocalId)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, result.counts != commentCounts else { return }
         commentCounts = result.counts
     }
 

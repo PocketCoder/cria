@@ -166,7 +166,7 @@ struct ProjectListView: View {
         .environment(\.commentCounts, commentCounts)
         .task(id: projectLocalId) {
             let counts = await services.tableCommentCounts(projectLocalId: projectLocalId, viewLocalId: nil).counts
-            if !Task.isCancelled { commentCounts = counts }
+            if !Task.isCancelled, counts != commentCounts { commentCounts = counts }
         }
         #endif
         .publishesTaskOrder(openSections.flatMap { rows($0.items).map(\.id) } + rows(doneItems).map(\.id))

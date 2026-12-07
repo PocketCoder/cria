@@ -25,6 +25,11 @@ public struct TableCommentCounts: Equatable, Sendable {
               let base = await api.serverBase(), !ExpandSupport.shared.isUnsupported(base) else {
             return TableCommentCounts(counts: local)
         }
+        let key = "\(base)|\(route.project)|\(route.view)"
+        // Every List, Kanban and Table open asks; one read per sync interval serves them all.
+        if let cached = ServerCommentCounts.shared.fresh(key) {
+            return TableCommentCounts(counts: local.merging(cached) { $1 }, fromServer: true)
+        }
         let raws: [Data]
         do {
             raws = try await api.fetchAllPages(
@@ -36,13 +41,14 @@ public struct TableCommentCounts: Equatable, Sendable {
         } catch {
             return TableCommentCounts(counts: local)
         }
-        var counts = local
+        var server: [Int: Int] = [:]
         for raw in raws {
             guard let item = try? JSONDecoder().decode(CountedTask.self, from: raw) else { continue }
             // A server that ignores the expand sends no count: keep what is known locally rather than claim zero.
-            if let count = item.commentCount { counts[item.id] = count }
+            if let count = item.commentCount { server[item.id] = count }
         }
-        return TableCommentCounts(counts: counts, fromServer: true)
+        ServerCommentCounts.shared.store(server, for: key)
+        return TableCommentCounts(counts: local.merging(server) { $1 }, fromServer: true)
     }
 }
 
@@ -55,6 +61,29 @@ private struct CountedTask: Decodable {
         case id
         case commentCount = "comment_count"
     }
+}
+
+/// The last server counts per project view, reused for one sync interval so switching views does not re-read every
+/// task. Local comment rows are merged in on each read, so a comment written here still shows at once.
+final class ServerCommentCounts: @unchecked Sendable {
+    static let shared = ServerCommentCounts()
+    /// The sync poll's period: counts are never older than the data they sit beside.
+    static let maxAge: TimeInterval = 60
+    private let lock = NSLock()
+    private var entries: [String: (counts: [Int: Int], at: Date)] = [:]
+
+    func fresh(_ key: String, now: Date = Date()) -> [Int: Int]? {
+        lock.withLock {
+            guard let entry = entries[key], now.timeIntervalSince(entry.at) < Self.maxAge else { return nil }
+            return entry.counts
+        }
+    }
+
+    func store(_ counts: [Int: Int], for key: String, now: Date = Date()) {
+        lock.withLock { entries[key] = (counts, now) }
+    }
+
+    func reset() { lock.withLock { entries = [:] } }
 }
 
 /// Servers that rejected `expand=comment_count` this session, so the table does not ask them again.
