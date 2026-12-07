@@ -105,6 +105,10 @@ struct ProjectScreen: View {
     var body: some View {
         content
             .navigationTitle(live.value.project?.title ?? title)
+            #if os(macOS)
+            // `MacProjectHeader` shows the title in the content, as Today and Upcoming do.
+            .macHidesWindowTitle()
+            #endif
             .navigationBarTitleDisplayMode(.large)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let project = live.value.project, project.isArchived {

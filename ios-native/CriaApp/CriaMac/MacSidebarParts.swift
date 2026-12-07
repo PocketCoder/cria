@@ -89,7 +89,27 @@ struct MacSidebarRowState: ViewModifier {
             .simultaneousGesture(TapGesture().onEnded {
                 if let destination { select(destination) }
             })
+            // One element per row (title and count) whose press selects it: the tap gesture alone reaches neither
+            // VoiceOver nor Full Keyboard Access.
+            // A row with no destination is a Button already and keeps its own press.
+            .modifier(SidebarRowPress(destination: destination, select: select))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct SidebarRowPress: ViewModifier {
+    let destination: MacSelection?
+    let select: @MainActor (MacSelection) -> Void
+
+    func body(content: Content) -> some View {
+        if let destination {
+            content
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { select(destination) }
+        } else {
+            content
+        }
     }
 }
 

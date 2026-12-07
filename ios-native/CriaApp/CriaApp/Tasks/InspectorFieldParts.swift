@@ -62,7 +62,10 @@ struct InspectorPopUp<Content: View>: View {
         } label: {
             InspectorPopUpLabel(text: text, tint: tint)
         }
-        .menuStyle(.borderlessButton)
+        // `.borderlessButton` redraws the label its own way (no fill, chevron first), so these rows looked unlike the
+        // Button-backed ones (Start, End, Colour) beside them. A plain button menu draws the label as given.
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .macPointer()
         .menuIndicator(.hidden)
         .fixedSize()

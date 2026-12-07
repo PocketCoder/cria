@@ -145,7 +145,8 @@ struct GanttTray: View {
                     ForEach(nodes, id: \.taskLocalId) { node in chip(node) }
                 }
             }
-            .scrollIndicators(.hidden)
+            // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
+            .scrollIndicators(Theme.horizontalScrollIndicators)
             .scrollClipDisabled()
         }
         .padding(.horizontal, 16)

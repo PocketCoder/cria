@@ -36,11 +36,17 @@ struct WeekStrip: View {
         Button {
             expanded.toggle()
         } label: {
-            Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                .font(Theme.caption.weight(.semibold))
-                .foregroundStyle(Color(.mutedForeground))
-                .frame(maxWidth: .infinity, minHeight: 24)
-                .contentShape(Rectangle())
+            HStack(spacing: 4) {
+                #if os(macOS)
+                // A bare chevron centred under seven days sits under Thursday and reads as that day's marker.
+                Text(expanded ? "Show week" : "Show month")
+                #endif
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+            }
+            .font(Theme.caption.weight(.semibold))
+            .foregroundStyle(Color(.mutedForeground))
+            .frame(maxWidth: .infinity, minHeight: 24)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .macPointer()

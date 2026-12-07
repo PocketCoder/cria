@@ -150,7 +150,8 @@ struct KanbanBoardView: View {
         }
         .contentMargins(.horizontal, 16, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
-        .scrollIndicators(.hidden)
+        // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
+        .scrollIndicators(Theme.horizontalScrollIndicators)
         .animation(.snappy(duration: 0.25), value: dragging)
         .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in endStaleDrag() })
         .background(Color(.grouped))

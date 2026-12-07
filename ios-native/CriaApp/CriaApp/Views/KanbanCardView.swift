@@ -157,7 +157,10 @@ struct KanbanCardView: View {
         .accessibilityLabel(spokenLabel)
         .accessibilityValue(task.done ? "Done" : "")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { navigation?.state.push(.task(task.localId)) }
+        // The Mac opens cards through `taskOpener` and has no navigation stack, so pressing must go the same way.
+        .accessibilityAction {
+            if let openTask { openTask(task.localId) } else { navigation?.state.push(.task(task.localId)) }
+        }
         // Dragging is not available to VoiceOver, so each column is also an action on the card.
         .accessibilityActions {
             Button(task.done ? "Mark not done" : "Mark done") {

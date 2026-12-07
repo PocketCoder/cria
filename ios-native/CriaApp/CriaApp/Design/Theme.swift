@@ -59,6 +59,15 @@ extension Color {
 enum Theme {
     static let brandFont = "Onest-Bold"
 
+    /// Sideways scrollers (board columns, undated Gantt chips): hidden on iOS, the system's own on the Mac.
+    static var horizontalScrollIndicators: ScrollIndicatorVisibility {
+        #if os(macOS)
+        .automatic
+        #else
+        .hidden
+        #endif
+    }
+
     static let rowTitle = Font.body
     static let rowSubtitle = Font.subheadline
     static let headline = Font.headline
