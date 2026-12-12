@@ -143,7 +143,7 @@ final class AppModel {
             LocalDataWipe.forgetAccount()
             wipeError = nil
         } catch {
-            wipeError = String(describing: error)
+            wipeError = ErrorMessage.text(for: error)
         }
     }
 
@@ -191,7 +191,7 @@ final class AppModel {
             Task { await built.start() }
         } catch {
             launchLog.error("services: failed: \(String(describing: error), privacy: .public)")
-            startupError = String(describing: error)
+            startupError = ErrorMessage.text(for: error)
         }
     }
 }

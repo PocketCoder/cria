@@ -125,7 +125,7 @@ private struct TaskSelectionHost: ViewModifier {
             try undo.deleteTask(localId: id, title: task.title)
             selection.stop()
         } catch {
-            selection.failure = String(describing: error)
+            selection.failure = ErrorMessage.text(for: error)
             selection.stop()
         }
     }

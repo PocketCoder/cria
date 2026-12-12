@@ -130,7 +130,7 @@ struct LabelEditorSheet: View {
         } catch LabelEditError.emptyTitle {
             errorMessage = "A label needs a title."
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 }

@@ -158,7 +158,7 @@ struct AssigneePickerSheet: View {
             results = []
             failure = isOfflineError(error)
                 ? "You're offline. Searching for people needs a connection."
-                : String(describing: error)
+                : ErrorMessage.text(for: error)
         }
         searched = trimmed
     }

@@ -110,7 +110,7 @@ struct TaskMacMenuItems: View {
         do {
             try undo.updateTask(services, localId: task.localId, patch: patch)
         } catch {
-            onFailure(String(describing: error))
+            onFailure(ErrorMessage.text(for: error))
         }
     }
 }

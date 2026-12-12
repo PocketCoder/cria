@@ -37,7 +37,7 @@ struct TeamsView: View {
             teams = try await services.api.teams()
             errorMessage = nil
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 
@@ -49,7 +49,7 @@ struct TeamsView: View {
             _ = try await services.api.createTeam(name: name)
             await load()
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 }
@@ -146,7 +146,7 @@ struct TeamDetailView: View {
                 try await action()
                 errorMessage = nil
             } catch {
-                errorMessage = String(describing: error)
+                errorMessage = ErrorMessage.text(for: error)
             }
             await load()
         }

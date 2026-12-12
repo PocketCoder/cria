@@ -95,7 +95,7 @@ struct ProjectListAddRow: View {
                 taskLocalId: task.localId, viewLocalId: column.viewLocalId, bucketLocalId: column.bucketLocalId
             )
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

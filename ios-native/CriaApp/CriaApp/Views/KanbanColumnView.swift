@@ -300,7 +300,7 @@ extension KanbanColumnView {
                 try services.store.deleteTask(localId: task.localId)
             }
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 
@@ -320,7 +320,7 @@ extension KanbanColumnView {
                 taskLocalId: task.localId, viewLocalId: view.localId, bucketLocalId: column.bucket.localId
             )
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }
@@ -349,7 +349,7 @@ extension KanbanColumnView {
         do {
             try services.store.deleteBucket(localId: column.bucket.localId)
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

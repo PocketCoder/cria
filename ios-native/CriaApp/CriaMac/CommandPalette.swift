@@ -235,7 +235,7 @@ struct CommandPalette: View {
             failure = nil
             if playsSound { CompletionSound.play(preferences.custom.completionTone) }
         } catch {
-            failure = "Could not complete the task: \(error)"
+            failure = "Could not complete the task: \(ErrorMessage.text(for: error))"
         }
         Task { await findTasks(query) }
     }

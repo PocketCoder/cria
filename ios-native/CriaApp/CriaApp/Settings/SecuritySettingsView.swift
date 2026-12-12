@@ -103,7 +103,7 @@ private struct EmailSections: View {
             newEmail = ""
             password = ""
         } catch {
-            message = String(describing: error)
+            message = ErrorMessage.text(for: error)
             succeeded = false
         }
     }
@@ -232,7 +232,7 @@ private struct TotpSections: View {
             phase = .enrolling
             if let data = try? await services.api.totpQRCode() { qrImage = PlatformImage(data: data) }
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 
@@ -245,7 +245,7 @@ private struct TotpSections: View {
             passcode = ""
             needsSignIn = true
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 
@@ -258,7 +258,7 @@ private struct TotpSections: View {
             disabling = false
             disablePassword = ""
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 

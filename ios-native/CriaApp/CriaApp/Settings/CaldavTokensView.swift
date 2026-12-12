@@ -116,7 +116,7 @@ struct CaldavTokensView: View {
             tokens = try await services.api.caldavTokens()
             errorMessage = nil
         } catch {
-            errorMessage = "Couldn\u{2019}t load CalDAV tokens: \(error)"
+            errorMessage = "Couldn\u{2019}t load CalDAV tokens: \(ErrorMessage.text(for: error))"
         }
         loaded = true
     }
@@ -150,7 +150,7 @@ struct CaldavTokensView: View {
             errorMessage = nil
             await load()
         } catch {
-            errorMessage = "Couldn\u{2019}t create a token: \(error)"
+            errorMessage = "Couldn\u{2019}t create a token: \(ErrorMessage.text(for: error))"
         }
     }
 
@@ -160,7 +160,7 @@ struct CaldavTokensView: View {
             errorMessage = nil
             await load()
         } catch {
-            errorMessage = "Couldn\u{2019}t delete the token: \(error)"
+            errorMessage = "Couldn\u{2019}t delete the token: \(ErrorMessage.text(for: error))"
         }
     }
 }

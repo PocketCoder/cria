@@ -185,7 +185,7 @@ struct ProjectSharingSheet: View {
             frontendURL = try? await services.api.info().frontendURL
             serverURL = await services.api.serverBase() ?? ""
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 
@@ -197,7 +197,7 @@ struct ProjectSharingSheet: View {
             do {
                 try await action()
             } catch {
-                failure = String(describing: error)
+                failure = ErrorMessage.text(for: error)
             }
             await load()
             if let failure { errorMessage = failure }

@@ -13,6 +13,7 @@ struct ShellView: View {
     @State private var conflictPrompt = ConflictPrompt()
     @State private var undoCenter = UndoCenter()
     @State private var inbox = NotificationInbox()
+    @State private var firstSync = FirstSyncGate()
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no account, so no notifications to poll.
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
@@ -45,6 +46,7 @@ struct ShellView: View {
             .environment(navigation)
             .environment(undoCenter)
             .environment(inbox)
+            .environment(firstSync)
             .tint(Color(.primary))
             .onChange(of: pendingURL) { _, _ in openPendingURL() }
             .task {
@@ -53,6 +55,7 @@ struct ShellView: View {
                 openPendingURL()
             }
             .task { await counts.run() }
+            .task { await firstSync.run(services) }
             .onChange(of: custom.barTabs) { _, tabs in
                 if !tabs.contains(navigation.state.selected) { navigation.state.selected = custom.launchTab }
             }

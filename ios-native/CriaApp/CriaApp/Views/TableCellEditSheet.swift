@@ -108,7 +108,7 @@ private struct TableAssigneesEditor: View {
         do {
             try services.store.removeAssignee(taskLocalId: taskLocalId, userId: assignee.userId)
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 
@@ -116,7 +116,7 @@ private struct TableAssigneesEditor: View {
         do {
             try services.store.addAssignee(taskLocalId: taskLocalId, userId: user.id, username: user.username)
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }
@@ -156,7 +156,7 @@ private struct TableDateEditor: View {
                 do {
                     try undo.updateTask(services, localId: taskLocalId, patch: patch)
                 } catch {
-                    onFailure(String(describing: error))
+                    onFailure(ErrorMessage.text(for: error))
                 }
             }
         }

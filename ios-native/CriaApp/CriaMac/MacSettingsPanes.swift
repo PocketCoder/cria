@@ -111,7 +111,7 @@ struct MacGeneralPane: View {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginError = nil
         } catch {
-            loginError = String(describing: error)
+            loginError = ErrorMessage.text(for: error)
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
     }

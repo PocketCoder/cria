@@ -54,7 +54,7 @@ struct ChangePasswordView: View {
             confirmation = ""
             needsSignIn = true
         } catch {
-            message = String(describing: error)
+            message = ErrorMessage.text(for: error)
             succeeded = false
         }
     }

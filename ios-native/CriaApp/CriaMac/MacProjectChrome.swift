@@ -186,7 +186,7 @@ private struct MacProjectHeaderMenu: View {
             _ = try services.store.updateProject(localId: project.localId, patch: ProjectPatch(isArchived: true))
         } catch {
             sheets.failureTitle = "Could not archive"
-            sheets.failure = String(describing: error)
+            sheets.failure = ErrorMessage.text(for: error)
         }
     }
 }

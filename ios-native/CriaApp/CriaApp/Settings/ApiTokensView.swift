@@ -68,7 +68,7 @@ struct ApiTokensView: View {
             tokens = try await services.api.apiTokens()
             errorMessage = nil
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 
@@ -77,7 +77,7 @@ struct ApiTokensView: View {
             try await services.api.deleteApiToken(id: token.id)
             await load()
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 }
@@ -147,7 +147,7 @@ private struct NewApiTokenSheet: View {
             groups = ApiTokenPermissions.groups(fromRoutes: try await services.api.apiRoutes())
             routesLoaded = true
         } catch {
-            routesError = String(describing: error)
+            routesError = ErrorMessage.text(for: error)
         }
     }
 
@@ -168,7 +168,7 @@ private struct NewApiTokenSheet: View {
             onCreated(created)
             dismiss()
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 }

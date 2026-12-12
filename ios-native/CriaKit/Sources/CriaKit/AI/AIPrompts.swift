@@ -285,6 +285,6 @@ public enum AIPrompts {
         ]
         let lowered = message.lowercased()
         if let hit = table.first(where: { lowered.contains($0.code.lowercased()) }) { return hit.text }
-        return "Something went wrong: \(message)"
+        return "The on-device model couldn\u{2019}t do that: \(message)"
     }
 }

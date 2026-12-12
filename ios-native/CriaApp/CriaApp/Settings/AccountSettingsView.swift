@@ -169,7 +169,7 @@ struct AccountSettingsView: View {
                 await loadAvatar()
             } catch {
                 provider = previous
-                errorMessage = String(describing: error)
+                errorMessage = ErrorMessage.text(for: error)
             }
         }
     }
@@ -192,7 +192,7 @@ struct AccountSettingsView: View {
             errorMessage = nil
             await loadAvatar()
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 }

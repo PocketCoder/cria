@@ -136,7 +136,7 @@ struct ProjectBackgroundView: View {
         do {
             try await work()
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
             return
         }
         ProjectBackgroundLoader.forget(serverId)
@@ -152,7 +152,7 @@ struct ProjectBackgroundView: View {
         do {
             try await services.api.removeProjectBackground(projectId: serverId)
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
             return
         }
         services.backgrounds.replace(serverId: serverId, with: nil)

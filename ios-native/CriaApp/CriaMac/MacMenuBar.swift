@@ -196,7 +196,7 @@ private struct MacTodayList: View {
             newTitle = ""
             failure = nil
         } catch {
-            failure = "Could not add \u{201C}\(title)\u{201D}: \(error)"
+            failure = "Could not add \u{201C}\(title)\u{201D}: \(ErrorMessage.text(for: error))"
         }
     }
 
@@ -208,7 +208,7 @@ private struct MacTodayList: View {
             failure = nil
             if playsSound { CompletionSound.play(preferences.custom.completionTone) }
         } catch {
-            failure = "Could not complete \u{201C}\(task.title)\u{201D}: \(error)"
+            failure = "Could not complete \u{201C}\(task.title)\u{201D}: \(ErrorMessage.text(for: error))"
         }
     }
 }

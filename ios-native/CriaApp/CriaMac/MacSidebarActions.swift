@@ -81,7 +81,7 @@ final class MacSidebarActions {
 
     private func fail(_ title: String, _ error: any Error) {
         failureTitle = title
-        failure = String(describing: error)
+        failure = ErrorMessage.text(for: error)
     }
 }
 
@@ -247,7 +247,7 @@ private struct MacLabelManager: View {
             presenting: pendingDelete
         ) { target in
             Button("Delete", role: .destructive) {
-                do { try services.store.deleteLabel(localId: target.label.localId) } catch { failure = String(describing: error) }
+                do { try services.store.deleteLabel(localId: target.label.localId) } catch { failure = ErrorMessage.text(for: error) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { target in

@@ -20,7 +20,7 @@ struct FilterEditorSheet: View {
             _ = try parseFilterQuery(query)
             return nil
         } catch {
-            return String(describing: error)
+            return ErrorMessage.text(for: error)
         }
     }
 
@@ -96,7 +96,7 @@ struct FilterEditorSheet: View {
             }
             dismiss()
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 }

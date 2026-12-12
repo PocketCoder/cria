@@ -263,7 +263,7 @@ struct TaskDetailView: View {
             try center.updateTask(services, localId: taskLocalId, patch: patch)
             return true
         } catch {
-            sheets.failure = String(describing: error)
+            sheets.failure = ErrorMessage.text(for: error)
             return false
         }
     }
@@ -353,7 +353,7 @@ extension TaskDetailView {
         } catch {
             didLoad = true
             descriptionDraft.reopen()
-            sheets.failure = String(describing: error)
+            sheets.failure = ErrorMessage.text(for: error)
         }
     }
 

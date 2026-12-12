@@ -67,7 +67,7 @@ extension QuickAddSheet {
             try services.store.persistQuickAddBatch([item])
             if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeSheet() }
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 
@@ -91,7 +91,7 @@ extension QuickAddSheet {
             queue = []
             if addAnother { startNext(added: "Added \(created.count) task\(created.count == 1 ? "" : "s")") } else { closeSheet() }
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 

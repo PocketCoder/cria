@@ -133,7 +133,7 @@ struct SubtaskSuggestionsSheet: View {
                 added += 1
             } catch {
                 let done = added > 0 ? "Added \(added) of \(batch.count). " : ""
-                errorMessage = done + "Could not add the subtask: \(error)"
+                errorMessage = done + "Could not add the subtask: \(ErrorMessage.text(for: error))"
                 return
             }
         }
