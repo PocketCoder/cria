@@ -23,6 +23,9 @@ struct RelationsSection: View {
     /// Completions per subtask row, so only the row that was completed plays the haptic.
     @State private var completions: [String: Int] = [:]
     @FocusState private var subtaskFocused: Bool
+    /// A typed subtask is read with Quick Add Magic, with the same settings as quick add.
+    @Environment(\.preferences) private var preferences
+    @AppStorage("cria.quickAddMagicMode") private var magicModeRaw = QuickAddMagicMode.default.rawValue
 
     var body: some View {
         Section {
@@ -150,7 +153,7 @@ struct RelationsSection: View {
             return
         }
         do {
-            try services.store.createSubtask(parentLocalId: taskLocalId, title: title)
+            try services.store.createSubtask(parentLocalId: taskLocalId, parsed: parsedSubtask(title))
             subtaskTitle = ""
             subtaskError = nil
         } catch {
@@ -160,11 +163,19 @@ struct RelationsSection: View {
         Task { @MainActor in subtaskFocused = true }
     }
 
+    /// The typed line as quick add reads it: date, priority, labels, assignees, reminders and `+project`.
+    private func parsedSubtask(_ line: String) -> QuickAddResult {
+        parseQuickAddTask(
+            line, mode: QuickAddMagicMode(rawValue: magicModeRaw) ?? .default, detectDates: preferences.custom.detectDates,
+            defaultDueTime: QuickAddDefaults.current().dueTime, expanded: preferences.custom.expandedQuickAdd
+        )
+    }
+
     private func finishSubtaskField() {
         let title = subtaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         if !title.isEmpty {
             do {
-                try services.store.createSubtask(parentLocalId: taskLocalId, title: title)
+                try services.store.createSubtask(parentLocalId: taskLocalId, parsed: parsedSubtask(title))
             } catch {
                 subtaskError = "Could not add the subtask: \(ErrorMessage.text(for: error))"
                 return

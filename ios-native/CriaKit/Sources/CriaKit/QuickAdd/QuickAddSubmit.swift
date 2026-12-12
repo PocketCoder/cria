@@ -275,10 +275,35 @@ extension CriaStore {
         return created
     }
 
+    /// A subtask typed with Quick Add Magic: the parsed title, date, priority, repeat, labels, assignees and
+    /// reminders. It goes in the parent's project unless a typed `+project` matches another one.
+    @discardableResult
+    public func createSubtask(parentLocalId: String, parsed: QuickAddResult) throws -> TaskRecord {
+        guard let parent = try task(localId: parentLocalId) else { throw CriaStoreError.notFound(parentLocalId) }
+        let title = parsed.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { throw ValidationError(message: "A subtask needs a title.") }
+        let fields = QuickAddFields(
+            dueDate: parsed.dueDate, priority: parsed.priority ?? 0, repeatAfter: parsed.repeatAfter,
+            repeatMode: parsed.repeatMode, startDate: parsed.startDate, endDate: parsed.endDate
+        )
+        guard let input = buildQuickAddInput(
+            title: title, projectTitle: parsed.projectTitle, projects: try projects(),
+            selectedProjectId: parent.projectLocalId, fallbackProjectId: parent.projectLocalId, fields: fields
+        ) else { throw CriaStoreError.notFound(parent.projectLocalId) }
+        let child = try persistQuickAdd(
+            input, labelTitles: parsed.labelTitles, assigneeUsernames: parsed.assigneeUsernames, reminders: parsed.reminders
+        )
+        try addRelation(taskLocalId: parentLocalId, otherTaskLocalId: child.localId, kind: .subtask)
+        return child
+    }
+
     /// Creates quick add's tasks in order, each followed by its typed subtasks. A queued subtask is created in the
     /// project of the task it belongs to and linked to it; one queued first, with nothing above it, is a plain task.
+    /// With `parse`, each typed subtask line is read with Quick Add Magic (date, priority, labels, project and so on).
     @discardableResult
-    public func persistQuickAddBatch(_ items: [QuickAddBatchItem]) throws -> [TaskRecord] {
+    public func persistQuickAddBatch(
+        _ items: [QuickAddBatchItem], parse: ((String) -> QuickAddResult)? = nil
+    ) throws -> [TaskRecord] {
         var created: [TaskRecord] = []
         var parent: TaskRecord?
         for item in items {
@@ -295,7 +320,11 @@ extension CriaStore {
             }
             created.append(record)
             for title in item.subtaskTitles where !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                created.append(try createSubtask(parentLocalId: record.localId, title: title))
+                if let parse {
+                    created.append(try createSubtask(parentLocalId: record.localId, parsed: parse(title)))
+                } else {
+                    created.append(try createSubtask(parentLocalId: record.localId, title: title))
+                }
             }
         }
         return created
