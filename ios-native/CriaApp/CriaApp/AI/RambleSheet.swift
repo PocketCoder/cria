@@ -151,12 +151,12 @@ struct RambleSheet: View {
     private var transcript: some View {
         ZStack(alignment: .topLeading) {
             TextEditor(text: $text)
-                .font(.system(size: 17))
+                .font(Theme.rambleText)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 120)
                 .focused($typing)
             if text.isEmpty {
-                Text("“…”").font(.system(size: 17)).foregroundStyle(Color(.mutedForeground))
+                Text("“…”").font(Theme.rambleText).foregroundStyle(Color(.mutedForeground))
                     .padding(.horizontal, 5).padding(.vertical, 8).allowsHitTesting(false)
             }
         }

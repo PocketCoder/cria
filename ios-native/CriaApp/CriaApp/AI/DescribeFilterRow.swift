@@ -26,7 +26,7 @@ struct DescribeFilterRow: View {
                     if working {
                         ProgressView()
                     } else {
-                        Label("Write", systemImage: "sparkles")
+                        Label("Write", systemImage: "pencil.line")
                     }
                 }
                 .buttonStyle(.borderless)

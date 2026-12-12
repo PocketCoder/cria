@@ -67,7 +67,7 @@ struct SubtaskSuggestionsSheet: View {
                 if let errorMessage {
                     Text(errorMessage).foregroundStyle(Color(.destructive))
                 }
-                Button("Try again", systemImage: "sparkles") { Task { await suggest() } }
+                Button("Try again", systemImage: "arrow.clockwise") { Task { await suggest() } }
             }
         }
     }

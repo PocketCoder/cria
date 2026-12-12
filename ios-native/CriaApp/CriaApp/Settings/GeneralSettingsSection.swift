@@ -85,7 +85,7 @@ struct GeneralSettingsSection: View {
                 Text("Todoist (@label #project !priority)").tag("todoist")
                 Text("Off").tag("disabled")
             } label: {
-                SettingsLabel("Quick Add Magic", symbol: "sparkles", token: .llama500)
+                SettingsLabel("Quick Add Magic", symbol: "text.badge.plus", token: .llama500)
             }
             .disabled(!canSave)
             // Read by QuickAddSheet; saved in the account's frontend_settings.cria with the other Customise settings.
@@ -114,7 +114,7 @@ struct GeneralSettingsSection: View {
             // Read by RambleSheet when it builds the prompt. Tags need the magic's syntax, so it is off with it.
             if AIStatus.shared.isOfferable {
                 Toggle(isOn: $prefs.value.rambleChoosesTags) {
-                    SettingsLabel("Let Ramble choose projects and labels", symbol: "wand.and.stars", token: .llama500)
+                    SettingsLabel("Let Ramble choose projects and labels", symbol: "tag", token: .llama500)
                 }
                 .disabled(model.general.quickAddMagicMode == QuickAddMagicMode.disabled.rawValue)
             }
