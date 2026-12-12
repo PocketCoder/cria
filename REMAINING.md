@@ -1,6 +1,6 @@
 # Remaining work
 
-The native iOS and Mac apps are at parity with the Tauri app except for what is listed here. The native-parity work has only been compiled in CI, not run on a device or a Mac.
+The native iOS and Mac apps are at parity with the archived Tauri app (`archive/tauri` branch) except for what is listed here. The native-parity work has only been compiled in CI, not run on a device or a Mac.
 
 ## Deferred by the user
 
@@ -35,7 +35,7 @@ The native iOS and Mac apps are at parity with the Tauri app except for what is 
 
 ## Release / platform
 
-- Mac stable release channel and the Tauri handover (stable Sparkle feed, Tauri outbox gate, credential takeover, parity audit on a real Mac).
+- Mac stable release channel (stable Sparkle feed, notarised build, parity audit on a real Mac). The Tauri app was archived without a handover: its users keep their last build, and nothing moves their unsynced edits or credentials across.
 - Nothing from the native-parity branch has been run on a device or a Mac; CI is the only check.
 
 ## Known limitations of what was built

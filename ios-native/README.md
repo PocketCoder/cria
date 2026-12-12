@@ -18,7 +18,7 @@ open CriaApp.xcodeproj   # pick the CriaMac scheme and Run
 # or: xcodebuild build -project CriaApp.xcodeproj -scheme CriaMac -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO
 ```
 
-Debug builds use bundle ID `io.cria.app.dev` and keep their database in `~/Library/Application Support/io.cria.app.dev/Native/`, away from the Tauri app's files.
+Debug builds use bundle ID `io.cria.app.dev` and keep their database in `~/Library/Application Support/io.cria.app.dev/Native/`, apart from any other build's files.
 
 ## Tooling decisions (S-02)
 
@@ -28,7 +28,7 @@ Debug builds use bundle ID `io.cria.app.dev` and keep their database in `~/Libra
 
 ## Data layer (S-10)
 
-- `CriaKit/Sources/CriaKit/Resources/Migrations/`: copies of `src/db/migrations/*.sql`, bundled as resources. Keep them byte-identical to the Tauri copies; never edit a shipped file.
+- `CriaKit/Sources/CriaKit/Resources/Migrations/`: the schema migrations, bundled as resources (they began as byte-identical copies of the archived Tauri app's). Never edit a shipped file; add a new one.
 - `CriaMigrations.migrate(_:)` runs them through GRDB's `DatabaseMigrator`, keyed on the file stem (`001_initial`, ...).
 
 ## Design system (iOS 26 refresh)
