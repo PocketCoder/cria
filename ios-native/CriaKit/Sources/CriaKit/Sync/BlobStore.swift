@@ -11,12 +11,16 @@ public struct BlobEntry: Equatable, Sendable {
     }
 }
 
-public struct BlobMissingError: Error, Equatable, Sendable {
+public struct BlobMissingError: Error, Equatable, Sendable, CustomStringConvertible {
     public let id: String
+
+    public var description: String { "The file waiting to upload is no longer on this device." }
 }
 
-public struct BlobIdError: Error, Equatable, Sendable {
+public struct BlobIdError: Error, Equatable, Sendable, CustomStringConvertible {
     public let id: String
+
+    public var description: String { "The file waiting to upload has an invalid name." }
 }
 
 /// Side-store for queued upload bytes, so the SQLite file stays small. Replaces `blobs.rs` in the Tauri app.

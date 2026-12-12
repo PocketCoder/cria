@@ -32,8 +32,10 @@ public struct NetworkError: Error, Equatable, Sendable, CustomStringConvertible 
     public var description: String { message }
 }
 
-public struct AuthRequiredError: Error, Equatable, Sendable {
+public struct AuthRequiredError: Error, Equatable, Sendable, CustomStringConvertible {
     public init() {}
+
+    public var description: String { "You are signed out. Sign in again to continue." }
 }
 
 /// Refusal to send credentials over plaintext (non-https, non-loopback).

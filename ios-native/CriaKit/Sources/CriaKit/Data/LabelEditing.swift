@@ -1,9 +1,11 @@
 import Foundation
 import GRDB
 
-public enum LabelEditError: Error, Equatable {
+public enum LabelEditError: Error, Equatable, CustomStringConvertible {
     /// The title was empty once trimmed; Vikunja rejects a label without one.
     case emptyTitle
+
+    public var description: String { "A label needs a name." }
 }
 
 extension CriaStore {

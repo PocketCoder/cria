@@ -152,7 +152,7 @@ public actor SyncCoordinator {
             try await puller.reconcileDeletions()
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastReconcileKey)
         } catch {
-            status.update { $0.errors.append(.init(step: "Reconcile", message: String(describing: error))) }
+            status.update { $0.errors.append(.init(step: "Reconcile", message: ErrorMessage.text(for: error))) }
         }
     }
 
@@ -169,7 +169,7 @@ public actor SyncCoordinator {
             try store.resetSyncStamps()
             try store.healOrphanedSyncFlags()
         } catch {
-            status.update { $0.errors.append(.init(step: "Full sync", message: String(describing: error))) }
+            status.update { $0.errors.append(.init(step: "Full sync", message: ErrorMessage.text(for: error))) }
         }
         await runCycle(track: true, fullReconcile: true)
     }
@@ -194,7 +194,7 @@ public actor SyncCoordinator {
             do {
                 try await work()
             } catch {
-                status.update { $0.errors.append(.init(step: name, message: String(describing: error))) }
+                status.update { $0.errors.append(.init(step: name, message: ErrorMessage.text(for: error))) }
             }
         }
         await step("Pushing local changes…") { await drainer.drain() }

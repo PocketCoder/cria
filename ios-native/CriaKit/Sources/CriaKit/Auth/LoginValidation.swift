@@ -45,6 +45,8 @@ public enum LoginValidation {
     }
 }
 
-public struct ValidationError: Error, Equatable, Sendable {
+public struct ValidationError: Error, Equatable, Sendable, CustomStringConvertible {
     public let message: String
+
+    public var description: String { message }
 }

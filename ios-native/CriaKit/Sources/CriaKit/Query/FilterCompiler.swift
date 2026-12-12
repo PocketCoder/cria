@@ -27,8 +27,14 @@ public struct CompiledFilter: Equatable, Sendable {
     }
 }
 
-public enum FilterCompileError: Error, Equatable, Sendable {
+public enum FilterCompileError: Error, Equatable, Sendable, CustomStringConvertible {
     case unknownField(String)
+
+    public var description: String {
+        switch self {
+        case .unknownField(let field): "The filter uses a field Cria does not know: \(field)."
+        }
+    }
 }
 
 private let fieldColumns: [String: String] = [
