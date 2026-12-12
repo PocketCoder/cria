@@ -104,7 +104,7 @@ struct RelationsSection: View {
     private var suggestButton: some View {
         if AIStatus.shared.isOfferable {
             // Presented by the screen (TaskDetailSheets), not this lazily created row.
-            Button("Suggest subtasks", systemImage: "sparkles") {
+            Button("Suggest subtasks", systemImage: "list.bullet.indent") {
                 state.existingSubtasks = relations.filter { $0.kind == "subtask" }.map(\.otherTitle)
                 state.suggestingSubtasks = true
             }

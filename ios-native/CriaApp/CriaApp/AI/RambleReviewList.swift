@@ -60,7 +60,7 @@ struct RambleProposalRow: View {
             Button(action: onEdit) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(proposal.title)
-                        .font(.system(size: 16))
+                        .font(Theme.rambleTitle)
                         .foregroundStyle(proposal.include ? Color(.foreground) : Color(.mutedForeground))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     chips

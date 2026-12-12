@@ -32,7 +32,7 @@ struct CommentsSection: View {
     @ViewBuilder
     var summarySection: some View {
         if AIStatus.shared.isOfferable && comments.count >= 2 {
-            Button(summarising ? "Summarising…" : "Summarise thread", systemImage: "sparkles") {
+            Button(summarising ? "Summarising…" : "Summarise thread", systemImage: "text.quote") {
                 Task { await summarise() }
             }
             .disabled(summarising || AIStatus.shared.notReadyMessage != nil)

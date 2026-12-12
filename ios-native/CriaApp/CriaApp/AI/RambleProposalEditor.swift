@@ -71,7 +71,7 @@ struct RambleProposalEditor: View {
                 }
                 .onDelete { proposal.labelTitles.remove(atOffsets: $0) }
                 if let suggestion = proposal.suggestion {
-                    Button("Use suggestion: \(suggestion)", systemImage: "sparkles") {
+                    Button("Use suggestion: \(suggestion)", systemImage: "lightbulb") {
                         proposal = Ramble.applyingSuggestion(to: proposal, projects: projects, mode: mode)
                     }
                 }

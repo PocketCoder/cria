@@ -203,7 +203,7 @@ struct ShoppingPhotoSheet: View {
                     Button("Undo tidy", systemImage: "arrow.uturn.backward") { undoTidy() }
                         .accessibilityHint("Restores the list as it was before tidying")
                 }
-                Button(tidying ? "Tidying…" : "Tidy up", systemImage: "sparkles") { Task { await tidy() } }
+                Button(tidying ? "Tidying…" : "Tidy up", systemImage: "checklist") { Task { await tidy() } }
                     .disabled(AIStatus.shared.notReadyMessage != nil)
                     .accessibilityHint("Fixes misreadings and drops prices and headings, on this device")
             }

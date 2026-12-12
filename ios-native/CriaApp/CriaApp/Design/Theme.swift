@@ -78,6 +78,15 @@ enum Theme {
     static let caption = Font.footnote
     static let footnote = Font.caption2
     static let wordmark = Font.custom(brandFont, size: 34, relativeTo: .largeTitle)
+    #if os(macOS)
+    /// Ramble's transcript and proposal titles. The Mac quick-add panel keeps its fixed sizes (no Dynamic Type there).
+    static let rambleText = Font.system(size: 17)
+    static let rambleTitle = Font.system(size: 16)
+    #else
+    /// Ramble's transcript and proposal titles: text styles, so they follow Dynamic Type.
+    static let rambleText = Font.body
+    static let rambleTitle = Font.callout
+    #endif
 
     /// Custom cards only (Kanban); inset-grouped sections are drawn by the system.
     static let radius: CGFloat = 12
