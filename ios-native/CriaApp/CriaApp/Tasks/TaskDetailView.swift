@@ -241,6 +241,9 @@ struct TaskDetailView: View {
             // A grouped form starts ~35pt below the bar; the task title belongs right under it.
             .contentMargins(.top, 8, for: .scrollContent)
             #if os(macOS)
+            // A grouped Mac form keeps its own ~20pt top inset whatever the margin says, which left a gap under the
+            // panel header: pull the form up under the (opaque) header so the title card sits just below it.
+            .padding(.top, -20)
             .scrollContentBackground(.hidden)
             .background(MacTheme.inspector)
             #endif

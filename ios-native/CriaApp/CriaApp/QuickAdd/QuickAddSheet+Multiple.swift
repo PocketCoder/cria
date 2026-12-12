@@ -61,10 +61,17 @@ extension QuickAddSheet {
         )
     }
 
+    /// Reads a typed subtask line the way the task name is read.
+    var parseSubtask: (String) -> QuickAddResult {
+        let mode = mode, detect = preferences.custom.detectDates, expanded = preferences.custom.expandedQuickAdd
+        let dueTime = QuickAddDefaults.current().dueTime
+        return { parseQuickAddTask($0, mode: mode, detectDates: detect, defaultDueTime: dueTime, expanded: expanded) }
+    }
+
     func submit() {
         guard let item = buildItem() else { return }
         do {
-            try services.store.persistQuickAddBatch([item])
+            try services.store.persistQuickAddBatch([item], parse: parseSubtask)
             if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeSheet() }
         } catch {
             errorMessage = ErrorMessage.text(for: error)
@@ -87,7 +94,7 @@ extension QuickAddSheet {
         }
         guard !queue.isEmpty else { return }
         do {
-            let created = try services.store.persistQuickAddBatch(queue.map(\.item))
+            let created = try services.store.persistQuickAddBatch(queue.map(\.item), parse: parseSubtask)
             queue = []
             if addAnother { startNext(added: "Added \(created.count) task\(created.count == 1 ? "" : "s")") } else { closeSheet() }
         } catch {
