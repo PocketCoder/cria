@@ -46,6 +46,9 @@ jobs:
         id: filter
         if: github.event_name != 'workflow_dispatch'
         with:
+          # A push compares with the branch's previous commit, not the default branch (main): with dev and main equal,
+          # comparing with main found nothing and skipped every build. Pull requests compare with their base.
+          base: ${{ github.ref_name }}
           filters: |
             apple:
               - 'ios-native/**'
