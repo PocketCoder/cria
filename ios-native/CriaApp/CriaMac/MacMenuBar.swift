@@ -88,9 +88,15 @@ private struct MenuBarItemBody: View {
     }
 }
 
+/// Today's open tasks, and whether a task pull has ever stored anything (so an empty list can be trusted).
+private struct TodaySnapshot: Sendable {
+    var items: [TaskListItem] = []
+    var pulled = false
+}
+
 private struct MacTodayList: View {
     let services: AppServices
-    @State private var live: LiveValue<[TaskListItem]>
+    @State private var live: LiveValue<TodaySnapshot>
     @State private var failure: String?
     @State private var newTitle = ""
     @Environment(\.playsCompletionSound) private var playsSound
@@ -100,9 +106,12 @@ private struct MacTodayList: View {
     init(services: AppServices) {
         self.services = services
         let store = services.store
-        _live = State(initialValue: LiveValue(initial: []) {
-            observeStore(store, kinds: [.tasks]) { (reading: CriaStore) throws -> [TaskListItem] in
-                try reading.smartGroups(.today).flatMap(\.items).filter { !$0.task.done }
+        _live = State(initialValue: LiveValue(initial: TodaySnapshot()) {
+            observeStore(store, kinds: [.tasks]) { (reading: CriaStore) throws -> TodaySnapshot in
+                TodaySnapshot(
+                    items: try reading.smartGroups(.today).flatMap(\.items).filter { !$0.task.done },
+                    pulled: try reading.hasPulledTasks()
+                )
             }
         })
     }
@@ -112,21 +121,22 @@ private struct MacTodayList: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Today").font(.custom(Theme.brandFont, size: 17)).tracking(-0.34)
                 Spacer()
-                Text("\(live.value.count) left").font(.system(size: 12)).foregroundStyle(MacTheme.label2)
+                Text(live.value.pulled ? "\(live.value.items.count) left" : "").font(.system(size: 12)).foregroundStyle(MacTheme.label2)
             }
             .padding(.horizontal, 6)
             .padding(.top, 2)
             newTaskField
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if live.value.isEmpty {
-                        Text("Nothing due.")
+                    // Before the first task pull an empty list says nothing about the account, so it does not claim to.
+                    if live.value.items.isEmpty {
+                        Text(live.value.pulled ? "Nothing due." : "Fetching your tasks\u{2026}")
                             .font(.system(size: 13))
                             .foregroundStyle(MacTheme.label2)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
                     }
-                    ForEach(live.value, id: \.task.localId) { item in
+                    ForEach(live.value.items, id: \.task.localId) { item in
                         row(item.task)
                     }
                 }
@@ -168,6 +178,7 @@ private struct MacTodayList: View {
             .buttonStyle(.plain)
             .macPointer()
             .accessibilityLabel("Complete \(task.title)")
+            .accessibilityValue(TableCells.priorityName(task.priority).map { "\($0) priority" } ?? "")
             Text(task.title).font(.system(size: 13)).lineLimit(1)
             Spacer(minLength: 6)
             if let due = task.dueDate, DueDates.hasTimeOfDay(due), let date = DueDates.parse(due) {

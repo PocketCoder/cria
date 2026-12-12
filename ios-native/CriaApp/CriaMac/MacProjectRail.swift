@@ -177,6 +177,7 @@ struct MacProjectRail: View {
                 } label: {
                     HStack(spacing: 8) {
                         Circle().fill(priorityColour(task.priority)).frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
                         Text(task.title).font(.system(size: 13)).foregroundStyle(Color(.foreground)).lineLimit(1)
                         Spacer(minLength: 4)
                         if let due = task.dueDate {
@@ -190,6 +191,8 @@ struct MacProjectRail: View {
                 }
                 .buttonStyle(.plain)
                 .macPointer()
+                // The dot is colour only, so VoiceOver hears the priority in words.
+                .accessibilityValue(TableCells.priorityName(task.priority).map { "\($0) priority" } ?? "")
             }
         }
     }
