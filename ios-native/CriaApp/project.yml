@@ -5,9 +5,16 @@ options:
   bundleIdPrefix: io.cria
   deploymentTarget:
     iOS: "17.0"
+    macOS: "15.0"
 packages:
   CriaKit:
     path: ../CriaKit
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    from: 2.0.0
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.6.0
 targets:
   CriaApp:
     type: application
@@ -84,3 +91,86 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: CriaWidgets/CriaWidgets.entitlements
+  CriaMac:
+    type: application
+    platform: macOS
+    sources:
+      - CriaMac
+      - path: CriaApp
+        excludes:
+          # Replaced by the Mac shell (Phase 2) and the iOS entry points.
+          - CriaApp.swift
+          - Shell/ShellView.swift
+          # Phase 6.
+          - Tasks/CameraPicker.swift
+          - AI/BackgroundRun.swift
+          # The Mac target has its own asset catalogue (LoginIcon copied across).
+          - Assets.xcassets
+    dependencies:
+      - package: CriaKit
+      - package: KeyboardShortcuts
+      - package: Sparkle
+      - target: CriaWidgetsMac
+    info:
+      path: Config/CriaMac-Info.plist
+      properties:
+        # Sparkle. The feed and key come from build settings below so CI can switch the nightly feed on the command
+        # line. A build with no key (CRIA_SPARKLE_PUBLIC_KEY empty) does not start the updater (MacUpdater).
+        SUFeedURL: $(CRIA_FEED_URL)
+        SUPublicEDKey: $(CRIA_SPARKLE_PUBLIC_KEY)
+        SUEnableAutomaticChecks: true
+        CFBundleURLTypes:
+          - CFBundleURLName: io.cria.app
+            CFBundleURLSchemes: [cria]
+        # Onest (Fonts/, copied to Resources) for the wordmark, as on iOS.
+        ATSApplicationFontsPath: "."
+    settings:
+      base:
+        PRODUCT_NAME: Cria
+        # Llama purple for system controls when the Mac's accent is set to Multicolour.
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Listen while you speak a list of tasks.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Turn what you say into text for your tasks.
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: CriaMac/CriaMac.entitlements
+        CRIA_FEED_URL: https://pocketcoder.github.io/cria/appcast.xml
+        # The EdDSA public key of the update signing pair; the private half is the SPARKLE_PRIVATE_KEY Actions secret.
+        CRIA_SPARKLE_PUBLIC_KEY: "W8oC2QATE2W96VY+cvU7g/v+Oftz/iayzhRSmop7V1o="
+        # One setting for the app and its widget extension, whose id must start with the app's. CI sets it for the
+        # nightly (CRIA_BUNDLE_ID=io.cria.app.nightly); overriding PRODUCT_BUNDLE_IDENTIFIER would reach both targets.
+        PRODUCT_BUNDLE_IDENTIFIER: $(CRIA_BUNDLE_ID)
+      configs:
+        Debug:
+          CRIA_BUNDLE_ID: io.cria.app.dev
+        Release:
+          CRIA_BUNDLE_ID: io.cria.app
+  # The same widgets as iOS, on the Mac desktop and in Notification Centre. Sandboxed, as WidgetKit requires; with no
+  # app group it reaches the app's database and shared defaults through the exceptions in CriaWidgetsMac.entitlements.
+  CriaWidgetsMac:
+    type: app-extension
+    platform: macOS
+    sources: [CriaWidgets]
+    dependencies:
+      - package: CriaKit
+    info:
+      path: Config/CriaWidgetsMac-Info.plist
+      properties:
+        CFBundleDisplayName: Cria
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CRIA_BUNDLE_ID).widgets
+        PRODUCT_NAME: CriaWidgetsMac
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: CriaWidgets/CriaWidgetsMac.entitlements
+      configs:
+        Debug:
+          CRIA_BUNDLE_ID: io.cria.app.dev
+        Release:
+          CRIA_BUNDLE_ID: io.cria.app

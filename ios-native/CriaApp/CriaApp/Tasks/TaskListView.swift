@@ -19,6 +19,10 @@ struct TaskListView: View {
     /// The label being edited from the toolbar, and its new title once saved (the route passes the old one).
     @State private var labelEditor: LabelEditTarget?
     @State private var renamedTitle: String?
+    #if os(macOS)
+    /// Rows completed here, kept struck through until the screen goes, even with completed tasks hidden.
+    @State private var recent = RecentlyCompleted()
+    #endif
 
     init(services: AppServices, source: TaskListSource, title: String) {
         self.services = services
@@ -34,28 +38,56 @@ struct TaskListView: View {
     }
 
     private var sections: [DisplaySection] {
-        DisplayEngine.sections(
-            live.value.items, config: display.config, showCompleted: display.showsCompleted(default: showDone),
+        let showCompleted = display.showsCompleted(default: showDone)
+        #if os(macOS)
+        let sections = DisplayEngine.sections(
+            live.value.items, config: display.config, showCompleted: showCompleted || !recent.isEmpty,
             context: display.context(assignees: live.value.assignees)
         )
+        return recent.merged(sections, showsCompleted: showCompleted)
+        #else
+        return DisplayEngine.sections(
+            live.value.items, config: display.config, showCompleted: showCompleted,
+            context: display.context(assignees: live.value.assignees)
+        )
+        #endif
     }
 
     var body: some View {
         let shown = sections
         List {
+            #if os(macOS)
+            if showsProject {
+                MacContentHeader(title: renamedTitle ?? title, subtitle: macSubtitle).asListRow()
+            }
+            #endif
             ForEach(shown) { section in
                 Section {
-                    ForEach(TaskListNesting.rows(section.items, children: live.value.children, collapsed: collapsed)) { row in
+                    let rows = TaskListNesting.rows(section.items, children: live.value.children, collapsed: collapsed)
+                    let edges = TaskGroupEdges(rows)
+                    ForEach(rows) { row in
                         TaskRowLink(
                             services: services, item: row.item, showProject: showsProject,
-                            tree: TaskListNesting.tree(for: row, progress: live.value.progress, collapsed: $collapsed)
+                            tree: TaskListNesting.tree(
+                                for: row, progress: live.value.progress, collapsed: $collapsed,
+                                parentTitles: live.value.parentTitles, edges: edges
+                            )
                         )
                     }
+                    #if os(macOS)
+                    .environment(\.completionGroup, CompletionGroup(key: section.key, label: section.label))
+                    #endif
                 } header: {
+                    #if os(macOS)
+                    if !section.label.isEmpty {
+                        MacGroupHeader(title: section.label, count: section.items.filter { !$0.task.done }.count)
+                    }
+                    #else
                     if !section.label.isEmpty {
                         Text(section.label).font(Theme.headline).textCase(nil).foregroundStyle(Color(.foreground))
                             .accessibilityAddTraits(.isHeader)
                     }
+                    #endif
                 }
             }
             if shown.isEmpty && !live.value.items.isEmpty {
@@ -68,13 +100,25 @@ struct TaskListView: View {
                 }
             }
         }
+        #if os(macOS)
+        // Built once the first read is in: a Mac list filled while on screen drew each row title-high first, then
+        // grew it to fit its chips.
+        .id(live.value.loaded)
+        #endif
+        #if os(macOS)
+        .environment(\.recentlyCompleted, recent)
+        #endif
+        .publishesTaskOrder(shown.flatMap { TaskListNesting.rows($0.items, children: live.value.children, collapsed: collapsed).map(\.id) })
         .criaSurface()
         .overlay {
-            if live.value.items.isEmpty {
+            if live.value.loaded && live.value.items.isEmpty {
                 ContentUnavailableView("No tasks", systemImage: "checklist", description: Text(emptyMessage))
             }
         }
         .navigationTitle(renamedTitle ?? title)
+        #if os(macOS)
+        .macHidesWindowTitle()
+        #endif
         .refreshable { await services.refresh() }
         .toolbar {
             DisplaySelectToolbar(
@@ -130,6 +174,15 @@ struct TaskListView: View {
         case .project: return "Nothing here yet."
         }
     }
+
+    #if os(macOS)
+    /// The open count under the Mac's large title, once the first read is in.
+    private var macSubtitle: String? {
+        guard live.value.loaded else { return nil }
+        let open = live.value.items.filter { !$0.task.done }.count
+        return open == 1 ? "1 task" : "\(open) tasks"
+    }
+    #endif
 
     /// The project chip is redundant inside a project.
     private var showsProject: Bool {

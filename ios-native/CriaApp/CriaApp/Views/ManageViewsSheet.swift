@@ -20,7 +20,9 @@ struct ManageViewsSheet: View {
 
     private var slots: [ViewSlot] { views.map(\.slot) }
 
-    var body: some View {
+    var body: some View { sheetContent.macSheetFrame() }
+
+    @ViewBuilder private var sheetContent: some View {
         NavigationStack {
             List {
                 Section("Views") {
@@ -69,6 +71,7 @@ struct ManageViewsSheet: View {
                 Image(systemName: "slider.horizontal.3").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
+            .macPointer()
             .accessibilityLabel("Edit \(ViewManagement.label(view.slot)) settings")
         }
         .accessibilityActions {

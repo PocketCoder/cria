@@ -10,7 +10,7 @@ import FoundationModels
 struct SystemOnDeviceModel: OnDeviceModel {
     func availability() async -> String {
         #if canImport(FoundationModels)
-        if #available(iOS 26, *) {
+        if #available(iOS 26, macOS 26, *) {
             switch SystemLanguageModel.default.availability {
             case .available: return AIFeatures.available
             case .unavailable(let reason): return "unavailable: \(reason)"
@@ -22,7 +22,7 @@ struct SystemOnDeviceModel: OnDeviceModel {
 
     func generate(instructions: String, prompt: String) async throws -> String {
         #if canImport(FoundationModels)
-        if #available(iOS 26, *) {
+        if #available(iOS 26, macOS 26, *) {
             do {
                 let session = LanguageModelSession(instructions: instructions)
                 return try await session.respond(to: prompt).content
@@ -51,9 +51,13 @@ final class AIStatus {
     private(set) var isOfferable = false
     private(set) var reason: String?
 
+    /// Called on every task, quick-add and settings open. Writing an unchanged value still invalidates every view
+    /// that reads it, so only a change is written.
     func refresh() async {
-        reason = await features.unavailableReason()
-        isOfferable = AIFeatures.isOfferable(reason: reason)
+        let next = await features.unavailableReason()
+        if next != reason { reason = next }
+        let offerable = AIFeatures.isOfferable(reason: next)
+        if offerable != isOfferable { isOfferable = offerable }
     }
 
     /// Text for the button's disabled state, nil when ready to run.

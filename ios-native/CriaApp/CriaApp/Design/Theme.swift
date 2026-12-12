@@ -1,15 +1,45 @@
 import CriaKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 extension Color {
     /// A colour that follows the system light or dark appearance, from a ported `globals.css` token.
     init(_ token: ThemeToken) {
+        self = Self.themed(token)
+    }
+
+    /// One `Color` per token: building a dynamic colour for every use, in every row of every render, was a visible
+    /// share of the main thread's time.
+    private nonisolated(unsafe) static var themedColours: [ThemeToken: Color] = [:]
+    private static let themedLock = NSLock()
+
+    private static func themed(_ token: ThemeToken) -> Color {
+        themedLock.lock()
+        defer { themedLock.unlock() }
+        if let cached = themedColours[token] { return cached }
+        let colour = makeThemed(token)
+        themedColours[token] = colour
+        return colour
+    }
+
+    private static func makeThemed(_ token: ThemeToken) -> Color {
         let pair = token.pair
-        self.init(uiColor: UIColor { traits in
+        #if canImport(UIKit)
+        return Color(uiColor: UIColor { traits in
             let rgb = (traits.userInterfaceStyle == .dark ? pair.dark : pair.light).rgb
             return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         })
+        #else
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let rgb = (isDark ? pair.dark : pair.light).rgb
+            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        })
+        #endif
     }
 
     /// Parses a Vikunja hex colour (with or without `#`). Nil when it is not six hex digits.
@@ -29,11 +59,22 @@ extension Color {
 enum Theme {
     static let brandFont = "Onest-Bold"
 
+    /// Sideways scrollers (board columns, undated Gantt chips): hidden on iOS, the system's own on the Mac.
+    static var horizontalScrollIndicators: ScrollIndicatorVisibility {
+        #if os(macOS)
+        .automatic
+        #else
+        .hidden
+        #endif
+    }
+
     static let rowTitle = Font.body
     static let rowSubtitle = Font.subheadline
     static let headline = Font.headline
     static let title = Font.title2.weight(.semibold)
     static let chip = Font.caption.weight(.medium)
+    /// Chips that are the main control (quick add's row on iOS).
+    static let largeChip = Font.subheadline.weight(.medium)
     static let caption = Font.footnote
     static let footnote = Font.caption2
     static let wordmark = Font.custom(brandFont, size: 34, relativeTo: .largeTitle)
@@ -42,14 +83,38 @@ enum Theme {
     static let radius: CGFloat = 12
     static let cardRadius: CGFloat = 20
     static let chipHeight: CGFloat = 22
+    static let largeChipHeight: CGFloat = 32
+    #if os(macOS)
+    /// The web's 18px check in a pointer-sized target; touch keeps the larger ring and the 44pt target.
+    static let checkSize: CGFloat = 18
+    static let checkTarget: CGFloat = 24
+    /// Space between a task row's ring and its title; the 44pt touch target already leaves a margin on iOS.
+    static let checkGap: CGFloat = 8
+    /// A task row's title inset from the top of the row.
+    static let rowTitleTop: CGFloat = 7
+    /// Round icon buttons (quick add's send, Ramble and several-tasks): pointer-sized on the Mac.
+    static let roundButton: CGFloat = 30
+    /// Where a Kanban card's ring sits: in from the card's edge, and down so it centres on the title's first line.
+    static let cardRingInset: CGFloat = 10
+    static let cardRingTop: CGFloat = 7
+    #else
     static let checkSize: CGFloat = 24
+    static let checkTarget: CGFloat = 44
+    static let checkGap: CGFloat = 0
+    static let rowTitleTop: CGFloat = 10
+    static let roundButton: CGFloat = 40
+    static let cardRingInset: CGFloat = 0
+    static let cardRingTop: CGFloat = 0
+    #endif
 
     /// Onest Bold for large titles; inline titles stay SF Pro semibold. Does nothing until `Onest-Bold.ttf` is
     /// bundled and listed under `UIAppFonts`, so the system font stands in.
     @MainActor
     static func applyNavigationAppearance() {
+        #if canImport(UIKit)
         guard let onest = UIFont(name: brandFont, size: 34) else { return }
         let scaled = UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: onest)
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: scaled, .kern: -0.6]
+        #endif
     }
 }

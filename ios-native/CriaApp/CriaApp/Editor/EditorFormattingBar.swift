@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// What the formatting bar asks its host to open. The host sets these once the editor appears; the bar reads them
 /// when a button is tapped, so it never needs rebuilding.
@@ -10,7 +9,12 @@ final class EditorBarActions {
     var onMention: () -> Void = {}
     /// A tap on an inline image while the editor is idle: open it full size.
     var onOpenImage: (String) -> Void = { _ in }
+    /// An image pasted or dropped into the editor (Mac): its bytes, file name and MIME type.
+    var onImageData: (Data, String, String) -> Void = { _, _, _ in }
 }
+
+#if canImport(UIKit)
+import UIKit
 
 /// The formatting buttons shown above the keyboard. Every button runs the same `EditorController` command as before.
 struct EditorFormattingBar: View {
@@ -21,7 +25,12 @@ struct EditorFormattingBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            formatButtons
+            // Typing "/" swaps the formats for the slash menu's commands, which fit the strip as chips.
+            if controller.slash.isVisible {
+                slashButtons
+            } else {
+                formatButtons
+            }
             Divider().frame(height: 24)
             // Pinned outside the scrolling buttons: the way to put the keyboard away while typing.
             barButton("keyboard.chevron.compact.down", "Hide keyboard") {
@@ -41,6 +50,28 @@ struct EditorFormattingBar: View {
         // The accessory view has a fixed height, so the glyphs stop growing before they would clip; a long press
         // shows the Large Content Viewer instead.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private var slashButtons: some View {
+        HStack(spacing: 0) {
+            barButton("xmark", "Close slash menu") { _ = controller.handleSlashKey(.close) }
+                .padding(.leading, 4)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(controller.slash.commands, id: \.self) { command in
+                        Button { controller.runSlash(command) } label: {
+                            Label(command.title, systemImage: command.symbol)
+                                .font(.subheadline)
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: 36)
+                                .background(Color(.primary).opacity(0.12), in: Capsule())
+                        }
+                        .accessibilityHint(command.summary)
+                    }
+                }
+                .padding(.horizontal, 8)
+            }
+        }
     }
 
     private var formatButtons: some View {
@@ -119,3 +150,4 @@ extension EditorTextView {
         inputAccessoryView = EditorAccessoryView(bar: bar)
     }
 }
+#endif

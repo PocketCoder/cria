@@ -14,7 +14,8 @@ public struct TaskExecutor: OutboxExecutor {
     public func execute(_ op: OutboxRow, api: ApiClient, store: CriaStore) async throws {
         let localId = op.entityLocalId
         guard var task = try store.pushTask(localId: localId) else { return }  // permanently gone
-        task.record = try store.withResolvedDescription(task.record, base: await api.serverBase() ?? "")
+        let prefix = await api.currentVersion().basePath
+        task.record = try store.withResolvedDescription(task.record, base: await api.serverBase() ?? "", apiPrefix: prefix)
         switch op.op {
         case "create": try await create(op, task, api, store)
         case "update": try await update(op, task, api, store)
@@ -71,13 +72,21 @@ public struct TaskExecutor: OutboxExecutor {
         }
         // A failed GET skips the check: the push itself may fail and retry.
         var body = taskToBody(task.record, projectServerId: projectServerId.flatMap { $0 > 0 ? $0 : nil }, reminders: reminders)
-        // Vikunja's task update resets the cover image when the body leaves it out, and Cria has no UI for it: send
-        // back whatever the server last held, so an edit here keeps a cover set in Vikunja-web.
-        if let cover = Self.coverImageId(lastSynced: task.lastSynced) {
+        // Vikunja's task update resets the cover image when the body leaves it out: send the stored choice (0 clears
+        // it), or for a row with none stored yet whatever the server last held, so an edit keeps a cover set in
+        // Vikunja-web.
+        if let cover = Self.coverToSend(stored: task.record.coverImageAttachmentId, lastSynced: task.lastSynced) {
             body["cover_image_attachment_id"] = .number(Double(cover))
         }
         let (updated, raw) = try Self.decoded(try await api.send(.post, "/tasks/\(serverId)", body: body))
         try store.markTaskSynced(localId: localId, serverId: nil, updatedAt: updated.updated, lastSynced: raw, opId: op.id)
+    }
+
+    /// The cover id for the update body: the local choice when there is one (0 removes the cover), else the last
+    /// synced snapshot's, else nothing.
+    static func coverToSend(stored: Int?, lastSynced: String?) -> Int? {
+        if let stored { return max(stored, 0) }
+        return coverImageId(lastSynced: lastSynced)
     }
 
     static func coverImageId(lastSynced: String?) -> Int? {
@@ -118,8 +127,9 @@ extension CriaStore {
         }
     }
 
-    func withResolvedDescription(_ record: TaskRecord, base: String) throws -> TaskRecord {
-        let resolved = try resolveUploadedPendingRefs(record.description, serverBase: base)
+    func withResolvedDescription(_ record: TaskRecord, base: String,
+                                 apiPrefix: String = ApiVersion.apiV1.basePath) throws -> TaskRecord {
+        let resolved = try resolveUploadedPendingRefs(record.description, serverBase: base, apiPrefix: apiPrefix)
         return resolved == record.description ? record : record.replacingDescription(resolved)
     }
 
@@ -153,6 +163,15 @@ extension CriaStore {
             var assignments = ["synced_at = ?"]
             var arguments: [(any DatabaseValueConvertible)?] = [now]
             if let serverId {
+                // A pull that ran while the create was in flight can already have stored the new task as a second,
+                // clean row with this server id: the duplicate would show twice and fail the UNIQUE index here,
+                // dead-lettering the create. That copy is the same task, so it goes and this row takes the id.
+                // A dirty copy (edited in that window) is left alone.
+                for duplicate in try String.fetchAll(connection, sql: """
+                    SELECT local_id FROM tasks WHERE server_id = ? AND local_id <> ? AND dirty = 0
+                    """, arguments: [serverId, localId]) {
+                    try CriaStore.deleteTaskCascade(connection, localId: duplicate)
+                }
                 assignments.append("server_id = ?")
                 arguments.append(serverId)
             }

@@ -3,7 +3,9 @@ import Observation
 import PhotosUI
 import QuickLook
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 import UniformTypeIdentifiers
 
 /// What the task detail sections present, and the failures they report. TaskDetailView owns it and attaches every
@@ -42,10 +44,27 @@ final class TaskDetailPresentation {
 
     /// Puts the address on the clipboard and confirms it with a haptic, a spoken announcement and a brief notice.
     func copyLink(_ url: URL, notice message: String = "Link copied") {
-        UIPasteboard.general.string = url.absoluteString
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        copyText(url.absoluteString, notice: message)
+    }
+
+    func copyText(_ text: String, notice message: String) {
+        Pasteboard.copy(text)
+        Haptics.success()
         notice = message
-        UIAccessibility.post(notification: .announcement, argument: message)
+        PlatformApp.announce(message)
+    }
+
+    /// Subscribes to or unsubscribes from the task. Online only, so a failure is reported and nothing changes.
+    func toggleSubscription(_ task: TaskRecord, services: AppServices) {
+        let subscribe = !task.isSubscribed
+        Task { [weak self] in
+            do {
+                try await services.setTaskSubscribed(localId: task.localId, subscribed: subscribe)
+                self?.notice = subscribe ? "Subscribed" : "Unsubscribed"
+            } catch {
+                self?.failure = "Could not change the subscription. It needs a connection and a synced task."
+            }
+        }
     }
 
     func attempt(_ work: () throws -> Void) {

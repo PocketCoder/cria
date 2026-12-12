@@ -7,14 +7,19 @@ public struct QuickAddFields: Equatable, Sendable {
     public var priority = 0
     public var repeatAfter: Int?
     public var repeatMode: Int?
+    /// From the expanded syntax: the start and end dates.
+    public var startDate: String?
+    public var endDate: String?
 
     public init(description: String = "", dueDate: String? = nil, priority: Int = 0,
-                repeatAfter: Int? = nil, repeatMode: Int? = nil) {
+                repeatAfter: Int? = nil, repeatMode: Int? = nil, startDate: String? = nil, endDate: String? = nil) {
         self.description = description
         self.dueDate = dueDate
         self.priority = priority
         self.repeatAfter = repeatAfter
         self.repeatMode = repeatMode
+        self.startDate = startDate
+        self.endDate = endDate
     }
 }
 
@@ -103,6 +108,8 @@ public func buildQuickAddInput(
     if fields.priority > 0 { input.priority = fields.priority }
     input.repeatAfter = fields.repeatAfter ?? 0
     input.repeatMode = fields.repeatMode ?? 0
+    input.startDate = fields.startDate
+    input.endDate = fields.endDate
     return input
 }
 
@@ -147,8 +154,11 @@ public enum QuickAddDatePreset: String, CaseIterable, Sendable {
     }
 
     /// All-day value for the preset's day. This weekend and next week read as the typed phrases do: the coming
-    /// weekend day (today when it is that day) and the day `rules` gives "next week".
-    public func iso(now: Date, calendar: Calendar = .cria, rules: CriaRules = .current) -> String {
+    /// weekend day (today when it is that day) and the day `rules` gives "next week". With a `defaultDueTime` the day
+    /// carries that time, as Vikunja-web's date shortcuts do; without one it stays all-day.
+    public func iso(
+        now: Date, calendar: Calendar = .cria, rules: CriaRules = .current, defaultDueTime: DefaultDueTime? = nil
+    ) -> String {
         let today = calendar.startOfDay(for: now)
         let days: Int
         switch self {
@@ -157,26 +167,88 @@ public enum QuickAddDatePreset: String, CaseIterable, Sendable {
         case .thisWeekend: days = rules.weekendOffset(from: today, calendar: calendar)
         case .nextWeek: days = rules.nextWeekOffset(from: today, calendar: calendar)
         }
-        return DueDates.allDayISO(for: calendar.date(byAdding: .day, value: days, to: today) ?? today, calendar: calendar)
+        let day = DueDates.allDayISO(for: calendar.date(byAdding: .day, value: days, to: today) ?? today, calendar: calendar)
+        return defaultDueTime?.applying(to: day, calendar: calendar) ?? day
     }
 }
 
-/// A reminder chosen in quick add: an offset from the due date (0 = at the due time) or a fixed instant (ISO).
+/// A reminder chosen or typed in quick add. Every kind that follows the due date is stored as a relative reminder, so
+/// it moves when the date does.
 public enum QuickAddReminder: Hashable, Sendable {
+    /// An offset before the due date (0 = at the due time).
     case beforeDue(seconds: Int)
+    /// A fixed instant (ISO).
     case atTime(String)
+    /// That many days before the due day, at a time of day (minutes after midnight); nil uses the day reminder time
+    /// from Settings.
+    case daysBeforeDue(days: Int, minute: Int?)
+    /// A time of day: on the due day when there is one, else the next time the clock shows it.
+    case atTimeOfDay(minute: Int)
 
-    /// The relative options need a due date to follow.
+    /// The kinds that need a due date to follow.
     public var needsDueDate: Bool {
-        if case .beforeDue = self { return true }
-        return false
+        switch self {
+        case .beforeDue, .daysBeforeDue: return true
+        case .atTime, .atTimeOfDay: return false
+        }
     }
 
-    public var input: ReminderInput {
+    /// What to store for a task with this due date, or nil when it needs a due date and there is none.
+    public func input(
+        dueDate: String?, now: Date = Date(), calendar: Calendar = .cria, rules: CriaRules = .current
+    ) -> ReminderInput? {
+        let due = dueDate.flatMap { $0.isEmpty ? nil : DueDates.pickerDate($0, calendar: calendar) }
         switch self {
-        case .beforeDue(let seconds): return ReminderInput(period: -seconds, relativeTo: .dueDate)
-        case .atTime(let iso): return ReminderInput(triggerAt: iso)
+        case .beforeDue(let seconds):
+            return due == nil ? nil : ReminderInput(period: -seconds, relativeTo: .dueDate)
+        case .atTime(let iso):
+            return ReminderInput(triggerAt: iso)
+        case .daysBeforeDue(let days, let minute):
+            guard let due else { return nil }
+            let period = Self.offset(from: due, days: days, minute: minute ?? rules.dayReminderMinute, calendar: calendar)
+            return ReminderInput(period: period, relativeTo: .dueDate)
+        case .atTimeOfDay(let minute):
+            if let due {
+                let period = Self.offset(from: due, days: 0, minute: minute, calendar: calendar)
+                return ReminderInput(period: period, relativeTo: .dueDate)
+            }
+            let today = Self.time(minute, on: calendar.startOfDay(for: now), calendar: calendar)
+            let fires = today > now ? today : calendar.date(byAdding: .day, value: 1, to: today) ?? today
+            return ReminderInput(triggerAt: ISO8601DateFormatter().string(from: fires))
         }
+    }
+
+    /// Seconds from `due` to `minute` past midnight, `days` days before the due day (negative before).
+    static func offset(from due: Date, days: Int, minute: Int, calendar: Calendar) -> Int {
+        let day = calendar.date(byAdding: .day, value: -days, to: calendar.startOfDay(for: due)) ?? due
+        return Int(time(minute, on: day, calendar: calendar).timeIntervalSince(due).rounded())
+    }
+
+    static func time(_ minute: Int, on day: Date, calendar: Calendar) -> Date {
+        calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: day) ?? day
+    }
+}
+
+/// One task queued in quick add's multiple mode. A subtask belongs to the nearest queued task above it that is not one.
+public struct QuickAddBatchItem: Sendable {
+    public var input: TaskInput
+    public var labelTitles: [String]
+    public var assigneeUsernames: [String]
+    public var reminders: [QuickAddReminder]
+    public var isSubtask: Bool
+    /// Subtasks typed under this task, created in its project and linked to it.
+    public var subtaskTitles: [String]
+
+    public init(
+        input: TaskInput, labelTitles: [String] = [], assigneeUsernames: [String] = [], reminders: [QuickAddReminder] = [],
+        isSubtask: Bool = false, subtaskTitles: [String] = []
+    ) {
+        self.input = input
+        self.labelTitles = labelTitles
+        self.assigneeUsernames = assigneeUsernames
+        self.reminders = reminders
+        self.isSubtask = isSubtask
+        self.subtaskTitles = subtaskTitles
     }
 }
 
@@ -194,12 +266,38 @@ extension CriaStore {
         if !labelTitles.isEmpty {
             try? applyLabels(byTitle: labelTitles, toTask: created.localId)
         }
-        let hasDueDate = !(input.dueDate ?? "").isEmpty
         var seen = Set<QuickAddReminder>()
-        for reminder in reminders where (hasDueDate || !reminder.needsDueDate) && seen.insert(reminder).inserted {
-            try? addReminder(taskLocalId: created.localId, reminder.input)
+        for reminder in reminders where seen.insert(reminder).inserted {
+            guard let reminderInput = reminder.input(dueDate: input.dueDate) else { continue }
+            try? addReminder(taskLocalId: created.localId, reminderInput)
         }
         try? queueAssignees(assigneeUsernames, toTask: created.localId)
+        return created
+    }
+
+    /// Creates quick add's tasks in order, each followed by its typed subtasks. A queued subtask is created in the
+    /// project of the task it belongs to and linked to it; one queued first, with nothing above it, is a plain task.
+    @discardableResult
+    public func persistQuickAddBatch(_ items: [QuickAddBatchItem]) throws -> [TaskRecord] {
+        var created: [TaskRecord] = []
+        var parent: TaskRecord?
+        for item in items {
+            var input = item.input
+            let owner = item.isSubtask ? parent : nil
+            if let owner { input.projectLocalId = owner.projectLocalId }
+            let record = try persistQuickAdd(
+                input, labelTitles: item.labelTitles, assigneeUsernames: item.assigneeUsernames, reminders: item.reminders
+            )
+            if let owner {
+                try addRelation(taskLocalId: owner.localId, otherTaskLocalId: record.localId, kind: .subtask)
+            } else {
+                parent = record
+            }
+            created.append(record)
+            for title in item.subtaskTitles where !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                created.append(try createSubtask(parentLocalId: record.localId, title: title))
+            }
+        }
         return created
     }
 

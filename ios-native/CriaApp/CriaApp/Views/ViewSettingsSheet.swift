@@ -7,8 +7,10 @@ struct ViewEditTarget: Identifiable {
     var id: String { view.localId }
 }
 
-/// A filter query field: the query coloured as it is typed, with the parser's error under it.
+/// A filter query field: the query coloured as it is typed, with suggestions for the word being typed and the
+/// parser's error under it.
 struct FilterQueryField: View {
+    let services: AppServices
     @Binding var text: String
     var placeholder = "done = false && priority >= 3"
 
@@ -17,6 +19,7 @@ struct FilterQueryField: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
         if !text.isEmpty { Text(FilterHighlightStyle.attributed(text)).font(.callout.monospaced()) }
+        FilterSuggestionRow(services: services, query: $text)
         if let problem = ViewFilterParams.validate(text) {
             Text(problem).font(Theme.caption).foregroundStyle(Color(.destructive))
         }
@@ -49,12 +52,14 @@ struct ViewSettingsSheet: View {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && ViewFilterParams.validate(query) == nil
     }
 
-    var body: some View {
+    var body: some View { sheetContent.macSheetFrame() }
+
+    @ViewBuilder private var sheetContent: some View {
         NavigationStack {
             Form {
-                Section("Title") { TextField("Title", text: $title) }
+                Section("Title") { CriaTextField("Title", text: $title) }
                 Section {
-                    FilterQueryField(text: $query)
+                    FilterQueryField(services: services, text: $query)
                     Toggle("Include tasks without a value", isOn: $includeNulls)
                 } header: {
                     Text("Filter")
@@ -104,8 +109,8 @@ struct ViewSettingsSheet: View {
         if filterBuckets {
             ForEach($rows) { $row in
                 Section {
-                    TextField("Title", text: $row.draft.title)
-                    FilterQueryField(text: $row.draft.filter, placeholder: "priority >= 3")
+                    CriaTextField("Title", text: $row.draft.title)
+                    FilterQueryField(services: services, text: $row.draft.filter, placeholder: "priority >= 3")
                     Toggle("Include tasks without a value", isOn: $row.draft.includeNulls)
                     Button("Remove column", role: .destructive) { rows.removeAll { $0.id == row.id } }
                 } header: {

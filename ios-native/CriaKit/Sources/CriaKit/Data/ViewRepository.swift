@@ -83,13 +83,21 @@ public struct ViewUpdate: Sendable {
     }
 }
 
-public enum ViewError: Error, Equatable {
+public enum ViewError: Error, Equatable, CustomStringConvertible {
     /// The view is a local default that has not synced yet (`PlaceholderViewError` in TypeScript).
     case placeholder
     /// A project must keep at least one view.
     case lastView
     /// The parent project (or view) is not known locally. Carries its server id.
     case parentNotFound(Int)
+
+    public var description: String {
+        switch self {
+        case .placeholder: "This view has not synced yet. Try again in a moment."
+        case .lastView: "A project needs at least one view."
+        case .parentNotFound: "The project for this view is not on this device yet. Pull to sync and try again."
+        }
+    }
 }
 
 /// One of the local default views seeded by `createDefaultViews`.

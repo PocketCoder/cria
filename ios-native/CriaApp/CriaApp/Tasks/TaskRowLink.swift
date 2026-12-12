@@ -1,6 +1,8 @@
 import CriaKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// A task row that opens the detail screen. Each swipe does what Settings > Customise > Swipe actions says
 /// (complete and delete by default). Delete goes straight through with an Undo toast (never a full swipe); failed
@@ -15,10 +17,30 @@ struct TaskRowLink: View {
     /// Nil on screens that do not offer multi-select (Search).
     @Environment(TaskSelection.self) private var selection: TaskSelection?
     @Environment(\.preferences) private var preferences
+    /// Set by the Mac shell: a tap selects the task for the detail column instead of pushing it.
+    @Environment(\.taskOpener) private var openTask
     @State private var failure: String?
     @State private var scheduling = false
     /// Counts completions made from a swipe or the menu; the ring plays its own haptic for a tap.
     @State private var completions = 0
+    /// Ticked and waiting to be saved, so the tick, strikethrough and fade show before the row leaves the list.
+    @State private var completing = false
+    /// Double-click (or Rename in the menu) on the Mac: the title is a field until Return, Esc or a click elsewhere.
+    @State private var renaming = false
+    @State private var draftTitle = ""
+    #if os(macOS)
+    /// The screen's completed rows, which stay struck through until the screen goes, and the section this row is in.
+    @Environment(\.recentlyCompleted) private var recent
+    @Environment(\.completionGroup) private var group
+    #endif
+
+    /// Shown done: just ticked, or (on the Mac) completed on this screen and kept in place.
+    private var showsCompleting: Bool {
+        #if os(macOS)
+        if recent?.contains(item.task.localId) == true { return true }
+        #endif
+        return completing
+    }
 
     var body: some View {
         Group {
@@ -29,6 +51,22 @@ struct TaskRowLink: View {
             }
         }
         .sensoryFeedback(.success, trigger: completions)
+        #if os(macOS)
+        // Undo (the toast or ⌘Z) reopened a task this screen kept struck through: let the row show it open again.
+        .onChange(of: item.task.done) { _, done in
+            if !done { recent?.forget(item.task.localId) }
+        }
+        #endif
+        #if os(macOS)
+        // One look in every list (Today, Inbox, projects, labels, search): no separators, which the Mac draws from the
+        // title rather than the ring, and the same insets, with room for the open and hover washes.
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(
+            top: 1, leading: 10, bottom: tree.groupRole == .end ? TaskGroupRole.endGap : 1, trailing: 10
+        ))
+        // A run of subtasks sits in one soft rounded box under its parent, in place of guide lines.
+        .listRowBackground(tree.groupRole == .none ? nil : MacSubtaskGroupBackground(role: tree.groupRole))
+        #endif
         .errorHaptic(failure)
         .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -51,14 +89,13 @@ struct TaskRowLink: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .macPointer()
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
     private var openableRow: some View {
         let swipes = preferences.custom
-        return NavigationLink(value: Route.task(item.task.localId)) {
-            TaskRowView(item: item, showProject: showProject, tree: tree) { toggle() }
-        }
+        return rowLink
         .swipeActions(edge: .leading, allowsFullSwipe: swipes.swipeRight != .delete) { swipeButton(swipes.swipeRight) }
         .swipeActions(edge: .trailing, allowsFullSwipe: swipes.swipeLeft != .delete) { swipeButton(swipes.swipeLeft) }
         .sheet(isPresented: $scheduling) {
@@ -88,7 +125,71 @@ struct TaskRowLink: View {
         }
     }
 
+    /// How far a subtask sits in: its indent on the Mac (outside the highlight), none on iOS (the row pads itself).
+    private var subtaskInset: CGFloat {
+        #if os(macOS)
+        CGFloat(tree.depth) * TaskListNesting.macIndent
+        #else
+        0
+        #endif
+    }
+
+    @ViewBuilder private var rowLink: some View {
+        if let openTask {
+            #if os(macOS)
+            if renaming {
+                // No button around the field, so clicks in it place the caret rather than open the task.
+                TaskRowView(
+                    item: item, showProject: showProject, tree: tree, completing: showsCompleting,
+                    rename: RowRename(text: $draftTitle, commit: commitRename, cancel: { renaming = false })
+                ) { toggle() }
+                .modifier(PanelRowHighlight(taskLocalId: item.task.localId, inset: subtaskInset))
+            } else {
+                openButton(openTask)
+                    // Alongside the button, so a single click still opens the task at once.
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { startRename() })
+            }
+            #else
+            openButton(openTask)
+            #endif
+        } else {
+            NavigationLink(value: Route.task(item.task.localId)) {
+                TaskRowView(item: item, showProject: showProject, tree: tree, completing: showsCompleting) { toggle() }
+            }
+        }
+    }
+
+    private func openButton(_ openTask: @escaping @MainActor (String) -> Void) -> some View {
+        Button { click(openTask) } label: {
+            TaskRowView(item: item, showProject: showProject, tree: tree, completing: showsCompleting) { toggle() }
+        }
+        .buttonStyle(.plain)
+        .macPointer()
+        .modifier(PanelRowHighlight(taskLocalId: item.task.localId, inset: subtaskInset))
+        #if os(macOS)
+        // Onto a sidebar project to move it there (MacProjectLabel); the same payload as a Kanban card's.
+        .draggable(KanbanPayload.make(item.task.localId))
+        #endif
+    }
+
+    /// A plain click opens the task; ⌘ or ⇧ with a click starts multi-select with this row ticked.
+    private func click(_ open: @MainActor (String) -> Void) {
+        if PlatformApp.extendsSelection, let selection {
+            selection.start(with: item.task.localId)
+        } else {
+            open(item.task.localId)
+        }
+    }
+
     @ViewBuilder private var menuItems: some View {
+        #if os(macOS)
+        macMenuItems
+        #else
+        iosMenuItems
+        #endif
+    }
+
+    @ViewBuilder private var iosMenuItems: some View {
         Button(item.task.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") { toggleWithHaptic() }
         Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
         Button("Due tomorrow", systemImage: "sunrise") { dueTomorrow() }
@@ -103,6 +204,7 @@ struct TaskRowLink: View {
                 tree.onToggleCollapsed()
             }
         }
+        SectionMoveMenu(taskLocalId: item.task.localId)
         Divider()
         Button("Duplicate", systemImage: "plus.square.on.square") { duplicate() }
         // A task that has not synced has no web address yet.
@@ -138,6 +240,34 @@ struct TaskRowLink: View {
     }
 }
 
+#if os(macOS)
+// MARK: Mac menu
+
+extension TaskRowLink {
+    /// Open, for the menu; nil where rows push instead (no opener), which leaves Open out.
+    fileprivate var macOpenAction: (@MainActor () -> Void)? {
+        guard let openTask else { return nil }
+        let localId = item.task.localId
+        return { openTask(localId) }
+    }
+
+    /// The Mac task menu from the design handoff: done and open, the date, priority, label and project submenus, then
+    /// favourite, link, duplicate and delete. Every item runs the same action as the iOS menu.
+    @ViewBuilder fileprivate var macMenuItems: some View {
+        TaskMacMenuItems(
+            services: services, task: item.task, labels: item.labels, onOpen: macOpenAction,
+            onToggleDone: { toggleWithHaptic() }, onPickDate: { scheduling = true }, onDuplicate: { duplicate() },
+            onCopyLink: { copyLink() }, onDelete: { delete() }, onFailure: { failure = $0 },
+            onDefer: { deferTask($0) },
+            collapseTitle: tree.isCollapsed.map { $0 ? "Show Subtasks" : "Hide Subtasks" },
+            onToggleCollapsed: { tree.onToggleCollapsed() },
+            onSelect: selection == nil ? nil : { selection?.start(with: item.task.localId) }
+        )
+        SectionMoveMenu(taskLocalId: item.task.localId)
+    }
+}
+#endif
+
 // MARK: Actions
 
 extension TaskRowLink {
@@ -147,7 +277,7 @@ extension TaskRowLink {
             patch.repeatAfter = repeatValue.after
             patch.repeatMode = repeatValue.mode
         }
-        attempt { _ = try services.store.updateTask(localId: item.task.localId, patch: patch) }
+        attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }
     }
 
     private func attempt(_ work: () throws -> Void) {
@@ -170,18 +300,52 @@ extension TaskRowLink {
 
     private func toggleStar() {
         let patch = TaskPatch(isFavorite: !item.task.isFavorite)
-        attempt { _ = try services.store.updateTask(localId: item.task.localId, patch: patch) }
+        attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }
     }
 
     private func dueTomorrow() {
         let day = Calendar.cria.date(byAdding: .day, value: 1, to: Date()) ?? Date()
         let patch = TaskPatch(dueDate: DueDates.allDayISO(for: day))
-        attempt { _ = try services.store.updateTask(localId: item.task.localId, patch: patch) }
+        attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }
     }
 
+    /// Undoing a done task saves at once. Completing shows the done state first and saves after a beat, so the
+    /// burst and the strikethrough are seen before the row leaves a list of open tasks.
     private func toggle() {
-        let patch = TaskPatch(done: !item.task.done)
-        attempt { _ = try services.store.updateTask(localId: item.task.localId, patch: patch) }
+        let localId = item.task.localId
+        #if os(macOS)
+        // A row kept after completing still holds the open snapshot: unticking it reopens the task.
+        if let recent, recent.contains(localId) {
+            recent.forget(localId)
+            completing = false
+            attempt { try undo.updateTask(services, localId: localId, patch: TaskPatch(done: false)) }
+            return
+        }
+        #endif
+        guard !item.task.done else {
+            completing = false
+            attempt { try undo.updateTask(services, localId: localId, patch: TaskPatch(done: false)) }
+            return
+        }
+        guard !completing else { return }
+        completing = true
+        #if os(macOS)
+        // Kept on screen once saved; the save waits only for the burst (60ms in, 560ms long).
+        recent?.record(item, group: group)
+        let delay = recent == nil ? 900 : 620
+        #else
+        let delay = 900
+        #endif
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(delay))
+            attempt { try undo.updateTask(services, localId: localId, patch: TaskPatch(done: true)) }
+            if failure != nil {
+                #if os(macOS)
+                recent?.forget(localId)
+                #endif
+                withAnimation { completing = false }
+            }
+        }
     }
 
     /// For the swipe and the menu, which have no ring to play the completion haptic. Completing only, as the ring does.
@@ -191,9 +355,22 @@ extension TaskRowLink {
     }
 
     /// Moves the due date on by the preset, counting from the later of the current date and today.
-    private func deferTask(_ preset: DeferPreset) {
+    fileprivate func deferTask(_ preset: DeferPreset) {
         let patch = TaskPatch(dueDate: preset.dueDate(from: item.task.dueDate))
-        attempt { _ = try services.store.updateTask(localId: item.task.localId, patch: patch) }
+        attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }
+    }
+
+    private func startRename() {
+        draftTitle = item.task.title
+        renaming = true
+    }
+
+    /// Saves a changed, non-empty title; an emptied field keeps the old one.
+    private func commitRename() {
+        renaming = false
+        let title = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, title != item.task.title else { return }
+        attempt { _ = try services.store.updateTask(localId: item.task.localId, patch: TaskPatch(title: title)) }
     }
 
     private func duplicate() {
@@ -202,7 +379,7 @@ extension TaskRowLink {
 
     private func copyLink() {
         guard let url = services.taskWebURL(item.task) else { return }
-        UIPasteboard.general.string = url.absoluteString
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Pasteboard.copy(url.absoluteString)
+        Haptics.success()
     }
 }

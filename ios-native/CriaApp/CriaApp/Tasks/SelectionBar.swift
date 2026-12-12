@@ -46,6 +46,7 @@ struct SelectionBar: View {
                 .tint(Color(.destructive))
         }
         .buttonStyle(.plain)
+        .macPointer()
         .foregroundStyle(Color(.foreground))
         .disabled(count == 0)
         .padding(.bottom, 2)
@@ -69,7 +70,9 @@ struct BulkMoveSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var projects: [ProjectRecord] = []
 
-    var body: some View {
+    var body: some View { sheetContent.macSheetFrame() }
+
+    @ViewBuilder private var sheetContent: some View {
         NavigationStack {
             List(projects, id: \.localId) { project in
                 Button {

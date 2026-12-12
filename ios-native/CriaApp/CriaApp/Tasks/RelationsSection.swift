@@ -18,15 +18,19 @@ struct RelationsSection: View {
     @State private var addingSubtask = false
     @State private var subtaskTitle = ""
     @State private var subtaskError: String?
+    /// Set on the Mac: a related task replaces the one in the task panel rather than pushing inside it.
+    @Environment(\.taskOpener) private var openTask
     /// Completions per subtask row, so only the row that was completed plays the haptic.
     @State private var completions: [String: Int] = [:]
     @FocusState private var subtaskFocused: Bool
 
     var body: some View {
-        Section("Relations") {
+        Section {
             ForEach(ordered, id: \.identity) { relation in
                 Group {
-                    if let otherId = relation.otherTaskLocalId {
+                    if let otherId = relation.otherTaskLocalId, let openTask {
+                        Button { openTask(otherId) } label: { relationLabel(relation) }
+                    } else if let otherId = relation.otherTaskLocalId {
                         NavigationLink(value: Route.task(otherId)) { relationLabel(relation) }
                     } else {
                         relationLabel(relation)
@@ -44,6 +48,18 @@ struct RelationsSection: View {
                         state.attempt { try services.store.removeRelation(taskLocalId: taskLocalId, relation: relation) }
                     }
                 }
+                .contextMenu { relationMenu(relation) }
+                #if os(macOS)
+                // A pointer has no press-and-hold: the same menu as a visible button.
+                .overlay(alignment: .trailing) {
+                    Menu { relationMenu(relation) } label: {
+                        Image(systemName: "ellipsis.circle").foregroundStyle(Color(.mutedForeground))
+                    }
+                    .macChipMenu()
+                    .help("Change the type or remove")
+                    .accessibilityLabel("Relation options")
+                }
+                #endif
             }
             if addingSubtask {
                 subtaskField
@@ -52,6 +68,33 @@ struct RelationsSection: View {
             }
             suggestButton
             Button("Add relation", systemImage: "link.badge.plus") { state.addingRelation = true }
+        } header: {
+            Text("Relations")
+        } footer: {
+            if !relations.isEmpty {
+                #if os(macOS)
+                Text("Use a relation's ••• or right-click it to change its type or remove it.")
+                #else
+                Text("Press and hold a relation to change its type or remove it.")
+                #endif
+            }
+        }
+    }
+
+    /// Change the type (Vikunja has no edit, so the store swaps the old relation for a new one) or remove it.
+    @ViewBuilder
+    private func relationMenu(_ relation: RelationRecord) -> some View {
+        if relation.otherTaskLocalId != nil {
+            Menu("Change type", systemImage: "arrow.triangle.swap") {
+                ForEach(TaskRelationKind.pickable.filter { $0.rawValue != relation.kind }, id: \.self) { kind in
+                    Button(kindTitles[kind.rawValue] ?? kind.rawValue) {
+                        state.attempt { try services.store.changeRelationKind(taskLocalId: taskLocalId, relation: relation, to: kind) }
+                    }
+                }
+            }
+        }
+        Button("Remove", systemImage: "trash", role: .destructive) {
+            state.attempt { try services.store.removeRelation(taskLocalId: taskLocalId, relation: relation) }
         }
     }
 
@@ -82,7 +125,7 @@ struct RelationsSection: View {
         HStack {
             Image(systemName: "circle").foregroundStyle(Color(.mutedForeground))
                 .accessibilityHidden(true)
-            TextField("Subtask title", text: $subtaskTitle)
+            CriaTextField("Subtask title", text: $subtaskTitle)
                 .focused($subtaskFocused)
                 .submitLabel(.next)
                 .onAppear { subtaskFocused = true }
@@ -92,6 +135,7 @@ struct RelationsSection: View {
             // Saves what was typed, then closes; it used to throw the title away.
             Button("Done") { finishSubtaskField() }
                 .buttonStyle(.borderless)
+                .macPointer()
         }
         if let subtaskError {
             Text(subtaskError).font(Theme.caption).foregroundStyle(Color(.destructive))
@@ -145,6 +189,12 @@ struct RelationsSection: View {
                 Text(kindTitles[relation.kind] ?? relation.kind).font(Theme.caption).foregroundStyle(Color(.mutedForeground))
             }
         }
+        #if os(macOS)
+        // Full width, with room for the ••• overlay: a Mac button label hugs its text, so the menu sat on the title.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.trailing, 32)
+        .contentShape(Rectangle())
+        #endif
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             "\(relation.otherTitle), \(kindTitles[relation.kind] ?? relation.kind)\(relation.otherDone ? ", done" : "")"
@@ -171,6 +221,7 @@ struct RelationsSection: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
+            .macPointer()
         } else {
             Image(systemName: symbol)
         }
@@ -191,12 +242,20 @@ struct RelationPickerSheet: View {
     @State private var search = ""
     @State private var candidates: [TaskRecord] = []
     @State private var failure: String?
+    @State private var title = ""
 
-    var body: some View {
+    var body: some View { sheetContent.macSheetFrame() }
+
+    @ViewBuilder private var sheetContent: some View {
         NavigationStack {
             List {
-                Picker("Kind", selection: $kind) {
-                    ForEach(TaskRelationKind.pickable, id: \.self) { Text(kindTitles[$0.rawValue] ?? $0.rawValue).tag($0) }
+                Section {
+                    Picker("Kind", selection: $kind) {
+                        ForEach(TaskRelationKind.pickable, id: \.self) { Text(kindTitles[$0.rawValue] ?? $0.rawValue).tag($0) }
+                    }
+                } footer: {
+                    // "Parent task" alone read either way round; say which task ends up where.
+                    Text(Self.direction(kind, this: title.isEmpty ? "this task" : "‘\(title)’"))
                 }
                 ForEach(filtered, id: \.localId) { task in
                     Button(task.title) { add(task) }
@@ -207,12 +266,44 @@ struct RelationPickerSheet: View {
             .navigationTitle("Add relation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .task { candidates = (try? services.store.tasks(matching: TaskQuery(includeDone: false))) ?? [] }
+            .task {
+                // Every open task: read off the main thread, as a large account makes this a big read.
+                let store = services.store
+                let localId = taskLocalId
+                let read = await Task.detached(priority: .userInitiated) { () -> (String, [TaskRecord]) in
+                    let open = (try? store.tasks(matching: TaskQuery(includeDone: false))) ?? []
+                    return ((try? store.task(localId: localId))?.title ?? "", open)
+                }.value
+                title = read.0
+                candidates = read.1
+            }
             .alert("Could not add relation", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(failure ?? "")
             }
+        }
+    }
+
+    /// What the picked task becomes, relative to `this`.
+    static func direction(_ kind: TaskRelationKind, this: String) -> String {
+        let sentence = directionSentence(kind, this: this)
+        return sentence.prefix(1).uppercased() + sentence.dropFirst()
+    }
+
+    private static func directionSentence(_ kind: TaskRelationKind, this: String) -> String {
+        switch kind {
+        case .subtask: "The task you pick becomes a subtask of \(this)."
+        case .parenttask: "The task you pick becomes the parent of \(this), and \(this) its subtask."
+        case .related: "The task you pick is linked to \(this)."
+        case .blocking: "\(this) blocks the task you pick."
+        case .blocked: "\(this) is blocked by the task you pick."
+        case .duplicates: "\(this) duplicates the task you pick."
+        case .duplicateof: "\(this) is a duplicate of the task you pick."
+        case .precedes: "\(this) comes before the task you pick."
+        case .follows: "\(this) comes after the task you pick."
+        case .copiedfrom: "\(this) was copied from the task you pick."
+        case .copiedto: "\(this) was copied to the task you pick."
         }
     }
 

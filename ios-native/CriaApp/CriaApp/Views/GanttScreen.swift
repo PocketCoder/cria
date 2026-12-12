@@ -6,6 +6,8 @@ import SwiftUI
 struct GanttScreen: View {
     let services: AppServices
     let projectLocalId: String
+    /// The project's colour, for bars without one of their own (the Mac's bars).
+    var projectColour: String?
     @State private var live: LiveValue<GanttData>
     @AppStorage("cria.gantt.weekZoom") private var weekZoom = false
     /// Off by default, as in the web app: finished tasks clutter the timeline.
@@ -13,10 +15,18 @@ struct GanttScreen: View {
     /// Date range and the no-dates tray, kept on this device (see `GanttFilters`).
     @AppStorage(GanttFilters.storageKey) private var filtersText = ""
     @State private var filtering = false
+    /// iOS: when on, a long press then vertical drag on a bar reorders its row (among its siblings) instead of moving its dates.
+    /// The Mac drags rows in its task column instead.
+    @State private var reordering = false
+    @State private var optimistic = OptimisticOrder()
+    /// The parent whose children `optimistic` orders; nil for the top-level rows.
+    @State private var optimisticParent: String?
+    @State private var reorders = 0
 
-    init(services: AppServices, projectLocalId: String) {
+    init(services: AppServices, projectLocalId: String, projectColour: String? = nil) {
         self.services = services
         self.projectLocalId = projectLocalId
+        self.projectColour = projectColour
         let store = services.store
         _live = State(initialValue: LiveValue(initial: GanttData(nodes: [], edges: [])) {
             observeStore(store, kinds: [.tasks, .projects]) { reading in
@@ -25,7 +35,14 @@ struct GanttScreen: View {
         })
     }
 
-    private var dayWidth: Double { weekZoom ? GanttMetrics.weekZoomDayWidth : GanttMetrics.dayWidth }
+    private var dayWidth: Double {
+        #if os(macOS)
+        // The Mac design's 56pt day columns.
+        weekZoom ? GanttMetrics.weekZoomDayWidth : 56
+        #else
+        weekZoom ? GanttMetrics.weekZoomDayWidth : GanttMetrics.dayWidth
+        #endif
+    }
     private var today: Int { GanttTree.localDay(of: Date()) }
     /// The loaded data without finished tasks unless "Show done" is on. The range and arrows follow what is shown.
     private var shown: GanttData {
@@ -35,8 +52,14 @@ struct GanttScreen: View {
     /// The range the tasks alone would give. A date range chosen in the filters replaces it.
     private var automaticRange: GanttDayRange { shown.dayRange(today: today) }
     private var range: GanttDayRange { filters.range(automatic: automaticRange) }
-    private var datedNodes: [GanttNode] {
+    private var storedDatedNodes: [GanttNode] {
         filters.visible(GanttTree.visible(shown.nodes, collapsed: [], showDateless: false), in: range)
+    }
+    /// The rows in stored order with a just-dropped reorder laid over them until the store catches up.
+    private var datedNodes: [GanttNode] {
+        let stored = storedDatedNodes
+        let siblings = GanttTree.siblingIds(of: optimisticParent, in: stored)
+        return GanttTree.reorderSiblingBlocks(stored, parent: optimisticParent, order: optimistic.resolve(siblings))
     }
     private var datelessNodes: [GanttNode] {
         guard filters.showUndated else { return [] }
@@ -51,10 +74,14 @@ struct GanttScreen: View {
                 } description: {
                     Text("Tasks with a start and end date or a due date show on the timeline.")
                 }
+                // The Mac sizes ContentUnavailableView to its content, which left the header and this card floating
+                // mid-window. Fill the pane so the header stays pinned at the top.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 GanttChart(
                     services: services, data: shown, nodes: datedNodes, range: range,
-                    dayWidth: dayWidth, weekZoom: weekZoom
+                    dayWidth: dayWidth, weekZoom: weekZoom, projectColour: projectColour, reordering: reordering,
+                    onReorder: { id, rows in reorder(id, by: rows) }
                 )
                 if !datelessNodes.isEmpty {
                     GanttTray(services: services, nodes: datelessNodes, today: today)
@@ -70,6 +97,9 @@ struct GanttScreen: View {
                         Label("Weeks", systemImage: "calendar").tag(true)
                     }
                     Toggle("Show done", isOn: $showDone)
+                    #if os(iOS)
+                    Toggle("Reorder rows", systemImage: "arrow.up.arrow.down", isOn: $reordering)
+                    #endif
                     Button("Filters", systemImage: "line.3.horizontal.decrease.circle") { filtering = true }
                 }
             }
@@ -77,7 +107,23 @@ struct GanttScreen: View {
         .sheet(isPresented: $filtering) {
             GanttFilterSheet(filters: Binding(get: { filters }, set: { filtersText = $0.stored }), automatic: automaticRange)
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: reorders)
         .task { await live.run() }
+    }
+
+    /// Drops a row `rows` places up or down among its siblings (a subtask stays under its parent) and writes the
+    /// positions the way the list view does.
+    private func reorder(_ movedId: String, by rows: Int) {
+        guard let change = GanttTree.siblingOrder(afterMoving: movedId, rowOffset: rows, in: datedNodes) else { return }
+        optimisticParent = change.parent
+        optimistic.set(change.order, over: GanttTree.siblingIds(of: change.parent, in: storedDatedNodes))
+        do {
+            guard let viewId = try services.store.listViewLocalId(projectLocalId: projectLocalId) else { return }
+            try services.store.applyListReorder(orderedIds: change.order, movedId: movedId, viewLocalId: viewId)
+            reorders += 1
+        } catch {
+            optimistic = OptimisticOrder()
+        }
     }
 }
 
@@ -87,6 +133,7 @@ struct GanttTray: View {
     let services: AppServices
     let nodes: [GanttNode]
     let today: Int
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -98,7 +145,8 @@ struct GanttTray: View {
                     ForEach(nodes, id: \.taskLocalId) { node in chip(node) }
                 }
             }
-            .scrollIndicators(.hidden)
+            // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
+            .scrollIndicators(Theme.horizontalScrollIndicators)
             .scrollClipDisabled()
         }
         .padding(.horizontal, 16)
@@ -120,6 +168,7 @@ struct GanttTray: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .macPointer()
         .draggable(KanbanPayload.make(node.taskLocalId))
         .contextMenu {
             Button("Schedule from today", systemImage: "calendar") { schedule(node) }
@@ -130,8 +179,8 @@ struct GanttTray: View {
 
     /// Gives a dateless task a default span starting today.
     private func schedule(_ node: GanttNode) {
-        _ = try? services.store.setGanttDates(
-            taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
+        _ = try? undo.setGanttDates(
+            services, taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
         )
     }
 }
@@ -145,6 +194,12 @@ struct GanttBar: View {
     let node: GanttNode
     let dayWidth: Double
     @Binding var drag: GanttDrag?
+    /// The bar's height, from the chart's layout.
+    let height: Double
+    /// The project's colour, used when the task has none.
+    var fallbackColour: String?
+    var reordering = false
+    var onReorder: (Int) -> Void = { _ in }
     let onOpen: () -> Void
     let onCommit: (Int, Int) -> Void
     /// When a gesture last moved the bar. A tap within `tapSuppression` of it is the lift of that drag, not a tap.
@@ -152,12 +207,13 @@ struct GanttBar: View {
     @State private var lastDragAt: Date?
     /// Counts drags that changed the dates, for the drop haptic.
     @State private var commits = 0
+    /// The vertical drag of this bar's row while reordering, in points.
+    @State private var rowDrag: Double = 0
     private static let tapSuppression: TimeInterval = 0.5
 
     var body: some View {
-        let fill = Color(hexString: place.color) ?? Color(.primary)
         ZStack(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 6).fill(fill.opacity(place.isPlaceholder ? 0.35 : 0.9))
+            barShape
             Text(node.title)
                 .font(Theme.caption)
                 .foregroundStyle(textColor)
@@ -166,8 +222,9 @@ struct GanttBar: View {
                 // Rows are a fixed height, so very large text would spill out of the bar; the label caps instead.
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
-        .frame(width: place.width, height: place.height)
+        .frame(width: place.width, height: height)
         .contentShape(Rectangle())
+        .macPointer()
         .onTapGesture {
             if let lastDragAt, Date().timeIntervalSince(lastDragAt) < Self.tapSuppression { return }
             onOpen()
@@ -179,24 +236,59 @@ struct GanttBar: View {
                 .onChanged { value in
                     if case .second(true, let moving?) = value { update(.move, translation: moving.translation.width) }
                 }
-                .onEnded { _ in finish() }
+                .onEnded { _ in finish() },
+            including: canReorder ? .none : .all
         )
-        .overlay(alignment: .leading) { handle(.resizeStart) }
-        .overlay(alignment: .trailing) { handle(.resizeEnd) }
+        .simultaneousGesture(reorderGesture, including: canReorder ? .all : .none)
+        .offset(y: rowDrag)
+        .zIndex(rowDrag == 0 ? 0 : 1)
+        .overlay(alignment: .leading) { if !reordering { handle(.resizeStart) } }
+        .overlay(alignment: .trailing) { if !reordering { handle(.resizeEnd) } }
         // A tick as this bar's dates move by a whole day while it is dragged, a light impact when it is let go.
         .sensoryFeedback(trigger: movingDays) { old, new in old != nil && new != nil ? SensoryFeedback.selection : nil }
         .sensoryFeedback(.impact(weight: .light), trigger: commits)
+        .ganttKeyNudge { direction, edge in
+            if let next = GanttGeometry.nudge(place.resolved, direction: direction, edge: edge) {
+                onCommit(next.start, next.end)
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenLabel)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onOpen() }
         // Dragging is not available to VoiceOver, so moving by a day is an action on the bar.
         .accessibilityActions {
+            Button("Move row up") { onReorder(-1) }
+            Button("Move row down") { onReorder(1) }
             if !place.resolved.dateless {
                 Button("Move a day earlier") { shift(-1) }
                 Button("Move a day later") { shift(1) }
             }
         }
+    }
+
+    /// Any row reorders among its siblings; a parent's subtasks ride along with it.
+    private var canReorder: Bool { reordering }
+
+    /// Long press, then drag up or down: the row lands where it is let go (see `GanttTree.siblingOrder`).
+    private var reorderGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.25)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { value in
+                if case .second(true, let moving?) = value {
+                    lastDragAt = Date()
+                    rowDrag = moving.translation.height
+                }
+            }
+            .onEnded { _ in
+                let rows = Int((rowDrag / GanttChart.Layout.row).rounded())
+                lastDragAt = Date()
+                rowDrag = 0
+                if rows != 0 {
+                    commits += 1
+                    onReorder(rows)
+                }
+            }
     }
 
     /// How many days this bar is dragged by, nil when it is not the one being dragged.
@@ -212,10 +304,31 @@ struct GanttBar: View {
         return parts.joined(separator: ", ")
     }
 
-    /// White or black, whichever reads on the bar. A placeholder bar is a pale wash, so it takes the text colour.
+    /// The Mac design: radius 7, the task's (else the project's) colour at 26% with a 1pt ring at 55%. iOS: a solid bar.
+    @ViewBuilder private var barShape: some View {
+        #if os(macOS)
+        // The muted project colour, as the sidebar shows it; the accent only for a task and project with none.
+        let hex = place.color ?? fallbackColour
+        let tint = hex == nil ? Color(.primary) : MacTheme.projectColour(hex: hex)
+        RoundedRectangle(cornerRadius: 7, style: .continuous)
+            .fill(tint.opacity(place.isPlaceholder ? 0.12 : 0.26))
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(tint.opacity(0.55), lineWidth: 1)
+            }
+        #else
+        RoundedRectangle(cornerRadius: 6).fill((Color(hexString: place.color) ?? Color(.primary)).opacity(place.isPlaceholder ? 0.35 : 0.9))
+        #endif
+    }
+
+    /// White or black, whichever reads on the bar. A placeholder bar is a pale wash, so it takes the text colour, as
+    /// does every Mac bar (a 26% tint).
     private var textColor: Color {
+        #if os(macOS)
+        return Color(.foreground)
+        #else
         if place.isPlaceholder { return Color(.foreground) }
         return place.color == nil ? Color(.primaryForeground) : LegibleTint.onFill(place.color)
+        #endif
     }
 
     private func shift(_ days: Int) {
@@ -225,7 +338,7 @@ struct GanttBar: View {
     /// The resize handle, shown only when the bar is wide enough that it does not cover the whole bar.
     @ViewBuilder private func handle(_ mode: GanttDragMode) -> some View {
         if place.width > Self.minimumWidthForHandles {
-            Color.clear.frame(width: 16, height: place.height).contentShape(Rectangle()).gesture(dragGesture(mode))
+            Color.clear.frame(width: 16, height: height).contentShape(Rectangle()).gesture(dragGesture(mode))
         }
     }
 

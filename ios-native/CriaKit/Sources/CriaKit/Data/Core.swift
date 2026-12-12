@@ -76,8 +76,14 @@ public final class ChangeBus: @unchecked Sendable {
     }
 }
 
-public enum CriaStoreError: Error, Equatable {
+public enum CriaStoreError: Error, Equatable, CustomStringConvertible {
     case notFound(String)
+
+    public var description: String {
+        switch self {
+        case .notFound: "That item is no longer on this device. Pull to sync and try again."
+        }
+    }
 }
 
 /// Repository entry point. Repositories are extensions on this type, grouped by entity.

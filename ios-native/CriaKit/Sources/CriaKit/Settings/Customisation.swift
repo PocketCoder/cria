@@ -56,8 +56,10 @@ public struct Customisation: Equatable, Sendable {
     public var swipeLeft: SwipeAction = .delete
     public var quickAddShowsLabels = true
     public var quickAddActions: [QuickAddAction] = QuickAddAction.allCases
-    /// Quick add reads dates out of the typed title ("tomorrow 5pm").
+    /// Quick add reads dates out of the typed title ("tomorrow at 5pm").
     public var detectDates = true
+    /// Quick add also reads the expanded syntax (`p1` to `p4`, `every!`, `{deadline}`, `9-10am`, `for 1h`). Off by default.
+    public var expandedQuickAdd = false
     /// 0 is "same day next week"; 1 to 7 is that weekday of next week (Calendar numbering, 2 is Monday).
     public var nextWeekDay = 0
     /// 7 is Saturday, 1 is Sunday.
@@ -65,6 +67,20 @@ public struct Customisation: Equatable, Sendable {
     public var resetSubtasksOnRepeat = false
     public var openLinksInApp = false
     public var completionTone: CompletionTone = .tink
+    /// Boards list each column's cards soonest due first (no date last) instead of in the order they were dragged to.
+    public var kanbanSortByDue = false
+    /// When a day-based reminder ("1 day before") goes off, in minutes after midnight. 540 is 09:00.
+    public var dayReminderMinute = 540
+    /// Reopen each project on the view last used in it on any of the account's devices. Stays on the device: each one
+    /// chooses whether to take part.
+    public var syncProjectViews = false
+    /// Custom project icons: an SF Symbol name per project, keyed by its server id (or `local:<local id>` before its
+    /// first sync). A project with no entry shows its ring. Follows the account, so every Cria install shows the same.
+    public var projectIcons: [String: String] = [:]
+    /// List sections: the projects whose List view is grouped by a board's columns, Todoist-style. Keyed like
+    /// `projectIcons`; the value is the board view's server id (or `local:<local id>`). Off for a project with no entry,
+    /// as Vikunja's own List view has no sections. Follows the account.
+    public var listSections: [String: String] = [:]
 
     public static let `default` = Customisation()
 
@@ -80,14 +96,16 @@ public struct Customisation: Equatable, Sendable {
         CriaRules(
             nextWeekWeekday: (1...7).contains(nextWeekDay) ? nextWeekDay : nil,
             weekendWeekday: weekendDay == 1 ? 1 : 7,
-            resetsSubtasksOnRepeat: resetSubtasksOnRepeat
+            resetsSubtasksOnRepeat: resetSubtasksOnRepeat,
+            dayReminderMinute: dayReminderMinute
         )
     }
 
     /// Keys that follow the account. `syncHomeView` itself stays on the device, and `homeView` only travels while it is on.
     static let syncedKeys = [
         "tabs", "showTaskCount", "swipeRight", "swipeLeft", "quickAddShowsLabels", "quickAddActions", "detectDates",
-        "nextWeekDay", "weekendDay", "resetSubtasksOnRepeat", "openLinksInApp", "completionTone"
+        "expandedQuickAdd", "nextWeekDay", "weekendDay", "resetSubtasksOnRepeat", "openLinksInApp", "completionTone", "kanbanSortByDue",
+        "dayReminderMinute", "projectIcons", "listSections"
     ]
     static let homeViewKey = "homeView"
 
@@ -114,11 +132,49 @@ public struct Customisation: Equatable, Sendable {
         quickAddShowsLabels = flag("quickAddShowsLabels", base.quickAddShowsLabels)
         if let raw = text("quickAddActions") { quickAddActions = Self.list(raw, QuickAddAction.init(rawValue:)) }
         detectDates = flag("detectDates", base.detectDates)
+        expandedQuickAdd = flag("expandedQuickAdd", base.expandedQuickAdd)
         nextWeekDay = number("nextWeekDay", base.nextWeekDay, in: 0...7)
         weekendDay = number("weekendDay", base.weekendDay, in: 1...7) == 1 ? 1 : 7
         resetSubtasksOnRepeat = flag("resetSubtasksOnRepeat", base.resetSubtasksOnRepeat)
         openLinksInApp = flag("openLinksInApp", base.openLinksInApp)
         completionTone = text("completionTone").flatMap(CompletionTone.init(rawValue:)) ?? base.completionTone
+        kanbanSortByDue = flag("kanbanSortByDue", base.kanbanSortByDue)
+        dayReminderMinute = number("dayReminderMinute", base.dayReminderMinute, in: 0...1439)
+        syncProjectViews = flag("syncProjectViews", base.syncProjectViews)
+        if let raw = text("projectIcons") { projectIcons = Self.iconMap(raw) }
+        if let raw = text("listSections") { listSections = Self.iconMap(raw) }
+    }
+
+    /// The key a project's icon is kept under: its server id once synced, so other devices find it.
+    public static func iconKey(serverId: Int?, localId: String) -> String {
+        serverId.map(String.init) ?? "local:" + localId
+    }
+
+    /// The icon for a project, by its server id first and then its local key.
+    public func projectIcon(serverId: Int?, localId: String) -> String? {
+        if let serverId, let symbol = projectIcons[String(serverId)] { return symbol }
+        return projectIcons["local:" + localId]
+    }
+
+    /// The board a project's List view takes its sections from (a view key: `iconKey` of the view), nil for none.
+    public func listSectionsBoard(serverId: Int?, localId: String) -> String? {
+        if let serverId, let board = listSections[String(serverId)] { return board }
+        return listSections["local:" + localId]
+    }
+
+    /// "12=house,15=heart": entries with an empty key or symbol are dropped. Symbol names have no `,` or `=`.
+    static func iconMap(_ raw: String) -> [String: String] {
+        var map: [String: String] = [:]
+        for entry in raw.split(separator: ",") {
+            let parts = entry.split(separator: "=", maxSplits: 1).map(String.init)
+            guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { continue }
+            map[parts[0]] = parts[1]
+        }
+        return map
+    }
+
+    static func iconText(_ map: [String: String]) -> String {
+        map.keys.sorted().compactMap { key in map[key].map { key + "=" + $0 } }.joined(separator: ",")
     }
 
     var values: JSONBody {
@@ -132,11 +188,17 @@ public struct Customisation: Equatable, Sendable {
             "quickAddShowsLabels": .bool(quickAddShowsLabels),
             "quickAddActions": .string(quickAddActions.map(\.rawValue).joined(separator: ",")),
             "detectDates": .bool(detectDates),
+            "expandedQuickAdd": .bool(expandedQuickAdd),
             "nextWeekDay": .number(Double(nextWeekDay)),
             "weekendDay": .number(Double(weekendDay)),
             "resetSubtasksOnRepeat": .bool(resetSubtasksOnRepeat),
             "openLinksInApp": .bool(openLinksInApp),
-            "completionTone": .string(completionTone.rawValue)
+            "completionTone": .string(completionTone.rawValue),
+            "kanbanSortByDue": .bool(kanbanSortByDue),
+            "dayReminderMinute": .number(Double(dayReminderMinute)),
+            "syncProjectViews": .bool(syncProjectViews),
+            "projectIcons": .string(Self.iconText(projectIcons)),
+            "listSections": .string(Self.iconText(listSections))
         ]
     }
 
@@ -156,13 +218,16 @@ public struct CriaRules: Equatable, Sendable {
     public var weekendWeekday: Int
     /// Completing a repeating task marks its done subtasks not done again.
     public var resetsSubtasksOnRepeat: Bool
+    /// When a day-based reminder goes off, in minutes after midnight.
+    public var dayReminderMinute: Int
 
     public static let standard = CriaRules(nextWeekWeekday: nil, weekendWeekday: 7, resetsSubtasksOnRepeat: false)
 
-    public init(nextWeekWeekday: Int?, weekendWeekday: Int, resetsSubtasksOnRepeat: Bool) {
+    public init(nextWeekWeekday: Int?, weekendWeekday: Int, resetsSubtasksOnRepeat: Bool, dayReminderMinute: Int = 540) {
         self.nextWeekWeekday = nextWeekWeekday
         self.weekendWeekday = weekendWeekday
         self.resetsSubtasksOnRepeat = resetsSubtasksOnRepeat
+        self.dayReminderMinute = dayReminderMinute
     }
 
     private static let lock = NSLock()

@@ -40,6 +40,11 @@ public struct ApiResponse: Sendable {
 
     public var isSuccess: Bool { (200..<300).contains(status) }
 
+    /// The same response with another body (a v2 list envelope unwrapped to its items).
+    func replacing(data: Data, totalPages: Int) -> ApiResponse {
+        ApiResponse(status: status, data: data, refreshCookie: refreshCookie, totalPages: totalPages, contentType: contentType)
+    }
+
     /// Decodes the body, or throws the `ApiError` for a non-2xx status.
     public func decoded<T: Decodable>(_ type: T.Type = T.self) throws -> T {
         try requireSuccess()
@@ -59,7 +64,7 @@ let refreshCookieName = "vikunja_refresh_token"
 public func readRefreshCookie(setCookie: String?) -> String? {
     guard let setCookie else { return nil }
     let pattern = "(?:^|[;,]\\s*)\(refreshCookieName)=([^;,]+)"
-    guard let regex = try? NSRegularExpression(pattern: pattern),
+    guard let regex = RegexCache.regex(pattern),
           let match = regex.firstMatch(in: setCookie, range: NSRange(setCookie.startIndex..., in: setCookie)),
           let range = Range(match.range(at: 1), in: setCookie) else { return nil }
     return String(setCookie[range]).removingPercentEncoding

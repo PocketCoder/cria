@@ -10,6 +10,7 @@ struct NavigationSettingsView: View {
 
     var body: some View {
         List {
+            #if os(iOS)
             Section {
                 ForEach(custom.tabs, id: \.self) { tab in
                     Label(tab.title, systemImage: tab.symbol)
@@ -34,6 +35,7 @@ struct NavigationSettingsView: View {
                     }
                 }
             }
+            #endif
             Section {
                 Picker("Home view", selection: Binding(get: { custom.launchTab }, set: { prefs.value.custom.homeView = $0 })) {
                     ForEach(custom.barTabs, id: \.self) { Text($0.title).tag($0) }
@@ -121,7 +123,7 @@ struct DatesAndTasksSettingsView: View {
             } header: {
                 Text("Smart date recognition")
             } footer: {
-                Text("Quick add turns words like “tomorrow 5pm” into the due date. Off, they stay in the title.")
+                Text("Quick add turns words like “tomorrow at 5pm” into the due date. Off, they stay in the title.")
             }
             Section("Date phrases") {
                 Picker("Interpret “next week” as", selection: $prefs.value.custom.nextWeekDay) {
@@ -132,6 +134,13 @@ struct DatesAndTasksSettingsView: View {
                     Text("Saturday").tag(7)
                     Text("Sunday").tag(1)
                 }
+            }
+            Section {
+                DatePicker("Day reminders at", selection: dayReminderTime, displayedComponents: .hourAndMinute)
+            } header: {
+                Text("Reminders")
+            } footer: {
+                Text("A “day before” reminder, or “remind 2 days before” typed in quick add, goes off at this time on that day.")
             }
             Section {
                 Toggle("Reset subtasks", isOn: $prefs.value.custom.resetSubtasksOnRepeat)
@@ -150,6 +159,20 @@ struct DatesAndTasksSettingsView: View {
         .criaSurface()
         .navigationTitle("Dates & tasks")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The day reminder time as a clock time for the picker; stored as minutes after midnight.
+    private var dayReminderTime: Binding<Date> {
+        Binding(
+            get: {
+                let minute = prefs.value.custom.dayReminderMinute
+                return Calendar.cria.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
+            },
+            set: { date in
+                let parts = Calendar.cria.dateComponents([.hour, .minute], from: date)
+                prefs.value.custom.dayReminderMinute = (parts.hour ?? 9) * 60 + (parts.minute ?? 0)
+            }
+        )
     }
 
     /// Monday first; numbers are `Calendar` weekdays (1 is Sunday).

@@ -1,14 +1,16 @@
 import CriaKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// The swatches offered for a task: the project and label editors' set (`PROJECT_COLORS` in `sidebarLogic.ts`).
-private let taskColours = [
+let taskColours = [
     "ef4444", "f97316", "eab308", "22c55e", "06b6d4", "3b82f6", "8b5cf6", "ec4899", "78716c", "000000"
 ]
 
 /// Spoken names for the swatches, in the same order, so VoiceOver does not read out raw hex.
-private let taskColourNames = ["Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink", "Grey", "Black"]
+let taskColourNames = ["Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink", "Grey", "Black"]
 
 /// A task's colour: one row that opens to the swatches, a colour picker for any other colour, and None. The colour
 /// syncs to Vikunja as the task's `hex_color`, so Vikunja-web shows it too. `apply` saves a patch and returns false
@@ -93,6 +95,7 @@ struct TaskColourRow: View {
                 .overlay { if hex == nil { Image(systemName: "slash.circle").font(Theme.caption) } }
         }
         .buttonStyle(.borderless)
+        .macPointer()
         .accessibilityLabel(hex.map { taskColours.firstIndex(of: $0).map { taskColourNames[$0] } ?? "Custom colour" } ?? "No colour")
         .accessibilityAddTraits(current == hex ? .isSelected : [])
     }
@@ -110,13 +113,9 @@ struct TaskColourRow: View {
     }
 
     /// Six lowercase hex digits for a picked colour, clamped to sRGB.
-    private static func hex(_ color: Color) -> String? {
-        var red: CGFloat = 0
-        var green: CGFloat = 0
-        var blue: CGFloat = 0
-        var alpha: CGFloat = 0
-        guard UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
+    static func hex(_ color: Color) -> String? {
+        guard let rgb = color.srgbComponents() else { return nil }
         let byte = { (value: CGFloat) in Int((min(max(value, 0), 1) * 255).rounded()) }
-        return String(format: "%02x%02x%02x", byte(red), byte(green), byte(blue))
+        return String(format: "%02x%02x%02x", byte(rgb.red), byte(rgb.green), byte(rgb.blue))
     }
 }

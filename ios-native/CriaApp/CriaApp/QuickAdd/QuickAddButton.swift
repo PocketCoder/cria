@@ -20,24 +20,25 @@ enum QuickAddPreview {
         return output
     }
 
-    private static func field(for kind: QuickAddTokenKind) -> QuickAddField? {
+    static func field(for kind: QuickAddTokenKind) -> QuickAddField? {
         switch kind {
-        case .date: return .due
+        case .date, .duration: return .due
         case .priority: return .priority
         case .project: return .project
         default: return nil
         }
     }
 
-    private static func tint(for kind: QuickAddTokenKind) -> Color? {
+    static func tint(for kind: QuickAddTokenKind) -> Color? {
         switch kind {
         case .text: return nil
-        case .date: return Color(.sky700)
+        case .date, .deadline, .duration: return Color(.sky700)
         case .priority: return Color(.marigold700)
         case .label: return Color(.meadow700)
         case .assignee: return Color(.primary)
         case .project: return Color(.primary)
         case .recurrence: return Color(.mutedForeground)
+        case .reminder: return Color(.coral500)
         }
     }
 }
@@ -56,8 +57,7 @@ struct QuickAddButton: ViewModifier {
     private var aiStatus: AIStatus { AIStatus.shared }
 
     func body(content: Content) -> some View {
-        content
-            .criaFab(menu: fabMenu) { sheet = .quickAdd }
+        addControl(content)
             .task { await aiStatus.refresh() }
             .sheet(item: $sheet) { which in
                 switch which {
@@ -72,6 +72,16 @@ struct QuickAddButton: ViewModifier {
                     ShoppingPhotoSheet(services: services)
                 }
             }
+    }
+
+    /// A floating + on iOS. The Mac has its own New Task button in the window toolbar (`MacToolbar`), which opens
+    /// the quick add panel with the screen's project, so nothing is added here.
+    @ViewBuilder private func addControl(_ content: Content) -> some View {
+        #if os(macOS)
+        content
+        #else
+        content.criaFab(menu: fabMenu) { sheet = .quickAdd }
+        #endif
     }
 
     /// Press and hold on +: the same Ramble and photo sheets as Browse's Add menu, with Ramble only where the on-device

@@ -32,6 +32,18 @@ extension CriaStore {
         }
     }
 
+    /// True once a pull has stored tasks from the server on this device: the task watermark is set, or a synced task
+    /// row exists (a migration can clear the watermark and keep the rows). An account with no tasks has neither, so the
+    /// first-sync gate also counts a sync cycle that finished this session.
+    public func hasPulledTasks() throws -> Bool {
+        try database.writer.read { connection in
+            try Bool.fetchOne(connection, sql: """
+                SELECT tasks_synced_at IS NOT NULL OR EXISTS (SELECT 1 FROM tasks WHERE server_id IS NOT NULL)
+                  FROM sync_state WHERE id = 1
+                """) ?? false
+        }
+    }
+
     public func liveTaskCount() throws -> Int {
         try database.writer.read { connection in
             try Int.fetchOne(connection, sql: "SELECT COUNT(*) FROM tasks WHERE deleted = 0") ?? 0

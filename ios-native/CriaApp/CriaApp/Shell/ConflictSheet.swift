@@ -1,7 +1,9 @@
 import CriaKit
 import Observation
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// Unresolved conflicts and whether the sheet is up. An unresolved conflict holds that task's pushes, so the sheet
 /// opens by itself when one appears; once the user closes it with conflicts left, it stays closed for the session
@@ -27,7 +29,9 @@ final class ConflictPrompt {
         let stream = observeStore(store, kinds: [.conflicts, .tasks, .projects, .labels, .outbox]) { try $0.unresolvedConflicts() }
         var known: Set<Int>?
         for await list in stream {
-            conflicts = list
+            // Set only on a real change: every task, project and label notice re-reads, and an @Observable set
+            // redraws the banner and the sheet even when the list is the same.
+            if list != conflicts { conflicts = list }
             if !list.isEmpty, !dismissedThisSession, !isPresented { isPresented = true }
             // The first read is what was already there; only conflicts that arrive after it are news.
             let ids = Set(list.map(\.id))
@@ -50,7 +54,7 @@ final class ConflictPrompt {
     /// A local notification when new conflicts appear and the user would not otherwise see the sheet: the app is in
     /// the background, or the sheet was closed earlier this session (so it will not open by itself).
     private func notifyNewConflicts() {
-        guard !isShowing, UIApplication.shared.applicationState != .active || dismissedThisSession else { return }
+        guard !isShowing, !PlatformApp.isActive || dismissedThisSession else { return }
         let count = conflicts.count
         Task { await ConflictNotice.post(count: count) }
     }
@@ -106,6 +110,7 @@ struct ConflictSheet: View {
                                            description: Text("Your local edits are in sync."))
                 }
             }
+            .macRowButtons()
             .navigationTitle("Changed in two places")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

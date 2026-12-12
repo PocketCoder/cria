@@ -1,5 +1,10 @@
+import Foundation
 import Observation
+#if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 import UniformTypeIdentifiers
 
 /// What the clipboard would paste as an attachment, worked out from its type list alone. Reading the contents (or the
@@ -16,10 +21,16 @@ final class ClipboardPeek {
     private(set) var content: Content?
 
     func refresh() {
+        #if canImport(UIKit)
         let board = UIPasteboard.general
         let next = board.numberOfItems > 0
             ? Self.content(types: board.types, hasImages: board.hasImages, count: board.numberOfItems)
             : nil
+        #else
+        // No Paste row on the Mac: ⌘V and drag and drop attach files, and asking the pasteboard for its types can stall
+        // the main thread when another app is serving a large or promised copy.
+        let next: Content? = nil
+        #endif
         if next != content { content = next }
     }
 

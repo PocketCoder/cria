@@ -75,6 +75,9 @@ public actor SyncCoordinator {
     public func start(interval: TimeInterval = PeriodicSync.defaultInterval,
                       reconcileInterval: TimeInterval = PeriodicSync.defaultReconcileInterval) async {
         await stop()
+        // A reconcile (full task refresh, deletions, stuck-row repair) shortly after every launch, not only when the
+        // interval since the last one has run out: it is what heals a device that drifted.
+        UserDefaults.standard.removeObject(forKey: Self.lastReconcileKey)
         let sync = PeriodicSync(
             interval: interval, reconcileInterval: reconcileInterval,
             tick: { [weak self] in await self?.tick() },
@@ -107,17 +110,21 @@ public actor SyncCoordinator {
     // MARK: Cycles
 
     /// One periodic cycle: drain the outbox (so the circuit breaker is clean and a failed push gets a retry), then
-    /// pull projects, saved filters, labels, every task (delta-filtered), views and buckets. A step failing never
-    /// stops the next. Overlapping ticks collapse into one.
+    /// pull projects, saved filters, labels, every task (delta-filtered, or the full list every
+    /// `deletionCheckInterval`), views and buckets. A step failing never stops the next. Overlapping ticks collapse
+    /// into one.
     public func tick() async {
         guard !isTicking else { return }
         isTicking = true
         defer { endCycle() }
-        await runCycle(track: false)
+        let due = Date().timeIntervalSince(Self.lastDeletionCheck() ?? .distantPast) >= Self.deletionCheckInterval
+        await runCycle(track: false, checkDeletions: due)
     }
 
-    /// Manual refresh with per-step progress and collected errors. When a cycle is already running, this waits for it
-    /// to finish instead of returning at once, so a caller that announces "done" afterwards is not early.
+    /// Manual refresh (pull to refresh, Sync Now, ⌘R, launch) with per-step progress and collected errors. It reads
+    /// the full task list, so deletions and label changes made elsewhere arrive, but keeps the watermarks: "Full sync"
+    /// is the heavier repair. When a cycle is already running, this waits for it to finish instead of starting
+    /// another, so a caller that announces "done" afterwards is not early.
     public func forceSync() async {
         if isTicking {
             await withCheckedContinuation { idleWaiters.append($0) }
@@ -125,7 +132,7 @@ public actor SyncCoordinator {
         }
         isTicking = true
         defer { endCycle() }
-        await runCycle(track: true)
+        await runCycle(track: true, checkDeletions: true)
     }
 
     private func endCycle() {
@@ -145,26 +152,49 @@ public actor SyncCoordinator {
             try await puller.reconcileDeletions()
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastReconcileKey)
         } catch {
-            status.update { $0.errors.append(.init(step: "Reconcile", message: String(describing: error))) }
+            status.update { $0.errors.append(.init(step: "Reconcile", message: ErrorMessage.text(for: error))) }
         }
     }
 
-    static let lastReconcileKey = "cria.lastReconcileAt"
-
-    /// When the last successful reconcile finished, so a launch does not restart the wait from zero.
-    static func lastReconcile() -> Date? {
-        let stamp = UserDefaults.standard.double(forKey: lastReconcileKey)
-        return stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
+    /// Settings' "Full sync": forgets every watermark, then pulls everything and reconciles. Local edits still
+    /// waiting in the outbox are kept and pushed first; only flags with nothing queued behind them are reset.
+    public func fullSync() async {
+        while isTicking {
+            await withCheckedContinuation { idleWaiters.append($0) }
+        }
+        isTicking = true
+        defer { endCycle() }
+        status.update { $0.errors = [] }
+        do {
+            try store.resetSyncStamps()
+            try store.healOrphanedSyncFlags()
+        } catch {
+            status.update { $0.errors.append(.init(step: "Full sync", message: ErrorMessage.text(for: error))) }
+        }
+        await runCycle(track: true, fullReconcile: true)
     }
 
-    private func runCycle(track: Bool) async {
-        status.update { $0.errors = [] }
+    /// The delta each cycle; with `full`, the whole task list instead, which also carries across what a delta cannot
+    /// see (deletions, and label, assignee and position changes that leave `updated` alone). A list cut short by the
+    /// page cap is stored but cannot move the watermark, so the delta runs after it.
+    private func pullTasks(full: Bool) async throws {
+        if full {
+            let complete = try await puller.reconcileTaskDeletions()
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastDeletionCheckKey)
+            if complete { return }
+        }
+        try await puller.pullAllTasks()
+        store.bus.notify(.tasks)
+    }
+
+    private func runCycle(track: Bool, fullReconcile: Bool = false, checkDeletions: Bool = false) async {
+        if !fullReconcile { status.update { $0.errors = [] } }
         func step(_ name: String, _ work: () async throws -> Void) async {
             if track { status.update { $0.step = name } }
             do {
                 try await work()
             } catch {
-                status.update { $0.errors.append(.init(step: name, message: String(describing: error))) }
+                status.update { $0.errors.append(.init(step: name, message: ErrorMessage.text(for: error))) }
             }
         }
         await step("Pushing local changes…") { await drainer.drain() }
@@ -181,19 +211,44 @@ public actor SyncCoordinator {
             try await puller.pullLabels()
             store.bus.notify(.labels)
         }
-        await step("Fetching tasks…") {
-            // Every task, not just the open project, so smart views have cross-project data.
-            try await puller.pullAllTasks()
-            store.bus.notify(.tasks)
+        // A full sync's reconcile below reads and stores the whole task list itself; reading it here too would
+        // double the largest fetch. Views stay: the reconcile's view refresh leaves saved filters out.
+        if !fullReconcile {
+            await step("Fetching tasks…") { try await pullTasks(full: checkDeletions) }
         }
         await step("Fetching views…") {
             try await puller.pullAllViews()
             try await puller.pullAllBuckets()
             store.bus.notify(.views)
         }
+        if fullReconcile {
+            await step("Checking everything against the server…") {
+                try await puller.reconcileDeletions()
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastReconcileKey)
+            }
+        }
         status.update {
             $0.step = nil
             $0.lastSyncAt = Date()
         }
+    }
+}
+
+/// Timing state kept across launches.
+extension SyncCoordinator {
+    static let lastReconcileKey = "cria.lastReconcileAt"
+    static let lastDeletionCheckKey = "cria.lastDeletionCheckAt"
+    /// How often the periodic tick reads the full task list instead of the delta (one request per 50 tasks).
+    static let deletionCheckInterval: TimeInterval = 5 * 60
+
+    static func lastDeletionCheck() -> Date? {
+        let stamp = UserDefaults.standard.double(forKey: lastDeletionCheckKey)
+        return stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
+    }
+
+    /// When the last successful reconcile finished, so a launch does not restart the wait from zero.
+    static func lastReconcile() -> Date? {
+        let stamp = UserDefaults.standard.double(forKey: lastReconcileKey)
+        return stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
     }
 }

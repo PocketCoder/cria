@@ -1,10 +1,13 @@
 import CriaKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 import UserNotifications
 
-private let presets: [(title: String, period: Int)] = [
-    ("At due time", 0), ("5 minutes before", -300), ("1 hour before", -3600), ("1 day before", -86_400)
+/// The reminder presets relative to the due date, shared by the Reminders section and the inspector's Add menu.
+let reminderPresets: [(title: String, period: Int)] = [
+    ("At due time", 0), ("5 minutes before", -300), ("1 hour before", -3600)
 ]
 
 /// The due date, its repeat and the reminders, together. Reminders ride the task update, so each change is queued
@@ -25,7 +28,11 @@ struct ReminderSection: View {
     @State private var systemDenied = false
 
     var body: some View {
-        Section("Due & reminders") {
+        Section(Self.sectionTitle) {
+            #if os(macOS)
+            // The inspector's field box has the due date and repeat; this section keeps the reminders.
+            if task.dueDate != nil && !task.done { postponeMenu }
+            #else
             DateValueRow(title: "Due", systemImage: "calendar", iso: task.dueDate, action: onEditDue)
                 .task(id: scenePhase) {
                     // Read again on coming back from iOS Settings, so the warning clears once notifications are allowed.
@@ -35,33 +42,62 @@ struct ReminderSection: View {
             if task.dueDate != nil || task.repeatAfter > 0 || task.repeatMode != 0 {
                 RepeatRow(task: task, apply: applyRepeat, onCustom: onCustomRepeat)
             }
+            #endif
             // Position as identity: two reminders can read the same ("1 day before due date" twice).
             ForEach(Array(reminders.enumerated()), id: \.offset) { _, reminder in
                 ReminderRow(services: services, taskLocalId: task.localId, reminder: reminder, state: state)
             }
             if !reminders.isEmpty && (systemDenied || !preferences.notificationsEnabled) { notificationWarning }
+            #if os(macOS)
+            // The Add row is always here, so it carries the read the iOS due row does.
+            Group {
+                if let custom {
+                    customRows(custom)
+                } else {
+                    addMenu
+                }
+            }
+            .task(id: scenePhase) { await readSystemDenied() }
+            #else
             if let custom {
                 customRows(custom)
             } else {
                 addMenu
             }
+            #endif
         }
     }
 
+    #if os(macOS)
+    private static var sectionTitle: LocalizedStringKey { "Reminders" }
+
+    private func readSystemDenied() async {
+        systemDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+    #else
+    private static var sectionTitle: LocalizedStringKey { "Due & reminders" }
+    #endif
+
     /// Reminders are stored on the server either way, but this phone only alerts when the OS and Cria's switch allow it.
+    #if os(macOS)
+    private static let deviceName = "Mac"
+    #else
+    private static let deviceName = "iPhone"
+    #endif
+
     private var notificationWarning: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color(.warning)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(systemDenied
-                     ? "Notifications are off for Cria on this iPhone, so reminders will not alert you."
+                     ? "Notifications are off for Cria on this \(Self.deviceName), so reminders will not alert you."
                      : "Notifications are switched off in Cria, so reminders will not alert you.")
                     .font(Theme.caption)
                 Button("Open notification settings") {
-                    guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
-                    UIApplication.shared.open(url)
+                    ExternalLink.openNotificationSettings()
                 }
                 .font(Theme.chip)
+                .macPointer()
             }
         }
         // Borderless, or a tap anywhere in the row would run the button.
@@ -113,7 +149,7 @@ struct ReminderSection: View {
             Label("Remind at", systemImage: "clock")
         }
         HStack {
-            Button("Cancel") { custom = nil }
+            Button("Cancel") { custom = nil }.macPointer()
             Spacer()
             if isPast {
                 Text("Pick a future time").font(Theme.caption).foregroundStyle(Color(.mutedForeground))
@@ -125,6 +161,7 @@ struct ReminderSection: View {
             }
             .fontWeight(.semibold)
             .disabled(isPast)
+            .macPointer()
         }
         // Borderless, or a tap anywhere in the row would run both buttons.
         .buttonStyle(.borderless)
@@ -140,11 +177,19 @@ struct ReminderSection: View {
         return Calendar.cria.dateInterval(of: .hour, for: now)?.end ?? now.addingTimeInterval(3600)
     }
 
-    private var presetButtons: some View {
-        ForEach(presets, id: \.period) { preset in
+    @ViewBuilder private var presetButtons: some View {
+        ForEach(reminderPresets, id: \.period) { preset in
             Button { add(ReminderInput(period: preset.period, relativeTo: .dueDate)) } label: {
                 Text(preset.title)
                 if let when = presetTime(preset.period) { Text(when) }
+            }
+        }
+        // The day before at the time set in Settings > Customise > Dates & tasks, not 24 hours before.
+        if let dayBefore = QuickAddReminder.daysBeforeDue(days: 1, minute: nil).input(dueDate: task.dueDate),
+           let period = dayBefore.period {
+            Button { add(dayBefore) } label: {
+                Text("Day before")
+                if let when = presetTime(period) { Text(when) }
             }
         }
     }
@@ -169,6 +214,10 @@ extension ReminderRecord {
 
     func summary(display: DateDisplay) -> String {
         if let period = relativePeriod, let anchor = relativeTo {
+            if let reminderAt, let fires = DueDates.parse(reminderAt),
+               let dayBased = ReminderText.dayBased(period: period, anchor: anchor, fires: fires, display: display) {
+                return dayBased
+            }
             return ReminderText.relative(period: period, anchor: anchor)
         }
         guard let reminderAt, let date = DueDates.parse(reminderAt) else { return "Pending" }

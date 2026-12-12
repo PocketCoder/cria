@@ -1,34 +1,34 @@
 import CriaKit
 import SwiftUI
 
-/// Accepts a dragged card, unless the board is read-only. A selection tick as a dragged card moves over a new column
-/// or card (a new place to land), a light impact when it drops.
-private struct KanbanDropTarget: ViewModifier {
-    let enabled: Bool
-    let action: (String) -> Bool
-    @State private var targeted = false
-    @State private var drops = 0
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if enabled {
-            content.dropDestination(for: String.self) { items, _ in
-                guard let taskId = items.first.flatMap(KanbanPayload.taskId(from:)) else { return false }
-                let accepted = action(taskId)
-                if accepted { drops += 1 }
-                return accepted
-            } isTargeted: { targeted = $0 }
-                .sensoryFeedback(trigger: targeted) { _, now in now ? SensoryFeedback.selection : nil }
-                .sensoryFeedback(.impact(weight: .light), trigger: drops)
-        } else {
-            content
-        }
-    }
-}
-
 /// One column: a quiet header with the count and menu, the cards, then the add row straight after the last card.
 /// The column is as tall as its content and scrolls only when that is taller than the screen. A filter-mode column
 /// is read-only: no dragging, no add row, no menu.
 struct KanbanColumnView: View {
+    #if os(macOS)
+    // The Mac design: radius 16, padding 8, the window's hover fill, a 1.5pt primary ring while dragged over.
+    private static let radius: CGFloat = 16
+    private static let padding: CGFloat = 8
+    private static let dropOpacity = 1.0
+    private static let dropWidth: CGFloat = 1.5
+    private var columnFill: Color { isDropTarget ? Color(.foreground).opacity(0.10) : MacTheme.fill }
+    /// The 30pt header with the name in SF 13 Semibold and the count in `l3`, and the 30pt Add task row.
+    static let headerHeight: CGFloat = 30
+    private static let addRowHeight: CGFloat = 30
+    static let titleFont = Font.system(size: 13, weight: .semibold)
+    static let countColour = MacTheme.label3
+    #else
+    private static let radius: CGFloat = 20
+    private static let padding: CGFloat = 12
+    private static let dropOpacity = 0.6
+    private static let dropWidth: CGFloat = 2
+    private var columnFill: Color { Color(.foreground).opacity(isDropTarget ? 0.10 : 0.05) }
+    static let headerHeight: CGFloat = 32
+    private static let addRowHeight: CGFloat = 40
+    static let titleFont = Theme.rowSubtitle.weight(.semibold)
+    static let countColour = Color(.mutedForeground)
+    #endif
+
     let services: AppServices
     let view: ViewRecord
     let column: KanbanColumn
@@ -41,7 +41,22 @@ struct KanbanColumnView: View {
     @Binding var expanded: Set<String>
     /// Labels by task local id.
     let labels: [String: [LabelRecord]]
+    /// Parent titles and subtask progress by task local id.
+    var subtaskInfo = KanbanSubtaskInfo()
     let readOnly: Bool
+    /// A card is being dragged and has left its own column: this column shrinks to its header so every column is on
+    /// screen at once to drop on. It opens again (not compact) while the card is over it. The cards stay in the view tree
+    /// (zero height), because the drag started on one.
+    var compact = false
+    /// Shown as a narrow strip, remembered per view by the board. `onToggleCollapse` flips it.
+    var collapsed = false
+    var onToggleCollapse: () -> Void = {}
+    /// Told when a card of this column is picked up.
+    var onDragStart: () -> Void = {}
+    /// Told when the dragged card enters or leaves this column (or one of its cards).
+    var onOver: (Bool) -> Void = { _ in }
+    /// Told when a drop on one of this column's own cards changed nothing, so the board can expand again.
+    var onDragEnd: () -> Void = {}
     let onDrop: (String, String?) -> Void
     /// Moves a card to the end of another column (the "Move to" menu).
     let onMoveTo: (String, KanbanColumn) -> Void
@@ -53,33 +68,105 @@ struct KanbanColumnView: View {
     @State private var adding = false
     @FocusState private var addFocused: Bool
     @State private var failure: String?
+    /// Which drop target a dragged card is over: the column itself or one of its cards (a card sits inside the column,
+    /// and SwiftUI tells only the innermost target).
+    @State private var overColumn = false
+    @State private var overCards: Set<String> = []
+    #if os(macOS)
+    @State private var confirmingDelete = false
+    #endif
+
+    private var isDropTarget: Bool { overColumn || !overCards.isEmpty }
+
+    /// Llama purple on the Mac, whose accent colour is the user's own (iOS unchanged).
+    private var dropOutline: Color {
+        #if os(macOS)
+        Color(.primary)
+        #else
+        Color.accentColor
+        #endif
+    }
 
     var body: some View {
+        if collapsed {
+            // A card dropped on the strip goes to the end of this column, as on an open one.
+            KanbanCollapsedStrip(title: column.bucket.title, count: column.tasks.count, onExpand: onToggleCollapse)
+                .overlay {
+                    if overColumn {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(dropOutline.opacity(Self.dropOpacity), lineWidth: Self.dropWidth)
+                    }
+                }
+                .animation(.easeOut(duration: 0.12), value: overColumn)
+                .onChange(of: overColumn) { _, over in onOver(over) }
+                .modifier(KanbanDropTarget(enabled: !readOnly, onTargetChange: { overColumn = $0 }, action: { taskId in
+                    overColumn = false
+                    onDrop(taskId, nil)
+                    return true
+                }))
+        } else {
+            expandedBody
+        }
+    }
+
+    private var expandedBody: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 8) {
                 header
-                ForEach(cards) { plan in
-                    card(plan)
+                // Lazy, so a long column builds only the cards on screen.
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(cards) { plan in
+                        card(plan)
+                    }
                 }
-                if !readOnly { addRow }
+                .frame(height: compact ? 0 : nil)
+                .clipped()
+                .opacity(compact ? 0 : 1)
+                .allowsHitTesting(!compact)
+                if !readOnly && !compact { addRow }
             }
-            .padding(12)
-            .background(Color(.foreground).opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(Self.padding)
+            .background(columnFill, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+            // The column a dragged card would land in.
+            .overlay {
+                if isDropTarget {
+                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                        .strokeBorder(dropOutline.opacity(Self.dropOpacity), lineWidth: Self.dropWidth)
+                }
+            }
+            .animation(.easeOut(duration: 0.12), value: isDropTarget)
             .padding(.bottom, 12)
         }
+        .onChange(of: isDropTarget) { _, over in onOver(over) }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         // The whole height takes drops, not just the cards, so a short column is still easy to drop on.
         .contentShape(Rectangle())
-        .modifier(KanbanDropTarget(enabled: !readOnly) { taskId in
+        .modifier(KanbanDropTarget(enabled: !readOnly, onTargetChange: { overColumn = $0 }, action: { taskId in
+            overColumn = false
             onDrop(taskId, nil)
             return true
-        })
+        }))
         .errorHaptic(failure)
         .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(failure ?? "")
+        }
+        #if os(macOS)
+        .confirmationDialog(
+            "Delete \"\(column.bucket.title)\"?", isPresented: $confirmingDelete, titleVisibility: .visible
+        ) {
+            Button("Delete column", role: .destructive) { deleteColumn() }
+        }
+        #endif
+    }
+
+    /// A parent's subtasks as pointer rows, each naming the column it sits in (nil when it is not on this board).
+    private func pointers(for parentId: String) -> [KanbanSubtaskPointer] {
+        guard let kids = subtaskInfo.subtasks[parentId] else { return [] }
+        return kids.map { kid in
+            KanbanSubtaskPointer(task: kid, column: columns.first { $0.tasks.contains { $0.localId == kid.localId } }?.bucket.title)
         }
     }
 
@@ -92,7 +179,11 @@ struct KanbanColumnView: View {
         if readOnly {
             KanbanCardView(
                 services: services, task: task, labels: labels[task.localId] ?? [],
-                subtasks: plan.subtasks, parentTitle: plan.parentTitle, isExpanded: open
+                subtasks: plan.subtasks,
+                parentTitle: plan.parentTitle ?? subtaskInfo.parentTitles[task.localId],
+                parentId: subtaskInfo.parentIds[task.localId],
+                progress: subtaskInfo.progress[task.localId],
+                subtaskPointers: pointers(for: task.localId), isExpanded: open
             )
         } else {
             KanbanCardView(
@@ -100,14 +191,28 @@ struct KanbanColumnView: View {
                 moveTargets: columns.filter { $0.bucket.localId != column.bucket.localId },
                 onMove: { target in onMoveTo(task.localId, target) },
                 onDelete: { delete(task) },
-                subtasks: plan.subtasks, parentTitle: plan.parentTitle, isExpanded: open
+                subtasks: plan.subtasks,
+                parentTitle: plan.parentTitle ?? subtaskInfo.parentTitles[task.localId],
+                parentId: subtaskInfo.parentIds[task.localId],
+                progress: subtaskInfo.progress[task.localId],
+                subtaskPointers: pointers(for: task.localId), isExpanded: open
             )
-            .draggable(KanbanPayload.make(task.localId))
-            .modifier(KanbanDropTarget(enabled: true) { taskId in
-                guard taskId != task.localId else { return false }
+            // onDrag (not draggable) so the board hears the drag begin and can shrink the columns.
+            .onDrag {
+                onDragStart()
+                return NSItemProvider(object: KanbanPayload.make(task.localId) as NSString)
+            }
+            .modifier(KanbanDropTarget(enabled: true, onTargetChange: { over in
+                if over { overCards.insert(task.localId) } else { overCards.remove(task.localId) }
+            }, action: { taskId in
+                overCards.remove(task.localId)
+                guard taskId != task.localId else {
+                    onDragEnd()
+                    return false
+                }
                 onDrop(taskId, task.localId)
                 return true
-            })
+            }))
         }
     }
 
@@ -135,7 +240,9 @@ struct KanbanColumnView: View {
                     }
             }
             .padding(.horizontal, 12)
-            .frame(minHeight: 40)
+            .frame(minHeight: Self.addRowHeight)
+        } else if Self.marksEmptyColumns && cards.isEmpty {
+            emptyDropArea
         } else {
             Button {
                 adding = true
@@ -144,87 +251,46 @@ struct KanbanColumnView: View {
                 Label("Add task", systemImage: "plus")
                     .font(Theme.rowSubtitle)
                     .foregroundStyle(Color(.primary))
-                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: Self.addRowHeight, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .macPointer()
             .padding(.horizontal, 12)
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 6) {
-            // Title, count and role badges read as one heading, e.g. "To do, 3 of 5 tasks, full, Done column".
-            HStack(spacing: 6) {
-                Text(column.bucket.title)
-                    .font(Theme.rowSubtitle.weight(.semibold))
-                    .foregroundStyle(Color(.foreground))
-                    .lineLimit(2)
-                Text(countText)
-                    .font(Theme.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(column.atLimit ? Color(.destructive) : Color(.mutedForeground))
-                    .accessibilityLabel(spokenCount)
-                roleBadge
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 4)
-            if !readOnly { columnMenu }
-        }
-        .padding(.leading, 4)
-        .frame(minHeight: 32)
-    }
+    /// The Mac marks an empty column as a place to put things: a dashed outline (dashes mean "add something") with
+    /// "Add or drag a task" in grey. iOS keeps its Add task row.
+    #if os(macOS)
+    private static let marksEmptyColumns = true
+    #else
+    private static let marksEmptyColumns = false
+    #endif
 
-    private var spokenCount: String {
-        let count = column.tasks.count
-        guard column.bucket.limit > 0 else { return SpokenText.tasks(count) }
-        return "\(count) of \(column.bucket.limit) tasks" + (column.atLimit ? ", full" : "")
-    }
-
-    private var columnMenu: some View {
-        let roles = Kanban.roles(of: column.bucket, in: view)
-        return Menu {
-            Button("Edit column", systemImage: "pencil") { onEdit() }
-            // The roles are stored by server id, so a column that has not synced yet cannot take one.
-            if column.bucket.serverId != nil {
-                Button(roles.isDone ? "Stop using as done column" : "Set as done column", systemImage: "checkmark.circle") {
-                    onSetRole(.done)
-                }
-                Button(roles.isDefault ? "Stop using as default column" : "Set as default column", systemImage: "flag") {
-                    onSetRole(.defaultColumn)
-                }
-            }
+    private var emptyDropArea: some View {
+        Button {
+            adding = true
+            addFocused = true
         } label: {
-            Image(systemName: "ellipsis")
-                .font(Theme.rowSubtitle.weight(.semibold))
+            Label("Add or drag a task", systemImage: "plus")
+                .font(Theme.rowSubtitle)
                 .foregroundStyle(Color(.mutedForeground))
-                .frame(width: 36, height: 32)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color(.mutedForeground).opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                }
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Options for \(column.bucket.title)")
+        .buttonStyle(.plain)
+        .macPointer()
     }
+}
 
-    private var countText: String {
-        column.bucket.limit > 0 ? "\(column.tasks.count)/\(column.bucket.limit)" : "\(column.tasks.count)"
-    }
+// MARK: Actions
 
-    @ViewBuilder private var roleBadge: some View {
-        let roles = Kanban.roles(of: column.bucket, in: view)
-        if roles.isDone {
-            Image(systemName: "checkmark.circle.fill")
-                .font(Theme.caption)
-                .foregroundStyle(Color(.success))
-                .accessibilityLabel("Done column")
-        }
-        if roles.isDefault {
-            Image(systemName: "flag.fill")
-                .font(Theme.caption)
-                .foregroundStyle(Color(.primary))
-                .accessibilityLabel("Default column")
-        }
-    }
-
+extension KanbanColumnView {
     /// Deletes straight away; the Undo toast takes it back.
     private func delete(_ task: TaskRecord) {
         do {
@@ -258,3 +324,33 @@ struct KanbanColumnView: View {
         }
     }
 }
+
+#if os(macOS)
+// MARK: Mac column menu
+
+extension KanbanColumnView {
+    /// Rename column…, Set limit…, Mark as done column, Delete column. Rename and the limit are the edit sheet's
+    /// fields; the done role is stored by server id, so an unsynced column cannot take it.
+    @ViewBuilder func macColumnMenu(isDone: Bool) -> some View {
+        Button("Rename column…", systemImage: "pencil") { onEdit() }
+        Button("Set limit…", systemImage: "number") { onEdit() }
+        Toggle(isOn: Binding(get: { isDone }, set: { _ in onSetRole(.done) })) {
+            Label("Mark as done column", systemImage: "checkmark.circle")
+        }
+        .disabled(column.bucket.serverId == nil)
+        Divider()
+        // The server refuses to delete the last column of a board.
+        Button("Delete column", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+            .disabled(columns.count < 2)
+    }
+
+    private func deleteColumn() {
+        guard columns.count > 1 else { return }
+        do {
+            try services.store.deleteBucket(localId: column.bucket.localId)
+        } catch {
+            failure = String(describing: error)
+        }
+    }
+}
+#endif

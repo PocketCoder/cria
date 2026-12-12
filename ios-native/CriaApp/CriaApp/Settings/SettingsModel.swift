@@ -80,7 +80,9 @@ final class SettingsModel {
         general = GeneralSettings(user: user)
         username = user["username"]?.stringValue ?? ""
         UserDefaults.standard.set(general.quickAddMagicMode, forKey: QuickAddStorage.key)
+        UserDefaults.standard.set(general.defaultView, forKey: GeneralSettings.defaultViewDefaultsKey)
         UserDefaults.standard.set(general.weekStart, forKey: GeneralSettings.weekStartDefaultsKey)
+        general.quickAddDefaults.store()
         // Only a zone the server really holds; an unset one keeps the device's.
         if !(user["settings"]?["timezone"]?.stringValue ?? "").isEmpty {
             UserDefaults.standard.set(general.timezone, forKey: GeneralSettings.timezoneDefaultsKey)
@@ -127,12 +129,28 @@ final class SettingsModel {
         if saved { UserDefaults.standard.set(mode, forKey: QuickAddStorage.key) }
     }
 
+    func setDefaultView(_ view: String) async {
+        let saved = await save(GeneralSettings.changeDefaultView(view)) { $0.defaultView = view }
+        if saved { UserDefaults.standard.set(view, forKey: GeneralSettings.defaultViewDefaultsKey) }
+    }
+
     func setWeekStart(_ day: Int) async {
         let saved = await save(GeneralSettings.changeWeekStart(day)) { $0.weekStart = day }
         guard saved else { return }
         UserDefaults.standard.set(day, forKey: GeneralSettings.weekStartDefaultsKey)
         // The weekly round-up lands on the week start day.
         NotificationCenter.default.post(name: .criaPreferencesChanged, object: nil)
+    }
+
+    /// The default due time and quick-add reminders are Vikunja-web's own `frontend_settings` keys, so both apps share them.
+    func setDefaultDueTime(_ time: DefaultDueTime?) async {
+        let saved = await save(QuickAddDefaults.changeDueTime(time)) { $0.quickAddDefaults.dueTime = time }
+        if saved { general.quickAddDefaults.store() }
+    }
+
+    func setDefaultReminders(_ periods: [Int]) async {
+        let saved = await save(QuickAddDefaults.changeReminders(periods)) { $0.quickAddDefaults.reminderPeriods = periods }
+        if saved { general.quickAddDefaults.store() }
     }
 
     func setLanguage(_ code: String) async {

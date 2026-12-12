@@ -1,12 +1,22 @@
 import CriaKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// What a project screen reads for its title, subtitle and view pills.
 struct ProjectScreenData: Equatable, Sendable {
     var views: [ViewRecord] = []
     var project: ProjectRecord?
     var openCount = 0
+
+    static func read(_ reading: CriaStore, projectLocalId: String) throws -> ProjectScreenData {
+        try ProjectScreenData(
+            views: reading.views(forProject: projectLocalId),
+            project: reading.project(localId: projectLocalId),
+            openCount: reading.openTaskCount(projectLocalId: projectLocalId)
+        )
+    }
 }
 
 /// The line under a project's large title (colour dot and open count, like Today's date line) and a scrolling row
@@ -22,9 +32,21 @@ struct ProjectHeader: View {
     /// Opens the project's info page. Nil hides the Info pill (a project with no page to show).
     var onInfo: (() -> Void)?
     /// The project's background, once loaded. Nil (no background, or not loaded yet) shows no banner.
-    var background: UIImage?
+    var background: PlatformImage?
+    /// Holds the banner's height with a blank while an expected image decodes, so the content does not jump.
+    var reservesBanner = false
     /// Shorter when pinned above a board or timeline, which need the height.
     var bannerHeight: CGFloat = 120
+    #if os(macOS)
+    /// The Mac's in-content header (`MacProjectHeader`) in place of the subtitle and pills; the view picker is in the
+    /// toolbar there.
+    var macTitle = ""
+    var macProject: ProjectRecord?
+    var macProjectLocalId = ""
+    var macServices: AppServices?
+    /// List view: shows the ⓘ toggle for the project info rail.
+    var macShowsInfoToggle = false
+    #endif
 
     /// One view and nothing to manage: a single pill would only repeat the title.
     private var showsPills: Bool { views.count > 1 || canManage || onInfo != nil }
@@ -34,9 +56,23 @@ struct ProjectHeader: View {
             if let background {
                 ProjectBackgroundBanner(image: background, height: bannerHeight)
                     .transition(.opacity)
+            } else if reservesBanner {
+                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: bannerHeight)
+                    .accessibilityHidden(true)
             }
+            #if os(macOS)
+            MacProjectHeader(
+                title: macTitle, colour: colour, subtitle: openCount == 1 ? "1 open task" : "\(openCount) open tasks",
+                project: macProject, projectLocalId: macProjectLocalId, services: macServices,
+                showsInfoToggle: macShowsInfoToggle, canManage: canManage, onManage: onManage
+            )
+            #else
             subtitle
             if showsPills { pills }
+            #endif
         }
         .textCase(nil)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,6 +113,7 @@ struct ProjectHeader: View {
                 .modifier(PillStyle(selected: selected))
         }
         .buttonStyle(.plain)
+        .macPointer()
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -86,6 +123,7 @@ struct ProjectHeader: View {
                 .modifier(PillStyle(selected: false))
         }
         .buttonStyle(.plain)
+        .macPointer()
         .accessibilityLabel("Manage views")
     }
 
@@ -95,6 +133,7 @@ struct ProjectHeader: View {
                 .modifier(PillStyle(selected: false))
         }
         .buttonStyle(.plain)
+        .macPointer()
         .accessibilityLabel("Project info")
     }
 

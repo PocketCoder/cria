@@ -58,13 +58,18 @@ public final class AppServices: Sendable {
         let projectId = user["settings"]?["default_project_id"]?.intValue
         try? store.rememberCaptureProject(serverId: projectId.flatMap { $0 > 0 ? $0 : nil })
         let general = GeneralSettings(user: user)
-        UserDefaults.standard.set(general.quickAddMagicMode, forKey: GeneralSettings.quickAddDefaultsKey)
+        UserDefaults.standard.setIfChanged(general.quickAddMagicMode, forKey: GeneralSettings.quickAddDefaultsKey)
+        // Which view a project without a remembered one opens on (Vikunja's Settings > Default view).
+        UserDefaults.standard.setIfChanged(general.defaultView, forKey: GeneralSettings.defaultViewDefaultsKey)
         // The Upcoming week strip, the weekly round-up and pushed all-day dates read these without opening Settings.
-        UserDefaults.standard.set(general.weekStart, forKey: GeneralSettings.weekStartDefaultsKey)
+        UserDefaults.standard.setIfChanged(general.weekStart, forKey: GeneralSettings.weekStartDefaultsKey)
         // Only a zone the server really holds; an unset one keeps the device's.
         if !(user["settings"]?["timezone"]?.stringValue ?? "").isEmpty {
-            UserDefaults.standard.set(general.timezone, forKey: GeneralSettings.timezoneDefaultsKey)
+            UserDefaults.standard.setIfChanged(general.timezone, forKey: GeneralSettings.timezoneDefaultsKey)
         }
+        // New-task defaults shared with Vikunja-web: read by quick add, and the old Mac-only reminder moves up once.
+        general.quickAddDefaults.store()
+        await migrateLegacyDefaultReminder(frontend: FrontendSettings.frontendSettings(of: user["settings"]?.objectValue))
         // Colour scheme, date and time format and the completion sound follow the account, as on desktop. Applied once
         // per launch, so a later read cannot revert a change made here before it was pushed.
         if case .object(let frontend)? = user["settings"]?["frontend_settings"],
@@ -76,7 +81,34 @@ public final class AppServices: Sendable {
                 store.save(next)
                 NotificationCenter.default.post(name: .criaSyncedPreferencesApplied, object: nil)
             }
+            // The view last used in each project on the account's other devices, for a device that takes part.
+            if next.custom.syncProjectViews {
+                try? self.store.applySyncedProjectViews(ProjectViewSync.entries(in: cria))
+            }
         }
+    }
+
+    /// The Mac's device-local default reminder becomes the account's `quick_add_default_reminders`, once, when the
+    /// server holds no list. A failed save (offline) keeps the local value for the next launch.
+    func migrateLegacyDefaultReminder(frontend: JSONBody) async {
+        let defaults = UserDefaults.standard
+        guard let legacy = defaults.object(forKey: QuickAddDefaults.legacyMacReminderKey) as? Int else { return }
+        if let periods = QuickAddDefaults.migratedReminders(frontend: frontend, legacySecondsBefore: legacy) {
+            guard let settings, (try? await settings.save(QuickAddDefaults.changeReminders(periods))) != nil else { return }
+            var next = QuickAddDefaults(frontend: frontend)
+            next.reminderPeriods = periods
+            next.store()
+        }
+        defaults.removeObject(forKey: QuickAddDefaults.legacyMacReminderKey)
+    }
+
+    /// Records the view just chosen in a project for the account's other devices. Only when this device takes part, and
+    /// offline it fails quietly: the next choice sends its own key.
+    public func pushProjectView(projectLocalId: String, viewLocalId: String) async {
+        guard PreferencesStore().load().custom.syncProjectViews, let settings,
+              let change = try? store.syncedProjectViewChange(projectLocalId: projectLocalId, viewLocalId: viewLocalId)
+        else { return }
+        try? await settings.save(change)
     }
 
     /// Sends the synced display prefs that changed to the server (frontend_settings.cria). Offline it fails quietly;
@@ -99,6 +131,12 @@ public final class AppServices: Sendable {
 
     public func refresh() async {
         await coordinator.forceSync()
+        announcePull()
+    }
+
+    /// "Full sync": every watermark cleared, everything pulled and reconciled. Unsynced local edits are kept.
+    public func fullRefresh() async {
+        await coordinator.fullSync()
         announcePull()
     }
 
@@ -142,13 +180,24 @@ public final class AppServices: Sendable {
         return response.data
     }
 
-    /// The path under `/api/v1` when `url` is on the server at `base`, else nil (images elsewhere load on their own).
+    /// A small preview (the server's 200px `md` PNG) of an image attachment, for a task's cover image. Nil offline, on
+    /// an error, or for an empty answer. Cached for the session with the other server images.
+    public func coverImageData(taskServerId: Int, attachmentServerId: Int) async -> Data? {
+        let path = "/tasks/\(taskServerId)/attachments/\(attachmentServerId)"
+        let key = path + "?preview_size=md"
+        if let cached = await images.data(for: key) { return cached }
+        guard let response = try? await api.send(.get, path, query: ["preview_size": "md"]),
+              response.isSuccess, !response.data.isEmpty else { return nil }
+        await images.store(response.data, for: key)
+        return response.data
+    }
+
+    /// The path under `/api/v1` or `/api/v2` when `url` is on the server at `base`, else nil (images elsewhere load on their own).
     static func apiPath(of url: URL, base: String) -> String? {
         guard let server = URL(string: base), url.host()?.lowercased() == server.host()?.lowercased(),
               url.port == server.port else { return nil }
         let full = url.path(percentEncoded: true)
-        guard let range = full.range(of: "/api/v1/") else { return nil }
-        return "/" + full[range.upperBound...]
+        return ApiPaths.path(after: full)
     }
 
     /// The signed-in user, read once per session (nil until a read succeeds).

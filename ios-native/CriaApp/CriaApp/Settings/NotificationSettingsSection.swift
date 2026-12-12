@@ -1,6 +1,8 @@
 import CriaKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 import UserNotifications
 
 /// Settings > Notifications: the master switch (asks the OS for permission), the morning summary and weekly round-up
@@ -33,6 +35,12 @@ struct NotificationSettingsSection: View {
                 SettingsLabel("Notifications", symbol: "bell.badge", token: .coral500)
             }
             summaryRows
+            #if os(iOS)
+            // The Mac's Notifications pane has its own Dock badge switch.
+            Toggle(isOn: Binding(get: { prefs.value.appIconBadge }, set: { enabled in setBadge(enabled) })) {
+                SettingsLabel("App icon badge", symbol: "app.badge", token: .coral500)
+            }
+            #endif
             if !isLinkShare {
                 NavigationLink { NotificationsView(services: services, onClose: onClose) } label: {
                     SettingsLabel("Activity", symbol: "tray.full", token: .sky700)
@@ -71,6 +79,9 @@ struct NotificationSettingsSection: View {
                 Button("Open Settings") { openSystemSettings() }
             } else {
                 Text("The weekly round-up arrives on \(Weekdays.name(model.general.weekStart)), the first day of your week.")
+                #if os(iOS)
+                Text("The badge counts open tasks that are overdue or due today.")
+                #endif
             }
         }
     }
@@ -131,12 +142,21 @@ struct NotificationSettingsSection: View {
         }
     }
 
+    /// The badge needs the OS permission (it is part of the notification request), so turning it on asks if nobody has.
+    private func setBadge(_ enabled: Bool) {
+        prefs.value.appIconBadge = enabled
+        guard enabled else { return }
+        Task {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            await refreshStatus()
+        }
+    }
+
     private func refreshStatus() async {
         status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 
     private func openSystemSettings() {
-        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-        UIApplication.shared.open(url)
+        ExternalLink.openAppSettings()
     }
 }

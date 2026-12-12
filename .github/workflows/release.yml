@@ -1,20 +1,12 @@
 name: Release
 
-# Triggered by tag pushes matching v*. Builds signed macOS bundles for
-# aarch64 and x86_64, attaches them to a GitHub Release, and publishes
-# the per-platform update manifest to the gh-pages branch where Tauri's
-# updater plugin reads it from.
+# Triggered by tag pushes matching v*. Builds the native Swift iOS app (ios-native/) as an UNSIGNED .ipa and attaches
+# it to a GitHub Release. It is unsigned on purpose: there is no paid Apple Developer account, and SideStore re-signs
+# it with a free Apple ID. Rolling iOS and Mac builds come from ci.yml (the `ios`, `mac` and `publish` jobs), which
+# also owns the SideStore source and the Sparkle feed.
 #
-# Required GitHub secrets:
-#   - TAURI_SIGNING_PRIVATE_KEY            (contents of ~/.tauri/cria-update.key)
-#   - TAURI_SIGNING_PRIVATE_KEY_PASSWORD   (empty string is fine for an
-#                                           unprotected dev key)
-#
-# Also builds the native Swift iOS app (ios-native/) as an UNSIGNED .ipa
-# (build-ios job) and attaches it to the same release. It is unsigned on
-# purpose: there is no paid Apple Developer account. SideStore re-signs it
-# with a free Apple ID. The Tauri iOS build is deprecated and no longer built;
-# rolling iOS builds come from ci-swift.yml, which also owns the SideStore source.
+# The Tauri desktop app was archived on the `archive/tauri` branch. Its update feed (update.json on gh-pages) is no
+# longer written, so installed Tauri builds stay on their last version.
 
 on:
   push:
@@ -38,18 +30,13 @@ permissions:
   contents: write
 
 jobs:
-  # ------------------------------------------------------------------
-  # Gate: the four version sources must all match the tag before we
-  # spend 45 min building. A mismatch here means someone hand-edited
-  # instead of `pnpm bump` — the exact failure that shipped a perpetual
-  # update banner in v0.4.x and v0.12.5 (see AGENTS.md "Current state").
-  # ------------------------------------------------------------------
+  # Gate: VERSION must match the tag, and the tag must be on main, before anything is built.
   verify-version:
     name: Verify version matches tag
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
@@ -60,128 +47,15 @@ jobs:
             echo "::error::Tagged commit $(git rev-parse --short HEAD) is not on main. Merge dev into main and tag the merge commit."
             exit 1
           fi
-      - name: Check all version sources equal the tag
+      - name: Check VERSION equals the tag
         run: |
           set -euo pipefail
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          WANT="${TAG#v}"
-
-          scripts/check-versions.sh "$WANT"
-
-  # ------------------------------------------------------------------
-  # Build signed bundles per macOS arch.
-  # ------------------------------------------------------------------
-  build:
-    name: Build (${{ matrix.target }})
-    runs-on: macos-latest
-    timeout-minutes: 45
-    needs: verify-version
-    strategy:
-      fail-fast: false
-      matrix:
-        target:
-          - aarch64-apple-darwin
-          - x86_64-apple-darwin
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            src-tauri/target
-          key: ${{ runner.os }}-cargo-${{ matrix.target }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-${{ matrix.target }}-
-
-      - name: Install JS deps
-        run: pnpm install --frozen-lockfile
-
-      # Stable self-signed identity so macOS keychain "Always Allow" survives
-      # updates (generate with scripts/make-signing-cert.sh). We import it into
-      # a temporary keychain ourselves and pass only APPLE_SIGNING_IDENTITY:
-      # with APPLE_CERTIFICATE set, Tauri resolves the identity through
-      # `security find-identity -v`, which hides untrusted self-signed certs
-      # ("failed to resolve signing identity"). Without it, Tauri calls
-      # `codesign --sign <hash>` directly, which accepts the cert.
-      - name: Configure macOS code signing
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-        run: |
-          if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$APPLE_SIGNING_IDENTITY" ]; then
-            echo "No signing cert configured; using ad-hoc signing."
-            exit 0
+          HAVE="$(tr -d '[:space:]' < VERSION)"
+          if [ "$HAVE" != "${TAG#v}" ]; then
+            echo "::error::VERSION is $HAVE but the tag is $TAG. Run scripts/bump.sh on dev, merge into main, then tag."
+            exit 1
           fi
-          KC="$RUNNER_TEMP/cria-signing.keychain-db"
-          KC_PASS="$(openssl rand -base64 24)"
-          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cria.p12"
-          security create-keychain -p "$KC_PASS" "$KC"
-          security set-keychain-settings -lut 21600 "$KC"
-          security unlock-keychain -p "$KC_PASS" "$KC"
-          security import "$RUNNER_TEMP/cria.p12" -k "$KC" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KC" >/dev/null
-          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
-          rm -f "$RUNNER_TEMP/cria.p12"
-          security find-identity -p codesigning "$KC"
-          echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
-
-      - name: Build signed bundle
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm tauri build --target ${{ matrix.target }} --bundles app,dmg,updater
-
-      # The bundle layout under src-tauri/target/<target>/release/bundle:
-      #   dmg/Cria_<version>_<arch>.dmg            <-- already arch-tagged
-      #   macos/Cria.app
-      #   macos/Cria.app.tar.gz                    <-- updater archive
-      #   macos/Cria.app.tar.gz.sig                <-- updater signature
-      #
-      # The .app.tar.gz pair has no arch in its name, so when both matrix
-      # jobs upload their files into the same flattened release/ dir
-      # downstream, the second overwrites the first. Rename per-arch
-      # here so each artifact is uniquely identifiable end-to-end.
-      - name: Stage release assets
-        id: stage
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/release-${{ matrix.target }}"
-          mkdir -p "$out"
-          arch="${{ matrix.target }}"
-          arch="${arch%%-*}"   # aarch64-apple-darwin -> aarch64
-          BUNDLE="src-tauri/target/${{ matrix.target }}/release/bundle"
-          cp "$BUNDLE"/dmg/*.dmg "$out/"
-          cp "$BUNDLE"/macos/*.app.tar.gz     "$out/Cria_${arch}.app.tar.gz"
-          cp "$BUNDLE"/macos/*.app.tar.gz.sig "$out/Cria_${arch}.app.tar.gz.sig"
-          ls -la "$out"
-          echo "dir=$out" >> "$GITHUB_OUTPUT"
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: cria-${{ matrix.target }}
-          path: ${{ steps.stage.outputs.dir }}/*
-          if-no-files-found: error
-          retention-days: 7
 
   # ------------------------------------------------------------------
   # Build the native Swift iOS app as an unsigned .ipa for sideloading
@@ -194,7 +68,7 @@ jobs:
     needs: verify-version
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
 
@@ -214,7 +88,7 @@ jobs:
         working-directory: ios-native/CriaApp
         run: |
           set -euo pipefail
-          version="$(jq -r .version "$GITHUB_WORKSPACE/package.json")"
+          version="$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/VERSION")"
           xcodebuild build \
             -project CriaApp.xcodeproj \
             -scheme CriaApp \
@@ -236,115 +110,36 @@ jobs:
           ls -la Cria-iOS-unsigned.ipa
 
       - name: Upload .ipa artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cria-ios-unsigned
           path: Cria-iOS-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
 
-  # ------------------------------------------------------------------
-  # Collect all per-target artifacts, attach them to the GitHub Release,
-  # and write update.json to the gh-pages branch.
-  # ------------------------------------------------------------------
+  # Attach the .ipa to the GitHub Release.
   publish:
-    name: Publish release + update manifest
+    name: Publish release
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [build, build-ios]
+    needs: [build-ios]
 
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-          fetch-depth: 0
-
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
-      - name: Flatten artifacts
-        run: |
-          set -euo pipefail
-          mkdir -p release
-          find artifacts -type f \( -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.app.tar.gz.sig' -o -name '*.ipa' \) \
-            -exec cp -v {} release/ \;
-          ls -la release
-
-      - name: Determine version
+      - name: Determine tag
         id: version
-        run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          VERSION="${TAG#v}"
-          echo "tag=$TAG"         >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      # Build the per-platform update manifest the Tauri updater plugin
-      # reads from the endpoint in tauri.conf.json. Format spec:
-      # https://v2.tauri.app/plugin/updater/#server-support
-      - name: Write update.json
-        run: |
-          set -euo pipefail
-          version="${{ steps.version.outputs.version }}"
-          tag="${{ steps.version.outputs.tag }}"
-          base="https://github.com/${{ github.repository }}/releases/download/${tag}"
-
-          sig_arm=$(cat release/*aarch64*.app.tar.gz.sig)
-          sig_x86=$(cat release/*x64*.app.tar.gz.sig 2>/dev/null \
-                  || cat release/*x86_64*.app.tar.gz.sig)
-
-          arm_archive=$(basename release/*aarch64*.app.tar.gz)
-          x86_archive=$(basename release/$(ls release | grep -E '(x64|x86_64).*app\.tar\.gz$' | head -n1))
-
-          cat > update.json <<EOF
-          {
-            "version": "${version}",
-            "notes": "See https://github.com/${{ github.repository }}/releases/tag/${tag}",
-            "pub_date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "platforms": {
-              "darwin-aarch64": {
-                "signature": "${sig_arm}",
-                "url": "${base}/${arm_archive}"
-              },
-              "darwin-x86_64": {
-                "signature": "${sig_x86}",
-                "url": "${base}/${x86_archive}"
-              }
-            }
-          }
-          EOF
-          cat update.json
+        run: echo "tag=${{ github.event.inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.tag }}
           draft: false
           prerelease: ${{ contains(steps.version.outputs.tag, '-') }}
           generate_release_notes: true
-          files: |
-            release/*.dmg
-            release/*.app.tar.gz
-            release/*.app.tar.gz.sig
-            release/*.ipa
-
-      # Push update.json to gh-pages so the configured updater endpoint
-      # (https://pocketcoder.github.io/cria/update.json) serves it.
-      # `publish_dir` is a staging dir holding only update.json so we don't
-      # also push the whole repo into gh-pages.
-      - name: Stage gh-pages content
-        run: |
-          set -euo pipefail
-          mkdir -p gh-pages-out
-          cp update.json gh-pages-out/
-
-      - name: Publish update.json to gh-pages
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_branch: gh-pages
-          publish_dir: gh-pages-out
-          keep_files: true
-          commit_message: 'release: ${{ steps.version.outputs.tag }}'
+          files: artifacts/**/*.ipa

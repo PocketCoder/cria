@@ -17,6 +17,7 @@ public actor AuthSession: SessionProviding {
 
     private let store: CredentialStore
     private let core: HTTPCore
+    private let resolver: VersionResolver?
     private let onSignOut: @Sendable () async -> Void
     private var consecutiveAuthFailures = 0
     private var refreshTask: Task<String?, Never>?
@@ -26,9 +27,11 @@ public actor AuthSession: SessionProviding {
 
     /// `onSignOut` clears per-user state (cached user row, background cache) once credentials are gone.
     public init(store: CredentialStore = CredentialStore(), core: HTTPCore = HTTPCore(),
+                resolver: VersionResolver? = nil,
                 onSignOut: @escaping @Sendable () async -> Void = {}) {
         self.store = store
         self.core = core
+        self.resolver = resolver
         self.onSignOut = onSignOut
     }
 
@@ -139,7 +142,9 @@ public actor AuthSession: SessionProviding {
     private func performRefresh() async -> String? {
         guard case .authenticated(let credentials) = status, credentials.authMethod == .password,
               let refreshToken = credentials.refreshToken else { return nil }
-        let base = "\(normalizeBase(credentials.serverURL))/api/v1"
+        // The same version login used (the cookie may be scoped to that version's refresh path).
+        let version = await resolver?.version(forServer: credentials.serverURL, core: core) ?? .apiV1
+        let base = "\(normalizeBase(credentials.serverURL))\(version.basePath)"
         guard let url = URL(string: "\(base)/user/token/refresh") else { return nil }
         do {
             // Don't leak the refresh token over plaintext (same rule as bearer tokens).

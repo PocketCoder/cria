@@ -13,6 +13,7 @@ struct TableCompactRow: View {
     var onEdit: ((TableCellEdit) -> Void)?
     @Environment(\.dateDisplay) private var dateDisplay
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
     @State private var failure: String?
     /// Counts completions from the swipe; the ring plays its own haptic for a tap.
     @State private var completions = 0
@@ -172,7 +173,7 @@ struct TableCompactRow: View {
 
     private func toggle() {
         do {
-            _ = try services.store.updateTask(localId: task.localId, patch: TaskPatch(done: !task.done))
+            try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
         } catch {
             failure = String(describing: error)
         }
@@ -187,24 +188,85 @@ struct TableGridView: View {
     let extras: TableExtras
     let onHeaderTap: (TableViewColumn) -> Void
     var assignees: [String: [AssigneeRecord]] = [:]
+    /// A subtask's parent title, shown under its title when it is not indented under its parent.
+    var parentTitles: [String: String] = [:]
+    /// How deep each row sits under a parent shown above it (the Mac's manual order); absent is 0.
+    var depths: [String: Int] = [:]
+    /// A parent's subtask progress, shown as a ring after its title.
+    var progress: [String: SubtaskProgress] = [:]
     /// Set while "Edit cells" is on: label, assignee and date cells then open their picker.
     var onEdit: ((TableCellEdit) -> Void)?
+    /// Called when a row is dragged onto another: the dragged task, then the one it landed on.
+    var onMove: ((String, String) -> Void)?
     @Environment(\.dateDisplay) private var dateDisplay
 
     var body: some View {
+        GeometryReader { proxy in
+            scroller(minSize: proxy.size)
+        }
+    }
+
+    #if os(macOS)
+    private static let columnSpacing: CGFloat = 0
+    // The Mac design: a 36pt header in SF 11 Semibold `l2`, rows at least 40pt with 6pt above and below a two-line cell,
+    // 12pt either side of each cell, empty cells as "—" in `l3`.
+    private static let headerFont = Font.system(size: 11, weight: .semibold)
+    private static let headerColour = MacTheme.label2
+    private static let headerHeight: CGFloat? = 36
+    private static let rowPadding: CGFloat = 6
+    private static let rowHeight: CGFloat? = 40
+    private static let cellSide: CGFloat = 12
+    private static let emptyText = "—"
+    private static let emptyColour = MacTheme.label3
+    private static let unknownColour = MacTheme.label3
+    /// The task open in the inspector, whose row is tinted.
+    @Environment(\.openTaskState) private var openTaskState
+    private func isSelected(_ item: TaskListItem) -> Bool { openTaskState?.id == item.task.localId }
+    #else
+    private static let columnSpacing: CGFloat = 16
+    private static let headerFont = Theme.caption.weight(.semibold)
+    private static let headerColour = Color(.mutedForeground)
+    private static let headerHeight: CGFloat? = nil
+    private static let rowPadding: CGFloat = 10
+    private static let rowHeight: CGFloat? = nil
+    private static let cellSide: CGFloat = 0
+    private static let emptyText = ""
+    private static let emptyColour = Color(.foreground)
+    private static let unknownColour = Color(.mutedForeground)
+    private func isSelected(_ item: TaskListItem) -> Bool { false }
+    #endif
+
+    /// The card sits at the top left and is at least as big as the screen; a two-way scroll view would otherwise centre
+    /// a short table, leaving its top cut off.
+    private func scroller(minSize: CGSize) -> some View {
         ScrollView([.horizontal, .vertical]) {
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 0) {
+            Grid(alignment: .leading, horizontalSpacing: Self.columnSpacing, verticalSpacing: 0) {
                 // Padding goes on the cells: a modified GridRow would become one cell spanning the grid.
                 GridRow {
-                    ForEach(columns, id: \.self) { column in header(column).padding(.vertical, 10) }
+                    ForEach(columns, id: \.self) { column in
+                        header(column).padding(.vertical, Self.headerHeight == nil ? 10 : 0)
+                            .frame(height: Self.headerHeight)
+                            #if os(macOS)
+                            .padding(.horizontal, Self.cellSide)
+                            #endif
+                    }
                 }
                 Divider()
                 ForEach(rows, id: \.task.localId) { item in
                     GridRow {
                         ForEach(columns, id: \.self) { column in
                             cell(item, column)
-                                .frame(minWidth: width(column), alignment: .leading)
-                                .padding(.vertical, 10)
+                                .modifier(TableReorderHandle(id: item.task.localId, isFirst: column == columns.first, onMove: onMove))
+                                .frame(minWidth: width(column), minHeight: Self.rowHeight, alignment: .leading)
+                                .padding(.vertical, Self.rowPadding)
+                                #if os(macOS)
+                                // No alternating stripes: a Grid can only paint them per cell, which broke into a
+                                // checkerboard, and stretching every cell to fill its row made each layout pass slow.
+                                // The dividers separate the rows. Only the selected row's cells stretch to fill it, so
+                                // its 13% primary band is one piece and the cost is one row.
+                                .padding(.horizontal, Self.cellSide)
+                                .modifier(TableSelectedBand(selected: isSelected(item)))
+                                #endif
                         }
                     }
                     Divider()
@@ -213,6 +275,7 @@ struct TableGridView: View {
             .padding(.horizontal, 16)
             .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .padding(16)
+            .frame(minWidth: minSize.width, minHeight: minSize.height, alignment: .topLeading)
         }
     }
 
@@ -232,9 +295,9 @@ struct TableGridView: View {
             onHeaderTap(column)
         } label: {
             HStack(spacing: 4) {
-                Text(column.label).font(Theme.caption.weight(.semibold)).foregroundStyle(Color(.mutedForeground))
+                Text(column.label).font(Self.headerFont).foregroundStyle(Self.headerColour)
                 if let key {
-                    Image(systemName: key.direction == .asc ? "arrow.up" : "arrow.down")
+                    Image(systemName: Self.sortSymbol(key.direction == .asc))
                         .font(Theme.footnote)
                         .foregroundStyle(Color(.primary))
                         .accessibilityHidden(true)
@@ -242,6 +305,7 @@ struct TableGridView: View {
             }
         }
         .buttonStyle(.plain)
+        .macPointer()
         .disabled(!column.sortable)
         .frame(minWidth: width(column), alignment: .leading)
         .accessibilityAddTraits(.isHeader)
@@ -263,19 +327,15 @@ struct TableGridView: View {
         switch column {
         case .assignees:
             let names = (assignees[task.localId] ?? []).map(AssigneesSection.name).joined(separator: ", ")
-            Text(names).font(Theme.caption).lineLimit(1)
+            Text(names.isEmpty ? Self.emptyText : names).font(Theme.caption).lineLimit(1)
+                .foregroundStyle(names.isEmpty ? Self.emptyColour : Color(.foreground))
                 .accessibilityLabel(names.isEmpty ? "No assignees" : "Assignees: \(names)")
         case .title:
-            NavigationLink(value: Route.task(task.localId)) {
-                Text(task.title)
-                    .font(Theme.rowTitle)
-                    .strikethrough(task.done)
-                    .foregroundStyle(task.done ? Color(.mutedForeground) : Color(.foreground))
-                    .lineLimit(2)
-            }
-            .buttonStyle(.plain)
+            titleCell(task)
         case .labels:
-            Text(item.labels.map(\.title).joined(separator: ", ")).font(Theme.caption).lineLimit(1)
+            Text(item.labels.isEmpty ? Self.emptyText : item.labels.map(\.title).joined(separator: ", "))
+                .font(Theme.caption).lineLimit(1)
+                .foregroundStyle(item.labels.isEmpty ? Self.emptyColour : Color(.foreground))
                 .accessibilityLabel(item.labels.isEmpty ? "No labels" : "Labels: " + item.labels.map(\.title).joined(separator: ", "))
         case .done:
             Image(systemName: task.done ? "checkmark.circle.fill" : "circle")
@@ -284,18 +344,47 @@ struct TableGridView: View {
         case .createdBy, .commentCount:
             // Unknown (not yet read from the server) shows a dash rather than a blank that reads as none.
             let text = TableCells.text(task, column, projectTitle: item.projectTitle, now: Date(), display: dateDisplay, extras: extras)
-            Text(text ?? "–")
+            Text(text ?? (Self.emptyText.isEmpty ? "–" : Self.emptyText))
                 .font(Theme.caption)
-                .foregroundStyle(text == nil ? Color(.mutedForeground) : Color(.foreground))
+                .foregroundStyle(text == nil ? Self.unknownColour : Color(.foreground))
                 .accessibilityLabel("\(column.label): \(text ?? "unknown")")
         default:
             let text = TableCells.text(task, column, projectTitle: item.projectTitle, now: Date(), display: dateDisplay)
-            Text(text ?? "")
+            Text(text ?? Self.emptyText)
                 .font(Theme.caption)
-                .foregroundStyle(Color(.foreground))
+                .foregroundStyle(text == nil ? Self.emptyColour : Color(.foreground))
                 // Named per cell, so a row read cell by cell still says which column each value is.
                 .accessibilityLabel(text.map { "\(column.label): \($0)" } ?? "")
                 .accessibilityHidden(text == nil)
         }
     }
 }
+
+extension TableGridView {
+    /// The sort indicator: a chevron on the Mac, an arrow on iPad.
+    fileprivate static func sortSymbol(_ ascending: Bool) -> String {
+        #if os(macOS)
+        ascending ? "chevron.up" : "chevron.down"
+        #else
+        ascending ? "arrow.up" : "arrow.down"
+        #endif
+    }
+}
+
+#if os(macOS)
+/// The selected row's 13% primary band: its cells fill the row's height and their column's width, so the tint has no
+/// gaps. Unselected cells keep their own size (see the stripes note in `TableGridView`).
+private struct TableSelectedBand: ViewModifier {
+    let selected: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if selected {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .background(Color(.primary).opacity(0.13))
+        } else {
+            content
+        }
+    }
+}
+#endif

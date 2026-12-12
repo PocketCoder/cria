@@ -10,40 +10,63 @@ struct CriaChip: View {
     var tint: Color = Color(.mutedForeground)
     var filled = false
     @ScaledMetric(relativeTo: .caption) private var minHeight = Theme.chipHeight
+    @ScaledMetric(relativeTo: .subheadline) private var largeMinHeight = Theme.largeChipHeight
+    @Environment(\.criaChipSize) private var size
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: isLarge ? 5 : 4) {
             if let dot { Circle().fill(dot).frame(width: 7, height: 7).accessibilityHidden(true) }
             if let systemImage { Image(systemName: systemImage).imageScale(.small).accessibilityHidden(true) }
             // Empty text is an icon-only chip (quick add with action labels off).
             if !text.isEmpty { Text(text).lineLimit(1).foregroundStyle(textColour) }
         }
-        .font(Theme.chip)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
-        .frame(minHeight: minHeight)
+        .font(isLarge ? Theme.largeChip : Theme.chip)
+        .padding(.horizontal, isLarge ? 12 : 8)
+        .padding(.vertical, isLarge ? 4 : 2)
+        .frame(minHeight: isLarge ? largeMinHeight : minHeight)
         .foregroundStyle(filled ? Color(.primaryForeground) : tint)
         .background(filled ? tint : tint.opacity(0.13), in: Capsule())
         .accessibilityElement(children: .combine)
     }
+
+    private var isLarge: Bool { size == .large }
 
     /// The tint, unless it is too faint to read on its own 13% fill (a pale label colour, or a mid tone in light
     /// mode): then the text falls back to the foreground and only the icon, dot and fill carry the colour.
     private var textColour: Color {
         guard !filled else { return Color(.primaryForeground) }
         let needed = contrast == .increased ? 7.0 : 4.5
-        var environment = EnvironmentValues()
-        environment.colorScheme = colorScheme
-        let cell = Color(.cell).resolve(in: environment)
-        let ink = tint.resolve(in: environment)
-        return ChipContrast.ratio(ink, over: cell) >= needed ? tint : Color(.foreground)
+        return ChipContrast.readable(tint, scheme: colorScheme, needed: needed) ? tint : Color(.foreground)
     }
 }
 
 /// WCAG contrast for chip text drawn in a colour over a 13% wash of that colour on a cell.
 enum ChipContrast {
+    private struct ReadableKey: Hashable {
+        let tint: Color
+        let isDark: Bool
+        let needed: Double
+    }
+
+    /// Answers per tint and appearance, so chips do not resolve two dynamic colours and redo the luminance maths on
+    /// every row pass. The set of tints is small (tokens and label colours); the bound only guards against a leak.
+    @MainActor private static var readableCache: [ReadableKey: Bool] = [:]
+
+    /// Whether text in `tint` reaches `needed` contrast over its own wash on a cell.
+    @MainActor
+    static func readable(_ tint: Color, scheme: ColorScheme, needed: Double) -> Bool {
+        let key = ReadableKey(tint: tint, isDark: scheme == .dark, needed: needed)
+        if let known = readableCache[key] { return known }
+        var environment = EnvironmentValues()
+        environment.colorScheme = scheme
+        let result = ratio(tint.resolve(in: environment), over: Color(.cell).resolve(in: environment)) >= needed
+        if readableCache.count > 512 { readableCache.removeAll() }
+        readableCache[key] = result
+        return result
+    }
+
     static func ratio(_ tint: Color.Resolved, over base: Color.Resolved) -> Double {
         let wash = 0.13
         let background = [
@@ -86,6 +109,14 @@ struct PriorityCheck: View {
     private var ring: CGFloat { size * min(max(typeScale, 1), 1.6) }
 
     var body: some View {
+        #if os(macOS)
+        MacPriorityRing(priority: priority, isDone: isDone, size: size, action: action)
+        #else
+        iosBody
+        #endif
+    }
+
+    private var iosBody: some View {
         Button {
             if !isDone {
                 completions += 1
@@ -113,10 +144,11 @@ struct PriorityCheck: View {
                 SpringKeyframe(1.0, duration: 0.12)
             }
             .background { BurstView(trigger: burst, color: color, size: ring) }
-            .frame(width: max(44, ring), height: max(44, ring))
+            .frame(width: max(Theme.checkTarget, ring), height: max(Theme.checkTarget, ring))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .macPointer()
         .sensoryFeedback(.success, trigger: completions)
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.28), value: isDone)
         .accessibilityLabel(isDone ? "Mark not done" : "Complete")
@@ -150,13 +182,13 @@ private struct BurstView: View {
                     KeyframeTrack(\.scale) { MoveKeyframe(0.7); CubicKeyframe(2.1, duration: 0.56) }
                     KeyframeTrack(\.opacity) { MoveKeyframe(trigger == 0 ? 0 : 0.55); CubicKeyframe(0, duration: 0.56) }
                 }
-            ForEach(0..<6, id: \.self) { index in
+            ForEach(0..<8, id: \.self) { index in
                 Circle().fill(index.isMultiple(of: 2) ? color : Color(.primary))
-                    .frame(width: 4, height: 4)
+                    .frame(width: 5, height: 5)
                     .keyframeAnimator(initialValue: BurstState(scale: 0.4), trigger: trigger) { view, state in
                         view.scaleEffect(state.scale).offset(y: -state.distance).opacity(state.opacity)
                     } keyframes: { _ in
-                        KeyframeTrack(\.distance) { MoveKeyframe(0); CubicKeyframe(size * 0.62, duration: 0.56) }
+                        KeyframeTrack(\.distance) { MoveKeyframe(0); CubicKeyframe(size * 0.78, duration: 0.56) }
                         KeyframeTrack(\.scale) { MoveKeyframe(0.4); CubicKeyframe(1, duration: 0.56) }
                         KeyframeTrack(\.opacity) {
                             MoveKeyframe(0)
@@ -164,7 +196,7 @@ private struct BurstView: View {
                             LinearKeyframe(0, duration: 0.39)
                         }
                     }
-                    .rotationEffect(.degrees(Double(index) * 60))
+                    .rotationEffect(.degrees(Double(index) * 45))
             }
         }
         .frame(width: size, height: size)
@@ -194,6 +226,7 @@ struct CriaFab: View {
             if menuItems.isEmpty {
                 Button(action: action) { face }
                     .buttonStyle(.plain)
+                    .macPointer()
             } else {
                 Menu {
                     ForEach(menuItems.indices, id: \.self) { index in
@@ -207,7 +240,9 @@ struct CriaFab: View {
                     action()
                 }
                 .menuStyle(.button)
+                .macPointer()
                 .buttonStyle(.plain)
+                .macPointer()
                 .accessibilityHint("Touch and hold for more ways to add")
                 .accessibilityActions {
                     // The press-and-hold shortcuts, reachable from the VoiceOver actions rotor.
@@ -270,13 +305,51 @@ struct CriaSecondaryButtonStyle: ButtonStyle {
     }
 }
 
+/// A button with no box of its own, for rows in lists and forms: the Mac draws a grey rounded box behind each one,
+/// inside the row's own card. Text is primary (destructive for a destructive role) unless the label sets its own
+/// colour, a pointer over it shows the web rows' 5% wash, and the whole row stays clickable.
+struct FormRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        FormRowButtonBody(configuration: configuration)
+    }
+}
+
+private struct FormRowButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    var body: some View {
+        configuration.label
+            .foregroundStyle(configuration.role == .destructive ? Color(.destructive) : Color(.primary))
+            .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color(.foreground).opacity(hovering && isEnabled ? 0.05 : 0))
+                    .padding(.horizontal, -6)
+                    .padding(.vertical, -3)
+            )
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
+            .onHover { hovering = $0 }
+    }
+}
+
 extension View {
     /// Warm grouped background behind a `List` or `Form`, rows on the cell colour. Corner radius, separators,
     /// swipe, edit mode and the scroll-edge effect stay system-drawn.
     func criaSurface() -> some View {
+        #if os(macOS)
+        // The system's grouped look: a second background per row reads as a box inside a box. Row buttons lose the
+        // grey bezel the Mac gives a default button in a list; applied inside a sheet's toolbar, so Cancel and Save
+        // keep the system style.
+        // Forms take the grouped cards rather than the Mac's default two-column layout.
+        buttonStyle(FormRowButtonStyle())
+            .formStyle(.grouped)
+        #else
         scrollContentBackground(.hidden)
             .background(Color(.grouped))
             .listRowBackground(Color(.cell))
+        #endif
     }
 
     /// FAB pinned bottom-trailing, above the tab bar. For list screens only (not Search or task detail). The extra
@@ -289,7 +362,7 @@ extension View {
     /// Prominent button: Liquid Glass on iOS 26, filled primary capsule before.
     @ViewBuilder
     func criaProminent() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, macOS 26, *) {
             buttonStyle(.glassProminent).controlSize(.large)
         } else {
             buttonStyle(CriaPrimaryButtonStyle())
@@ -300,10 +373,27 @@ extension View {
 /// Confirm button in a sheet toolbar: glass prominent on iOS 26, bordered prominent before.
 struct CriaProminentToolbarButton: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, macOS 26, *) {
             content.buttonStyle(.glassProminent)
         } else {
             content.buttonStyle(.borderedProminent)
         }
+    }
+}
+
+/// How big a `CriaChip` draws. Rows keep `.regular`; a chip row that is the main control, such as quick add's on iOS,
+/// sets `.large` so its text is readable and its targets are easier to tap.
+enum CriaChipSize {
+    case regular, large
+}
+
+private struct CriaChipSizeKey: EnvironmentKey {
+    static let defaultValue = CriaChipSize.regular
+}
+
+extension EnvironmentValues {
+    var criaChipSize: CriaChipSize {
+        get { self[CriaChipSizeKey.self] }
+        set { self[CriaChipSizeKey.self] = newValue }
     }
 }

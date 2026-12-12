@@ -13,7 +13,9 @@ struct TableCellEditSheet: View {
     let edit: TableCellEdit
     let onFailure: (String) -> Void
 
-    var body: some View {
+    var body: some View { sheetContent.macSheetFrame() }
+
+    @ViewBuilder private var sheetContent: some View {
         switch edit {
         case .labels(let taskId): TableLabelsEditor(services: services, taskLocalId: taskId)
         case .assignees(let taskId): TableAssigneesEditor(services: services, taskLocalId: taskId)
@@ -125,6 +127,7 @@ private struct TableDateEditor: View {
     let taskLocalId: String
     let field: TableDateField
     let onFailure: (String) -> Void
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     private var task: TaskRecord? { try? services.store.task(localId: taskLocalId) }
 
@@ -151,7 +154,7 @@ private struct TableDateEditor: View {
                     patch.repeatMode = chosenRepeat.mode
                 }
                 do {
-                    _ = try services.store.updateTask(localId: taskLocalId, patch: patch)
+                    try undo.updateTask(services, localId: taskLocalId, patch: patch)
                 } catch {
                     onFailure(String(describing: error))
                 }

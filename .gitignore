@@ -1,7 +1,4 @@
 real-vikunja-git
-node_modules
-dist
-dist-ssr
 *.local
 # Local SQLite databases (dev + test)
 *.db
@@ -17,14 +14,8 @@ dist-ssr
 .idea/
 *.log
 
-# Tauri
-src-tauri/target/
-src-tauri/gen/
-
-# Generated API types (src/api/schema.ts) are committed. Regenerate with
-# `pnpm generate:api`; review the diff in code review.
-
-# Test
-coverage/
 .aider*
 PROJECT-VIEWS-REMAINING.md
+
+# Agent worktrees (temporary checkouts)
+.claude/worktrees/

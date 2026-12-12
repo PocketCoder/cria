@@ -12,11 +12,13 @@ struct BucketEditSheet: View {
     @State private var deletions = 0
     @State private var failure: String?
 
-    var body: some View {
+    var body: some View { sheetContent.macSheetFrame() }
+
+    @ViewBuilder private var sheetContent: some View {
         NavigationStack {
             Form {
-                TextField("Title", text: $title)
-                TextField("Limit (0 for none)", text: $limitText).keyboardType(.numberPad)
+                CriaTextField("Title", text: $title)
+                CriaTextField("Limit (0 for none)", text: $limitText).keyboardType(.numberPad)
                 Section {
                     Button("Delete column", role: .destructive) { confirmingDelete = true }
                         .disabled(!edit.canDelete)

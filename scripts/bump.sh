@@ -1,50 +1,20 @@
 #!/usr/bin/env bash
+# Bumps the version in VERSION, the one place the iOS and Mac builds read it from.
+# Usage: scripts/bump.sh <patch|minor|major|X.Y.Z>
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
-read_ver() { node -p "require('./package.json').version"; }
+CUR=$(tr -d '[:space:]' < VERSION)
+IFS=. read -r MAJ MIN PAT <<< "$CUR"
 
-usage() {
-  echo "Usage: $0 <patch|minor|major|X.Y.Z>"
-  echo "  Bump version in package.json, Cargo.toml, tauri.conf.json"
-  exit 1
-}
-
-CMD=${1:-}
-CUR=$(read_ver)
-
-case "$CMD" in
-  patch|minor|major)
-    NEW=$(node -e "
-      const [maj, min, pat] = '$CUR'.split('.').map(Number);
-      const v = { patch: [maj, min, pat+1], minor: [maj, min+1, 0], major: [maj+1, 0, 0] };
-      console.log(v['$CMD'].join('.'));
-    ")
-    ;;
-  [0-9]*.[0-9]*.[0-9]*)
-    NEW=$CMD
-    ;;
-  *)
-    usage
-    ;;
+case "${1:-}" in
+  patch) NEW="$MAJ.$MIN.$((PAT + 1))" ;;
+  minor) NEW="$MAJ.$((MIN + 1)).0" ;;
+  major) NEW="$((MAJ + 1)).0.0" ;;
+  [0-9]*.[0-9]*.[0-9]*) NEW=$1 ;;
+  *) echo "Usage: $0 <patch|minor|major|X.Y.Z>" >&2; exit 1 ;;
 esac
 
 if [ "$CUR" = "$NEW" ]; then echo "Already at $CUR"; exit 0; fi
-
-echo "Bumping $CUR → $NEW"
-
-# Update all three files
-sed -i '' 's/"version": "'"$CUR"'"/"version": "'"$NEW"'"/' package.json
-sed -i '' 's/^version = "'"$CUR"'"/version = "'"$NEW"'"/' src-tauri/Cargo.toml
-sed -i '' 's/"version": "'"$CUR"'"/"version": "'"$NEW"'"/' src-tauri/tauri.conf.json
-
-cargo check --manifest-path src-tauri/Cargo.toml --quiet
-
-echo "Done — $CUR → $NEW (Cargo.lock updated)"
-
-node -e "
-  const p = require('./package.json').version;
-  const c = require('./src-tauri/tauri.conf.json').version;
-  console.log('  package.json:       ' + p);
-  console.log('  tauri.conf.json:    ' + c);
-"
-grep '^version' src-tauri/Cargo.toml | sed 's/version/  Cargo.toml:        version/'
+echo "$NEW" > VERSION
+echo "Bumped $CUR -> $NEW"

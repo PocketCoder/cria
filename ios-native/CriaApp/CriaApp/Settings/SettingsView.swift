@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var model: SettingsModel
     @StateObject private var prefs: PreferencesModel
     @State private var projects: [ProjectRecord] = []
+    @State private var fullSyncing = false
     /// A link-share session has no account: the account screens and server-backed preferences would only fail.
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
     @Environment(\.dismiss) private var dismiss
@@ -21,6 +22,14 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        #if os(macOS)
+        macTabs
+        #else
+        phoneBody
+        #endif
+    }
+
+    private var phoneBody: some View {
         NavigationStack {
             Form {
                 if isLinkShare {
@@ -145,10 +154,21 @@ struct SettingsView: View {
             NavigationLink { OutboxView(services: services) } label: {
                 SettingsLabel("Sync queue", symbol: "arrow.triangle.2.circlepath", token: .sky500)
             }
+            Button {
+                fullSyncing = true
+                Task {
+                    await services.fullRefresh()
+                    fullSyncing = false
+                }
+            } label: {
+                SettingsLabel(fullSyncing ? "Syncing\u{2026}" : "Full sync", symbol: "arrow.clockwise", token: .sky500)
+            }
+            .disabled(fullSyncing)
         } header: {
             Text("Sync")
         } footer: {
-            Text("Changes made on this device that are waiting to reach the server.").font(Theme.caption)
+            Text("Changes made on this device that are waiting to reach the server. Full sync fetches everything "
+                + "again and keeps changes that have not synced yet.").font(Theme.caption)
         }
     }
 
@@ -177,11 +197,70 @@ struct SettingsView: View {
     }
 }
 
+extension SettingsView {
+#if os(macOS)
+    /// The Settings window: one pane per topic on the toolbar, each a system grouped form with exactly the design's
+    /// rows (`MacSettingsPanes`).
+    private var macTabs: some View {
+        TabView {
+            pane("General", "gearshape") {
+                if isLinkShare { linkShareNotice }
+                loadStatus
+                MacGeneralPane(model: model, prefs: prefs, projects: projects, serverEditable: !isLinkShare)
+                // The iPhone's other General and Photo capture rows, as sections of their own.
+                MacGeneralMoreSections(model: model, prefs: prefs, projects: projects, serverEditable: !isLinkShare)
+            }
+            pane("Customise", "slider.horizontal.3") {
+                MacCustomisePane(prefs: prefs)
+            }
+            pane("Account", "person.crop.circle") {
+                if isLinkShare {
+                    linkShareNotice
+                } else {
+                    MacAccountPane(services: services, model: model, onSignOut: onSignOut)
+                }
+                if let message = model.errorMessage {
+                    Section { Text(message).foregroundStyle(Color(.destructive)) }
+                }
+            }
+            pane("Notifications", "bell") {
+                MacNotificationsPane(services: services, model: model, prefs: prefs)
+            }
+            pane("Data", "cylinder") {
+                MacDataPane(services: services, onSignOut: onSignOut)
+                storageSection
+                aboutSection
+            }
+        }
+        .task { projects = ProjectTree.visible((try? services.store.projects()) ?? []) }
+        .task { await model.loadIfNeeded() }
+    }
+
+    private func pane<Content: View>(_ title: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
+        // No navigation stack: the tabs are the navigation, and sub-screens open as sheets (MacSettingsSheetLink).
+        // Type-erased: five panes of nested sections made one huge view type, a known trigger for compiler
+        // crashes in IRGen on this target.
+        Form { AnyView(content()) }
+            .formStyle(.grouped)
+            .contentMargins(.horizontal, 28, for: .scrollContent)
+            .tabItem { Label(title, systemImage: symbol) }
+    }
+#endif
+}
+
 /// Settings-app row label: 30pt rounded square in an accent colour with a white glyph.
 struct SettingsLabel: View {
     let title: String
     let symbol: String
     let token: ThemeToken
+
+    #if os(macOS)
+    private static let glyph: CGFloat = 13
+    private static let side: CGFloat = 22
+    #else
+    private static let glyph: CGFloat = 17
+    private static let side: CGFloat = 30
+    #endif
 
     init(_ title: String, symbol: String, token: ThemeToken) {
         self.title = title
@@ -194,10 +273,10 @@ struct SettingsLabel: View {
             Text(title)
         } icon: {
             Image(systemName: symbol)
-                .font(.system(size: 17))
+                .font(.system(size: Self.glyph))
                 .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(Color(token), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .frame(width: Self.side, height: Self.side)
+                .background(Color(token), in: RoundedRectangle(cornerRadius: Self.side / 4, style: .continuous))
         }
     }
 }

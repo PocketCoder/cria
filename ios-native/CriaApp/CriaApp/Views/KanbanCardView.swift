@@ -8,6 +8,9 @@ struct KanbanCardView: View {
     @Environment(\.colorScheme) private var colorScheme
     /// Optional so a card shown outside the shell (a preview) still renders; VoiceOver's open action needs it.
     @Environment(NavigationModel.self) private var navigation: NavigationModel?
+    /// Set by the Mac shell: a card then selects the task in the detail column instead of pushing it (as task rows do).
+    @Environment(\.taskOpener) private var openTask
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
     let services: AppServices
     let task: TaskRecord
     var labels: [LabelRecord] = []
@@ -20,18 +23,67 @@ struct KanbanCardView: View {
     var subtasks: [KanbanSubtaskRow] = []
     /// The parent's title when it is on the board in another column: shown as "↳ Parent".
     var parentTitle: String?
+    /// The parent's local id, for the Mac card's "↰ Parent" link.
+    var parentId: String?
+    /// The task's subtask progress, counting every subtask wherever it is.
+    var progress: SubtaskProgress?
+    /// Every subtask as a pointer to its own card, listed when the Mac card's count is opened.
+    var subtaskPointers: [KanbanSubtaskPointer] = []
     var isExpanded: Binding<Bool> = .constant(false)
 
+    #if os(macOS)
+    static let radius: CGFloat = 11
+    // The Mac card: padding 10, a 16pt ring and an SF 13/17 title.
+    private static let ringSize: CGFloat = 16
+    private static let padding: CGFloat = 10
+    private static let titleFont = Font.system(size: 13, weight: .medium)
+    private static let titleLeading: CGFloat = 1
+    /// The task open in the inspector, for the selected card's ring.
+    @Environment(\.openTaskState) private var openTaskState
+    /// Comment counts the board read from the server; a task with no entry shows none.
+    @Environment(\.commentCounts) private var commentCounts
+    #else
     static let radius: CGFloat = 14
+    private static let ringSize: CGFloat = 20
+    private static let padding: CGFloat = 12
+    private static let titleFont = Theme.rowSubtitle.weight(.medium)
+    private static let titleLeading: CGFloat = 0
+    private static let ringTop = Theme.cardRingTop
+    #endif
+
+    #if os(macOS)
+    private static let headerAlignment = VerticalAlignment.rowTitleMid
+    #else
+    private static let headerAlignment = VerticalAlignment.top
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if task.coverAttachmentServerId != nil {
+                openLink { KanbanCoverView(services: services, task: task, radius: Self.radius) }.buttonStyle(.plain)
+            }
             header
             if !subtasks.isEmpty {
                 KanbanSubtaskList(services: services, subtasks: subtasks, isExpanded: isExpanded)
             }
+            #if os(macOS)
+            if isExpanded.wrappedValue && !subtaskPointers.isEmpty {
+                KanbanSubtaskPointerList(pointers: subtaskPointers)
+            }
+            #endif
         }
+        #if os(macOS)
+        // The Mac card: white (or #212128) with a soft shadow and a hairline ring, and a 2pt primary ring when open.
+        .background(MacTheme.card, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+        .overlay {
+            let selected = openTaskState?.id == task.localId
+            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                .strokeBorder(selected ? Color(.primary) : Color.primary.opacity(0.08), lineWidth: selected ? 2 : 0.5)
+        }
+        .shadow(color: Color(red: 30 / 255, green: 15 / 255, blue: 60 / 255).opacity(0.08), radius: 1, y: 1)
+        #else
         .background(Color(.cell), in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+        #endif
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .contextMenu {
             if !moveTargets.isEmpty {
@@ -48,23 +100,43 @@ struct KanbanCardView: View {
         }
     }
 
+    @ViewBuilder private func openLink<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if let openTask {
+            Button { openTask(task.localId) } label: { content() }
+        } else {
+            NavigationLink(value: Route.task(task.localId)) { content() }
+        }
+    }
+
     /// The ring, title and chips. One VoiceOver element per card: activating opens the task, and the ring, columns
     /// and delete are actions. The subtask disclosure below it stays a separate element.
     private var header: some View {
-        HStack(alignment: .top, spacing: 0) {
-            PriorityCheck(priority: task.priority, isDone: task.done, size: 20) {
-                _ = try? services.store.updateTask(localId: task.localId, patch: TaskPatch(done: !task.done))
+        HStack(alignment: Self.headerAlignment, spacing: Theme.checkGap) {
+            PriorityCheck(priority: task.priority, isDone: task.done, size: Self.ringSize) {
+                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
             }
-            NavigationLink(value: Route.task(task.localId)) {
+            // The 44pt touch target makes the margin on iOS; the Mac's smaller target needs it set.
+            .padding(.leading, Theme.cardRingInset)
+            #if os(macOS)
+            // Centred on the title's first line, whatever the ring's hit area and the card's padding.
+            .alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
+            #else
+            .padding(.top, Self.ringTop)
+            #endif
+            #if os(macOS)
+            macBody
+            #else
+            openLink {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(task.title)
-                        .font(Theme.rowSubtitle.weight(.medium))
-                        .strikethrough(task.done)
+                        .font(Self.titleFont)
+                        .lineSpacing(Self.titleLeading)
+                        .strikethrough(task.done && Self.strikesDone)
                         .foregroundStyle(task.done ? Color(.mutedForeground) : Color(.foreground))
                         .multilineTextAlignment(.leading)
                         .lineLimit(4)
                     if let parentTitle {
-                        Text("↳ \(parentTitle)")
+                        Text("Subtask of ‘\(parentTitle)’")
                             .font(Theme.caption)
                             .foregroundStyle(Color(.mutedForeground))
                             .lineLimit(1)
@@ -73,25 +145,32 @@ struct KanbanCardView: View {
                         ChipFlowLayout { chips }
                     }
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, Self.padding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            #endif
         }
-        .padding(.trailing, 12)
+        .padding(.trailing, Self.padding)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenLabel)
         .accessibilityValue(task.done ? "Done" : "")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { navigation?.state.push(.task(task.localId)) }
+        // The Mac opens cards through `taskOpener` and has no navigation stack, so pressing must go the same way.
+        .accessibilityAction {
+            if let openTask { openTask(task.localId) } else { navigation?.state.push(.task(task.localId)) }
+        }
         // Dragging is not available to VoiceOver, so each column is also an action on the card.
         .accessibilityActions {
             Button(task.done ? "Mark not done" : "Mark done") {
-                _ = try? services.store.updateTask(localId: task.localId, patch: TaskPatch(done: !task.done))
+                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
             }
             ForEach(moveTargets, id: \.bucket.localId) { target in
                 Button("Move to \(target.bucket.title)") { onMove(target) }
+            }
+            if !subtaskPointers.isEmpty {
+                Button(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks") { isExpanded.wrappedValue.toggle() }
             }
             if let onDelete {
                 Button("Delete") { onDelete() }
@@ -114,6 +193,14 @@ struct KanbanCardView: View {
     }
 
     /// Priority shows as a chip from High up; lower ones are already the ring's colour.
+    /// A done card's title is struck through on iOS; the Mac greys it with the filled ring alone, which reads calmer
+    /// in a column of done cards.
+    #if os(macOS)
+    private static let strikesDone = false
+    #else
+    private static let strikesDone = true
+    #endif
+
     private var showsPriority: Bool { task.priority >= 3 && !task.done }
     private var showsDue: Bool { task.dueDate != nil && !task.done }
     private var hasChips: Bool { showsDue || showsPriority || !labels.isEmpty }
@@ -143,3 +230,111 @@ struct KanbanCardView: View {
         }
     }
 }
+
+#if os(macOS)
+// MARK: The Mac card
+
+extension KanbanCardView {
+    /// The Mac card's text column: the parent link, the title (which opens the card) and the signal line. The line
+    /// sits outside the title's button so its subtask count can be a button of its own.
+    private var macBody: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let parentTitle {
+                Button {
+                    if let parentId { openTask?(parentId) }
+                } label: {
+                    Label(parentTitle, systemImage: "arrow.turn.up.left")
+                        .font(.system(size: 11))
+                        .foregroundStyle(MacTheme.label2)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .macPointer()
+                .help("Open the parent task")
+            }
+            openLink {
+                Text(task.title)
+                    .font(Self.titleFont)
+                    .lineSpacing(Self.titleLeading)
+                    .foregroundStyle(task.done ? Color(.mutedForeground) : Color(.foreground))
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(4)
+                    // The middle of the first line: a cap height above its baseline, halved, for SF 13.
+                    .alignmentGuide(.rowTitleMid) { $0[.firstTextBaseline] - 4.5 }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .macPointer()
+            // Command-click toggles done instead of opening the card (a plain click still opens it).
+            .highPriorityGesture(TapGesture().modifiers(.command).onEnded {
+                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+            })
+            if macHasSignals {
+                ChipFlowLayout(spacing: 10) { macSignals }
+                    .contentShape(Rectangle())
+                    .onTapGesture { openTask?(task.localId) }
+            }
+        }
+        .padding(.vertical, Self.padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Every subtask is a card of its own now, so the count covers them all.
+    private var macProgress: SubtaskProgress? { progress }
+    private var hasNotes: Bool { MacSignal.hasNotes(task.description) }
+    private var commentCount: Int { task.serverId.flatMap { commentCounts[$0] } ?? 0 }
+    private var macHasSignals: Bool { macProgress != nil || hasChips || task.repeatAfter > 0 || hasNotes || commentCount > 0 }
+
+    /// The Mac card's line: the same quiet glyphs as a Mac row (`MacSignal`), in the same order.
+    @ViewBuilder private var macSignals: some View {
+        Group {
+            if let progress = macProgress {
+                if subtaskPointers.isEmpty {
+                    MacSignal.subtasks(done: progress.done, total: progress.total)
+                } else {
+                    // Opens the list of pointers to the subtasks' own cards.
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
+                    } label: {
+                        HStack(spacing: 3) {
+                            MacSignal.subtasks(done: progress.done, total: progress.total)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8, weight: .semibold))
+                                .foregroundStyle(MacTheme.label2)
+                                .rotationEffect(.degrees(isExpanded.wrappedValue ? 90 : 0))
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .macPointer()
+                    .help(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks")
+                }
+            }
+            if showsDue, let due = task.dueDate {
+                MacSignal(
+                    systemImage: "calendar", text: DueDates.label(due, now: Date(), display: dateDisplay),
+                    tint: DueDates.isOverdue(due, now: Date()) ? MacTheme.coral : MacTheme.label2
+                )
+            }
+            if task.repeatAfter > 0 { MacSignal(systemImage: "repeat", spoken: "Repeats") }
+            if showsPriority, let name = TableCells.priorityName(task.priority) {
+                MacSignal(
+                    systemImage: "flag.fill", text: name,
+                    tint: ThemeToken.priority(task.priority).map { Color($0) } ?? MacTheme.label2
+                )
+            }
+            if commentCount > 0 {
+                MacSignal(
+                    systemImage: "bubble.left", text: "\(commentCount)",
+                    spoken: commentCount == 1 ? "1 comment" : "\(commentCount) comments"
+                )
+            }
+            if hasNotes { MacSignal(systemImage: "text.alignleft", spoken: "Has notes") }
+            ForEach(labels.prefix(2), id: \.localId) { label in MacLabelTag(label: label) }
+            if labels.count > 2 { MacSignal(systemImage: "tag", text: "+\(labels.count - 2)") }
+        }
+        .font(.system(size: 11))
+    }
+}
+#endif

@@ -33,8 +33,11 @@ extension CriaStore {
                 placed.insert(taskLocalId)
                 guard !pending.contains(taskLocalId) else { continue }
                 try connection.execute(sql: """
-                    INSERT OR REPLACE INTO task_buckets (task_local_id, view_local_id, bucket_local_id, position)
+                    INSERT INTO task_buckets (task_local_id, view_local_id, bucket_local_id, position)
                     VALUES (?, ?, ?, ?)
+                    ON CONFLICT (task_local_id, view_local_id) DO UPDATE
+                       SET bucket_local_id = excluded.bucket_local_id, position = excluded.position
+                     WHERE bucket_local_id IS NOT excluded.bucket_local_id OR position IS NOT excluded.position
                     """, arguments: [taskLocalId, viewLocalId, bucketLocalId, item.position ?? 0])
             }
             let stale = try String.fetchAll(connection, sql: """

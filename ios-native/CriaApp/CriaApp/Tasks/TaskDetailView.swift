@@ -15,23 +15,31 @@ struct TaskDetailData: Equatable, Sendable {
 struct TaskDetailView: View {
     let services: AppServices
     let taskLocalId: String
-    @State private var live: LiveValue<TaskDetailData>
-    @State private var feeds: TaskDetailFeeds
-    @State private var sheets: TaskDetailPresentation
+    @State var live: LiveValue<TaskDetailData>
+    @State var feeds: TaskDetailFeeds
+    @State var sheets: TaskDetailPresentation
     @State private var descriptionDraft: DescriptionDraft
     @State private var title = ""
     /// The title as last loaded from the store. Only a difference from this is the user's edit, so a title that
     /// changed elsewhere (another device, a pull) is never written back over.
     @State private var loadedTitle = ""
     @State private var didLoad = false
-    @State private var showLabels = false
-    @State private var editingRepeat = false
-    @State private var editingDate: TaskDateField?
+    @State var showLabels = false
+    @State var editingRepeat = false
+    @State var editingDate: TaskDateField?
     @State private var expandingDescription = false
+    @State private var choosingPriority = false
+    @State private var choosingMove = false
+    #if os(macOS)
+    @State private var sectionsReady = false
+    #else
+    private let sectionsReady = true
+    #endif
     /// The copy just made by Duplicate, pushed once it exists.
     @State private var openedCopy: String?
     @FocusState private var focus: Field?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.taskCloser) private var closeTask
     /// Nil when shown inside a sheet, outside the shell's environment: the delete then goes ahead without Undo.
     @Environment(UndoCenter.self) private var undo: UndoCenter?
     @Environment(\.scenePhase) private var scenePhase
@@ -43,7 +51,19 @@ struct TaskDetailView: View {
         self.services = services
         self.taskLocalId = taskLocalId
         let store = services.store
-        _live = State(initialValue: LiveValue(initial: TaskDetailData()) {
+        #if os(macOS)
+        TaskOpenSignposts.event("detail init", taskLocalId)
+        // The Mac shows the task the moment it is clicked, so the first frame already has it (iOS pushes, unchanged).
+        let initial = TaskOpenSignposts.seed(store, taskLocalId: taskLocalId)
+        if let seeded = initial.task {
+            _title = State(initialValue: seeded.title)
+            _loadedTitle = State(initialValue: seeded.title)
+            _didLoad = State(initialValue: true)
+        }
+        #else
+        let initial = TaskDetailData()
+        #endif
+        _live = State(initialValue: LiveValue(initial: initial) {
             observeStore(store, kinds: [.tasks, .labels, .projects]) { reading in
                 let task = try reading.task(localId: taskLocalId)
                 let all = try reading.projects()
@@ -69,24 +89,26 @@ struct TaskDetailView: View {
     var body: some View {
         Group {
             if let task = live.value.task {
-                form(task)
+                // Grouped on the Mac too (its default Form style is a two-column label layout, not the iOS cards).
+                form(task).formStyle(.grouped)
+                    #if os(macOS)
+                    .buttonStyle(FormRowButtonStyle())
+                    #endif
             } else {
                 ContentUnavailableView("Task not found", systemImage: "questionmark.circle")
             }
         }
-        .navigationTitle(live.value.currentProject?.title ?? "Task")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let task = live.value.task {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    TaskDetailMenu(services: services, task: task, state: sheets, onDuplicate: duplicateTask)
-                    Button(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star") {
-                        _ = apply(TaskPatch(isFavorite: !task.isFavorite))
-                    }
-                    .tint(task.isFavorite ? Color(.warning) : nil)
-                }
-            }
+        #if os(macOS)
+        // A header in the panel, not a `.toolbar`: that one lands in the window toolbar, which re-tiled per task switch.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            TaskPanelHeader(project: live.value.currentProject, projects: live.value.projects) { headerButtons }
         }
+        .modifier(InspectorEntrance())
+        #else
+        .navigationTitle(projectTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { headerButtons } }
+        #endif
         // The section feeds run here, not on a Form row, so they keep updating whichever rows are on screen.
         .task { await live.run() }
         .task { await feeds.comments.run() }
@@ -107,6 +129,13 @@ struct TaskDetailView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { descriptionDraft.save() }
         }
+        #if os(macOS)
+        .onAppear { TaskOpenSignposts.event("detail first body", taskLocalId) }
+        .task {
+            await Task.yield()
+            sectionsReady = true
+        }
+        #endif
         .onDisappear {
             saveText()
             descriptionDraft.save()
@@ -144,39 +173,61 @@ struct TaskDetailView: View {
             services: services, taskLocalId: taskLocalId, state: sheets, assigned: Set(feeds.assignees.value.map(\.userId))
         ))
         .modifier(TaskDetailDialogs(services: services, taskLocalId: taskLocalId, state: sheets))
+        .modifier(TaskCommandHandler(
+            taskLocalId: taskLocalId, choosingPriority: $choosingPriority, choosingMove: $choosingMove,
+            projects: moveChoices, perform: perform, task: live.value.task, services: services, sheets: sheets,
+            onPriority: { value in apply(TaskPatch(priority: value)) },
+            onMove: { id in
+                var patch = TaskPatch()
+                patch.projectLocalId = id
+                apply(patch)
+            }
+        ))
+    }
+
+    private var projectTitle: String { live.value.currentProject?.title ?? "Task" }
+
+    /// A menu-bar or keyboard command from the Mac shell, for the task on screen.
+    private func perform(_ command: TaskCommand) {
+        guard let task = live.value.task else { return }
+        switch command {
+        case .done: apply(TaskPatch(done: !task.done))
+        case .due: editingDate = .due
+        case .labels: showLabels = true
+        case .favourite: apply(TaskPatch(isFavorite: !task.isFavorite))
+        case .copyLink: if let url = services.taskWebURL(task) { sheets.copyLink(url) }
+        case .subscribe: sheets.toggleSubscription(task, services: services)
+        case .priority: choosingPriority = true
+        case .move: choosingMove = true
+        case .delete: deleteTask()
+        }
     }
 
     private func form(_ task: TaskRecord) -> some View {
         Form {
             Section {
-                // Centred on the check's 44pt tap area, which keeps its size but no longer pads the row below the title.
-                HStack(alignment: .center, spacing: 8) {
-                    PriorityCheck(priority: task.priority, isDone: task.done, size: 26) { _ = apply(TaskPatch(done: !task.done)) }
-                        .padding(.vertical, -6)
-                    TextField("Title", text: $title, axis: .vertical)
-                        .font(Theme.title)
-                        .focused($focus, equals: .title)
-                        .submitLabel(.done)
-                        .onSubmit(saveText)
-                        // A multi-line field inserts a newline on Return; treat that as "done" instead.
-                        .onChange(of: title) { _, text in
-                            guard text.contains("\n") else { return }
-                            title = text.replacingOccurrences(of: "\n", with: "")
-                            saveText()
-                            focus = nil
-                        }
-                }
-                DescriptionField(
-                    services: services, taskLocalId: taskLocalId, html: task.description ?? "", draft: descriptionDraft
-                ) {
-                    descriptionDraft.finishEditing()
-                    expandingDescription = true
-                }
+                titleRow(task)
+                // The description belongs to the title: right under it on both platforms.
+                descriptionField(task)
             }
+            #if os(macOS)
+            // The ring and title sit on the inspector itself, not in a grouped cell.
+            .listRowBackground(Color.clear)
+            #endif
+            #if os(macOS)
+            inspectorFields(task)
+            #endif
             // The order is the user's (Settings > Task layout); the title stays first and Delete last.
-            ForEach(preferences.taskDetailOrder) { kind in
-                section(kind, task: task)
+            // On the Mac the sections wait for the first frame: the title and description show at once, and the rest of
+            // the form (a lot of rows to measure) fills in right after, so a click opens the task without a pause.
+            if sectionsReady {
+                ForEach(preferences.taskDetailOrder) { kind in
+                    section(kind, task: task)
+                }
             }
+            #if os(macOS)
+            Section { TaskInspectorFooter(task: task) }.listRowBackground(Color.clear)
+            #endif
             Section {
                 // No confirmation: the Undo toast takes the delete back.
                 Button(role: .destructive, action: deleteTask) {
@@ -189,6 +240,95 @@ struct TaskDetailView: View {
             .scrollDismissesKeyboard(.interactively)
             // A grouped form starts ~35pt below the bar; the task title belongs right under it.
             .contentMargins(.top, 8, for: .scrollContent)
+            #if os(macOS)
+            .scrollContentBackground(.hidden)
+            .background(MacTheme.inspector)
+            #endif
+    }
+
+    private func saveText() {
+        guard let task = live.value.task, didLoad else { return }
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var patch = TaskPatch()
+        if !name.isEmpty, name != loadedTitle, name != task.title { patch.title = name }
+        if patch.title != nil { apply(patch) }
+    }
+
+    /// Saves a patch; false (with the error shown) when that failed.
+    @discardableResult
+    func apply(_ patch: TaskPatch) -> Bool {
+        do {
+            // Completing, rescheduling, prioritising and moving offer Undo; text edits have the editor's own.
+            let center: UndoCenter? = patch.offersUndo ? undo : nil
+            try center.updateTask(services, localId: taskLocalId, patch: patch)
+            return true
+        } catch {
+            sheets.failure = String(describing: error)
+            return false
+        }
+    }
+}
+
+// Draft loading and the move choices, kept out of the struct body (SwiftLint's type body length).
+extension TaskDetailView {
+    private func titleRow(_ task: TaskRecord) -> some View {
+        // Centred on the check's 44pt tap area, which keeps its size but no longer pads the row below the title.
+        HStack(alignment: .center, spacing: 8) {
+            PriorityCheck(priority: task.priority, isDone: task.done, size: TaskInspectorStyle.ringSize) {
+                _ = apply(TaskPatch(done: !task.done))
+            }
+                .padding(.vertical, -6)
+            TextField("", text: $title, prompt: Text("Title"), axis: .vertical)
+                .labelsHidden()
+                #if os(macOS)
+                .textFieldStyle(.plain)
+                #endif
+                .accessibilityLabel("Title")
+                .font(TaskInspectorStyle.titleFont)
+                // Unfocused, a vertical field on the Mac drew only its first line; give it room for the rest.
+                .lineLimit(1...8)
+                .fixedSize(horizontal: false, vertical: true)
+                .focused($focus, equals: .title)
+                .submitLabel(.done)
+                .onSubmit(saveText)
+                // A multi-line field inserts a newline on Return; treat that as "done" instead.
+                .onChange(of: title) { _, text in
+                    guard text.contains("\n") else { return }
+                    title = text.replacingOccurrences(of: "\n", with: "")
+                    saveText()
+                    focus = nil
+                }
+        }
+    }
+
+    func descriptionField(_ task: TaskRecord) -> some View {
+        DescriptionField(
+            services: services, taskLocalId: taskLocalId, html: task.description ?? "", draft: descriptionDraft
+        ) {
+            descriptionDraft.finishEditing()
+            expandingDescription = true
+        }
+    }
+
+    private var headerButtons: some View {
+        let star = { if let task = live.value.task { _ = apply(TaskPatch(isFavorite: !task.isFavorite)) } }
+        #if os(macOS)
+        let menu = TaskDetailMacMenuActions(
+            labels: live.value.labels,
+            onToggleDone: { if let task = live.value.task { _ = apply(TaskPatch(done: !task.done)) } },
+            onPickDate: { editingDate = .due },
+            onDelete: { deleteTask() }
+        )
+        return TaskDetailHeaderButtons(
+            services: services, task: live.value.task, state: sheets, onClose: closeTask, onDuplicate: duplicateTask,
+            onToggleStar: star, macMenu: menu
+        )
+        #else
+        return TaskDetailHeaderButtons(
+            services: services, task: live.value.task, state: sheets, onClose: closeTask, onDuplicate: duplicateTask,
+            onToggleStar: star
+        )
+        #endif
     }
 
     /// Saves what is being typed, then copies the task and opens the copy.
@@ -209,6 +349,7 @@ struct TaskDetailView: View {
                 try services.store.deleteTask(localId: taskLocalId)
             }
             dismiss()
+            closeTask?()
         } catch {
             didLoad = true
             descriptionDraft.reopen()
@@ -230,99 +371,12 @@ struct TaskDetailView: View {
         loadedTitle = newTitle
     }
 
-    private func saveText() {
-        guard let task = live.value.task, didLoad else { return }
-        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        var patch = TaskPatch()
-        if !name.isEmpty, name != loadedTitle, name != task.title { patch.title = name }
-        if patch.title != nil { apply(patch) }
-    }
-
-    /// Saves a patch; false (with the error shown) when that failed.
-    @discardableResult
-    private func apply(_ patch: TaskPatch) -> Bool {
-        do {
-            _ = try services.store.updateTask(localId: taskLocalId, patch: patch)
-            return true
-        } catch {
-            sheets.failure = String(describing: error)
-            return false
-        }
-    }
-
     /// Projects the task can move to, plus its current one when archived, so the picker never shows a blank value.
-    private var moveChoices: [ProjectRecord] {
+    var moveChoices: [ProjectRecord] {
         let visible = live.value.projects
         guard let current = live.value.currentProject, !visible.contains(where: { $0.localId == current.localId }) else {
             return visible
         }
         return visible + [current]
-    }
-}
-
-extension TaskDetailView {
-    @ViewBuilder
-    fileprivate func section(_ kind: TaskDetailSection, task: TaskRecord) -> some View {
-        switch kind {
-        case .details:
-            TaskPropertiesSection(
-                task: task, projects: moveChoices,
-                hasSubtasks: feeds.relations.value.contains { $0.kind == "subtask" },
-                apply: apply
-            ) {
-                sheets.attempt { try services.store.followSubtaskProgress(taskLocalId: taskLocalId) }
-            }
-        case .when:
-            ReminderSection(
-                services: services, task: task, reminders: feeds.reminders.value, state: sheets,
-                onEditDue: { editingDate = .due }, applyRepeat: { apply($0) }, onCustomRepeat: { editingRepeat = true }
-            )
-        case .schedule:
-            TaskScheduleSection(task: task) { editingDate = $0 }
-        case .subtasks:
-            RelationsSection(services: services, taskLocalId: taskLocalId, relations: feeds.relations.value, state: sheets)
-        case .labels:
-            Section {
-                FlowLabels(labels: live.value.labels)
-            } header: {
-                HStack {
-                    Text("Labels")
-                    Spacer()
-                    Button("Edit") { showLabels = true }.textCase(nil)
-                        .accessibilityLabel("Edit labels")
-                }
-            }
-        case .assignees:
-            AssigneesSection(services: services, taskLocalId: taskLocalId, assignees: feeds.assignees.value, state: sheets)
-        case .attachments:
-            AttachmentsSection(
-                services: services, taskLocalId: taskLocalId, attachments: feeds.attachments.value, state: sheets
-            )
-        case .comments:
-            CommentsSection(services: services, task: task, comments: feeds.comments.value, state: sheets)
-        }
-    }
-
-    /// The date sheet for one field. The due date carries the repeat too, saved in the same patch.
-    fileprivate func dateSheet(_ field: TaskDateField, task: TaskRecord) -> some View {
-        let current: String? = switch field {
-        case .due: task.dueDate
-        case .start: task.startDate
-        case .end: task.endDate
-        }
-        let repeatValue = field == .due ? RepeatValue(after: task.repeatAfter, mode: task.repeatMode) : nil
-        return DateSheet(title: field.title, iso: current, repeatValue: repeatValue) { iso, chosenRepeat in
-            var patch = TaskPatch()
-            switch field {
-            case .due: patch.dueDate = iso
-            case .start: patch.startDate = iso
-            case .end: patch.endDate = iso
-            }
-            if let chosenRepeat, chosenRepeat != repeatValue {
-                patch.repeatAfter = chosenRepeat.after
-                patch.repeatMode = chosenRepeat.mode
-            }
-            apply(patch)
-        }
     }
 }

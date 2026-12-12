@@ -8,11 +8,13 @@ struct KanbanFilterSheet: View {
     let labels: [LabelRecord]
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    var body: some View { sheetContent.macSheetFrame() }
+
+    @ViewBuilder private var sheetContent: some View {
         NavigationStack {
             Form {
                 Section("Search") {
-                    TextField("Title or description", text: $filter.text)
+                    CriaTextField("Title or description", text: $filter.text)
                         .submitLabel(.done)
                         .autocorrectionDisabled()
                 }

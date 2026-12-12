@@ -15,13 +15,21 @@ struct TableViewScreen: View {
     /// Comment counts by task server id, read from the server while the Comments column is shown. Memory only.
     @State private var commentCounts: [Int: Int] = [:]
     @AppStorage("cria.tableViewColumns") private var columnsText = ""
-    @AppStorage("cria.tableViewSortBy") private var sortText = ""
+    @AppStorage("cria.tableViewSortBy") var sortText = ""
     @State private var pickingColumns = false
     /// Off by default: label, assignee and date cells then open their picker when tapped. Kept on this device.
     @AppStorage("cria.tableViewInlineEdit") private var inlineEdit = false
+    /// Settings > Show completed, as the list views honour it.
+    @AppStorage("cria.taskList.showDone") private var showDone = true
     @State private var cellEdit: TableCellEdit?
-    @State private var editFailure: String?
+    @State var editFailure: String?
+    /// A just-dropped row order laid over the stored order until the store catches up (see `TableReorder.swift`).
+    @State var optimistic = OptimisticOrder()
+    /// Counts drops, for the haptic.
+    @State var reorders = 0
     @State private var assigneeFeed: LiveValue<[String: [AssigneeRecord]]>
+    /// Each subtask's parent title and each parent's subtask progress, for the title cell.
+    @State var nesting: LiveValue<TaskListSnapshot>
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     init(services: AppServices, projectLocalId: String, viewLocalId: String? = nil, header: ProjectHeader) {
@@ -35,13 +43,27 @@ struct TableViewScreen: View {
                 try reading.taskItems(.project(projectLocalId), includeDone: true)
             }
         })
+        _nesting = State(initialValue: LiveValue(initial: TaskListSnapshot()) {
+            observeStore(store, kinds: [.tasks]) { reading in
+                try TaskListNesting.snapshot(reading, items: reading.taskItems(.project(projectLocalId), includeDone: true))
+            }
+        })
         _assigneeFeed = State(initialValue: LiveValue(initial: [:]) {
             observeStore(store, kinds: [.tasks]) { reading in try reading.assigneesByTask(projectLocalId: projectLocalId) }
         })
     }
 
+    /// The wide grid on iPad and the Mac; the compact rows on iPhone.
+    private var usesGrid: Bool {
+        #if os(macOS)
+        true
+        #else
+        sizeClass == .regular
+        #endif
+    }
+
     private var visible: Set<TableViewColumn> { TableConfigCodec.decodeColumns(columnsText) }
-    private var sortKeys: [TableSortKey] { TableConfigCodec.decodeSort(sortText) }
+    var sortKeys: [TableSortKey] { TableConfigCodec.decodeSort(sortText) }
     private var extras: TableExtras { TableExtras(currentUserId: currentUserId, commentCounts: commentCounts) }
     private var showsComments: Bool { visible.contains(.commentCount) }
 
@@ -54,23 +76,44 @@ struct TableViewScreen: View {
     }
 
     private var shownColumns: [TableViewColumn] {
-        availableColumns.filter { visible.contains($0) }
+        let shown = availableColumns.filter { visible.contains($0) }
+        #if os(macOS)
+        // The task number is reference, not something read first: last on the Mac.
+        return shown.filter { $0 != .index } + shown.filter { $0 == .index }
+        #else
+        return shown
+        #endif
     }
 
-    /// Sorting uses every sortable column, shown or not, so the Sort menu always does something.
-    private var rows: [TaskListItem] {
-        let byId = Dictionary(live.value.map { ($0.task.localId, $0) }, uniquingKeysWith: { first, _ in first })
-        let titles = Dictionary(live.value.map { ($0.task.projectLocalId, $0.projectTitle ?? "") }, uniquingKeysWith: { first, _ in first })
-        let sorted = TableSort.sorted(
-            live.value.map(\.task), keys: sortKeys, visible: Set(TableViewColumn.allCases),
-            projectTitle: { titles[$0] ?? "" }, extras: extras
+    /// Sorting uses every sortable column, shown or not, so the Sort menu always does something. Kept in state and
+    /// redone only when its inputs change, not on every render.
+    @State var rows: [TaskListItem] = []
+
+    private struct SortInput: Equatable {
+        let items: [TaskListItem]
+        let sortText: String
+        let showDone: Bool
+        let currentUserId: Int?
+        let commentCounts: [Int: Int]
+        let optimistic: OptimisticOrder
+        let children: [String: [String]]
+    }
+
+    private var sortInput: SortInput {
+        SortInput(
+            items: live.value, sortText: sortText, showDone: showDone, currentUserId: currentUserId,
+            commentCounts: commentCounts, optimistic: optimistic, children: nesting.value.children
         )
-        return sorted.compactMap { byId[$0.localId] }
+    }
+
+    /// The rows' stored manual (position) order, which `optimistic` is recorded against.
+    func manualOrder() -> [String] {
+        live.value.map(\.task).filter { showDone || !$0.done }.map(\.localId)
     }
 
     var body: some View {
         Group {
-            if sizeClass == .regular {
+            if usesGrid {
                 PinnedProjectHeader(header: header) {
                     TableGridView(
                         rows: rows, columns: shownColumns, sortKeys: sortKeys, extras: extras,
@@ -78,13 +121,19 @@ struct TableViewScreen: View {
                             sortText = TableConfigCodec.encodeSort(TableSort.cycle(sortKeys, column: column, additive: false))
                         },
                         assignees: assigneeFeed.value,
-                        onEdit: editAction
+                        parentTitles: nesting.value.parentTitles,
+                        depths: rowDepths,
+                        progress: nesting.value.progress,
+                        onEdit: editAction,
+                        onMove: { moveRow($0, onto: $1) }
                     )
                 }
             } else {
                 compactList
             }
         }
+        // j/k and the toolbar's inspector button walk the table's rows.
+        .publishesTaskOrder(rows.map(\.task.localId))
         .overlay {
             if live.value.isEmpty {
                 ContentUnavailableView {
@@ -109,6 +158,7 @@ struct TableViewScreen: View {
             TableCellEditSheet(services: services, edit: edit) { editFailure = $0 }
         }
         .errorHaptic(editFailure)
+        .sensoryFeedback(.impact(weight: .light), trigger: reorders)
         .alert("Could not save", isPresented: Binding(get: { editFailure != nil }, set: { if !$0 { editFailure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -117,6 +167,8 @@ struct TableViewScreen: View {
         .quickAdd(services: services, contextProjectId: projectLocalId)
         .task { await live.run() }
         .task { await assigneeFeed.run() }
+        .task { await nesting.run() }
+        .onChange(of: sortInput, initial: true) { rows = sortedRows() }
         .task { currentUserId = await services.signedInUser()?.id }
         .task(id: showsComments) { await loadCommentCounts() }
     }
@@ -125,7 +177,7 @@ struct TableViewScreen: View {
     private func loadCommentCounts() async {
         guard showsComments else { return }
         let result = await services.tableCommentCounts(projectLocalId: projectLocalId, viewLocalId: viewLocalId)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, result.counts != commentCounts else { return }
         commentCounts = result.counts
     }
 
@@ -139,6 +191,7 @@ struct TableViewScreen: View {
                             services: services, item: item, columns: shownColumns, extras: extras,
                             assignees: assigneeFeed.value[item.task.localId] ?? [], onEdit: editAction
                         )
+                        .modifier(TableRowReorder(id: item.task.localId, isHandle: true) { moveRow($0, onto: $1) })
                     }
                 } header: {
                     sortHeader
@@ -230,5 +283,37 @@ struct TableViewScreen: View {
         // An empty set would decode back to the defaults, so keep the title at least.
         if next.isEmpty { next.insert(.title) }
         columnsText = TableConfigCodec.encodeColumns(next)
+    }
+}
+
+/// Row order and nesting, outside the struct body to keep it within the lint limit.
+extension TableViewScreen {
+    /// Each row's indent under its parent: the Mac's manual order only, so iOS keeps its "Subtask of" captions.
+    private var rowDepths: [String: Int] {
+        #if os(macOS)
+        return sortKeys.isEmpty ? TableNesting.depths(rows.map(\.task.localId), children: nesting.value.children) : [:]
+        #else
+        return [:]
+        #endif
+    }
+
+    private func sortedRows() -> [TaskListItem] {
+        let byId = Dictionary(live.value.map { ($0.task.localId, $0) }, uniquingKeysWith: { first, _ in first })
+        let titles = Dictionary(live.value.map { ($0.task.projectLocalId, $0.projectTitle ?? "") }, uniquingKeysWith: { first, _ in first })
+        let sorted = TableSort.sorted(
+            live.value.map(\.task).filter { showDone || !$0.done }, keys: sortKeys, visible: Set(TableViewColumn.allCases),
+            projectTitle: { titles[$0] ?? "" }, extras: extras
+        )
+        // With no sort the rows are in manual order, which a drop has just changed.
+        let ids = sortKeys.isEmpty ? optimistic.resolve(sorted.map(\.localId)) : sorted.map(\.localId)
+        let ordered = ids.compactMap { byId[$0] }
+        #if os(macOS)
+        // In manual order each subtask sits indented under its parent, rather than apart with "Subtask of".
+        if sortKeys.isEmpty {
+            let items = Dictionary(ordered.map { ($0.task.localId, $0) }, uniquingKeysWith: { first, _ in first })
+            return TableNesting.nested(ordered.map(\.task.localId), children: nesting.value.children).compactMap { items[$0] }
+        }
+        #endif
+        return ordered
     }
 }

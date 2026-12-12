@@ -26,7 +26,9 @@ struct DateSheet: View {
     @State private var repeatChoice: RepeatValue?
     @State private var didLoad = false
 
-    var body: some View {
+    var body: some View { sheetContent.macSheetFrame(width: 420, height: 640) }
+
+    @ViewBuilder private var sheetContent: some View {
         NavigationStack {
             List {
                 typeSection
@@ -34,17 +36,16 @@ struct DateSheet: View {
                     ForEach(QuickAddDatePreset.allCases, id: \.self) { presetRow($0) }
                     if iso != nil {
                         Button(role: .destructive) { finish("") } label: {
-                            Label("No date", systemImage: "calendar.badge.minus")
+                            HStack {
+                                Label("No date", systemImage: "calendar.badge.minus")
+                                Spacer()
+                            }
                         }
                     }
                 }
+                .macRowSeparatorHidden()
                 Section {
-                    DatePicker(
-                        "Day", selection: Binding(get: { day ?? Calendar.cria.startOfDay(for: Date()) }, set: { day = $0 }),
-                        displayedComponents: .date
-                    )
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
+                    dayPicker
                 }
                 Section {
                     timeRows
@@ -65,6 +66,19 @@ struct DateSheet: View {
         }
         .presentationDetents([.large])
         .onAppear(perform: load)
+    }
+
+    /// The system's graphical calendar on iOS; on the Mac, where that one is a clipped mini calendar, the Cria grid.
+    @ViewBuilder private var dayPicker: some View {
+        let selection = Binding(get: { day ?? Calendar.cria.startOfDay(for: Date()) }, set: { day = $0 })
+        #if os(macOS)
+        CriaCalendar(selection: selection)
+            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+        #else
+        DatePicker("Day", selection: selection, displayedComponents: .date)
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+        #endif
     }
 
     @ViewBuilder private var typeSection: some View {
@@ -90,6 +104,8 @@ struct DateSheet: View {
         let presetDay = DueDates.calendarDate(preset.iso(now: Date())) ?? Date()
         return Button {
             day = presetDay
+            // As Vikunja-web's shortcuts do: the account's default due time, unless a time is already chosen here.
+            if time == nil, let defaultTime = QuickAddDefaults.current().dueTime { time = defaultTime.date(on: presetDay) }
             finish(composedISO)
         } label: {
             HStack {
@@ -166,9 +182,10 @@ struct DateSheet: View {
         return DueDates.timedISO(timed)
     }
 
-    /// 09:00 today: where a newly added time starts.
+    /// Where a newly added time starts: the account's default due time (as Vikunja-web's date picker does), else 09:00.
     private static var nine: Date {
-        Calendar.cria.date(bySettingHour: 9, minute: 0, second: 0, of: Date()) ?? Date()
+        if let time = QuickAddDefaults.current().dueTime { return time.date() }
+        return Calendar.cria.date(bySettingHour: 9, minute: 0, second: 0, of: Date()) ?? Date()
     }
 
     /// A typed phrase sets the day, and the time when it names one ("fri 5pm"); a phrase with no time keeps the time
@@ -196,6 +213,9 @@ struct DateSheet: View {
 }
 
 extension QuickAddDatePreset {
+    /// Today's value for the preset, with the account's default due time when it has one.
+    var isoWithDefaultTime: String { iso(now: Date(), defaultDueTime: QuickAddDefaults.current().dueTime) }
+
     var symbol: String {
         switch self {
         case .today: return "star"
