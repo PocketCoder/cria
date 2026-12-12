@@ -130,7 +130,7 @@ struct LabelPickerSheet: View {
                             do {
                                 try undo.toggleLabel(services, taskLocalId: taskLocalId, labelLocalId: label.localId)
                             } catch {
-                                failure = String(describing: error)
+                                failure = ErrorMessage.text(for: error)
                             }
                         } label: {
                             HStack {
@@ -167,7 +167,7 @@ struct LabelPickerSheet: View {
             try services.store.applyLabels(byTitle: [name], toTask: taskLocalId)
             newTitle = ""
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

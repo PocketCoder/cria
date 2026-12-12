@@ -211,7 +211,7 @@ struct ProjectEditorSheet: View {
             }
             dismiss()
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 }

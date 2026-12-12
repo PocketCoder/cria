@@ -70,7 +70,7 @@ extension TableViewScreen {
             reorders += 1
         } catch {
             optimistic = OptimisticOrder()
-            editFailure = String(describing: error)
+            editFailure = ErrorMessage.text(for: error)
         }
     }
 }

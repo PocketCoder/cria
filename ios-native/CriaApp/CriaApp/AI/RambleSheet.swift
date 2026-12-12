@@ -266,7 +266,7 @@ struct RambleSheet: View {
             }
             finish()
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 

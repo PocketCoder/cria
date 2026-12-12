@@ -19,6 +19,8 @@ struct ProjectListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.preferences) private var preferences
     @Environment(UndoCenter.self) private var undo: UndoCenter?
+    /// Holds the empty states back until the first task pull, so a project is not called empty before it has loaded.
+    @Environment(FirstSyncGate.self) private var firstSync: FirstSyncGate?
     @State private var failure: String?
     /// Counts finished drags, for the drop haptic.
     @State private var reorders = 0
@@ -173,6 +175,11 @@ struct ProjectListView: View {
         .criaSurface()
         .environment(\.editMode, $editMode)
         .overlay { emptyState.allowsHitTesting(false) }
+        .overlay {
+            if let firstSync, !firstSync.isReady, live.value.snapshot.loaded, live.value.snapshot.items.isEmpty {
+                FirstSyncNotice(gate: firstSync, services: services).padding()
+            }
+        }
         .refreshable { await services.refresh() }
         .toolbar { toolbar }
         .quickAdd(services: services, contextProjectId: projectLocalId)
@@ -243,7 +250,9 @@ struct ProjectListView: View {
 
     /// Today's empty states: nothing at all, or everything done.
     @ViewBuilder private var emptyState: some View {
-        if live.value.snapshot.loaded && live.value.snapshot.items.isEmpty {
+        if !(firstSync?.isReady ?? true) {
+            EmptyView()
+        } else if live.value.snapshot.loaded && live.value.snapshot.items.isEmpty {
             ContentUnavailableView {
                 Label("No tasks yet", systemImage: "checklist")
             } description: {
@@ -273,7 +282,7 @@ extension ProjectListView {
             if moved.result == .blockedByLimit { failure = "\(column.title) is full." }
             undo?.record(moved.undo)
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 
@@ -362,7 +371,7 @@ extension ProjectListView {
             try services.store.applyListReorder(orderedIds: roots, movedId: moved.localId, viewLocalId: viewId)
             reorders += 1
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

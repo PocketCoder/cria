@@ -66,7 +66,7 @@ struct BrowseView: View {
 
     private func fail(_ title: String, _ error: any Error) {
         failureTitle = title
-        failure = String(describing: error)
+        failure = ErrorMessage.text(for: error)
     }
 
     private var collapsed: Set<String> { ProjectTree.decodeCollapsed(collapsedJSON) }

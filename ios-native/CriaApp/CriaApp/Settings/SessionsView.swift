@@ -109,7 +109,7 @@ struct SessionsView: View {
             }
             errorMessage = nil
         } catch {
-            errorMessage = "Couldn\u{2019}t load sessions: \(error)"
+            errorMessage = "Couldn\u{2019}t load sessions: \(ErrorMessage.text(for: error))"
         }
         loaded = true
     }
@@ -124,7 +124,7 @@ struct SessionsView: View {
             }
             await load()
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
     }
 }

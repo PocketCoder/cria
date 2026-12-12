@@ -61,7 +61,7 @@ struct BucketEditSheet: View {
             _ = try services.store.updateBucket(localId: edit.bucket.localId, update)
             dismiss()
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 
@@ -72,7 +72,7 @@ struct BucketEditSheet: View {
             deletions += 1
             dismiss()
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

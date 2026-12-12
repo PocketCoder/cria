@@ -100,7 +100,7 @@ final class UndoCenter {
                 failure = "Too late to undo: the delete was already sent."
             }
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 
@@ -159,7 +159,7 @@ extension Optional where Wrapped == UndoCenter {
             do {
                 steps.append(try services.store.updateTaskUndoable(localId: change.localId, patch: change.patch))
             } catch {
-                failures.append("\(change.title): \(error)")
+                failures.append("\(change.title): \(ErrorMessage.text(for: error))")
             }
         }
         let sample = changes.first?.patch ?? TaskPatch()

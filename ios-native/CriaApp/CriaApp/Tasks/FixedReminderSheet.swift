@@ -67,7 +67,7 @@ struct FixedReminderSheet: View {
             )
             dismiss()
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

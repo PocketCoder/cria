@@ -163,7 +163,7 @@ struct MacProjectRail: View {
             _ = try services.store.updateProject(localId: project.localId, patch: patch)
         } catch {
             sheets?.failureTitle = "Could not save"
-            sheets?.failure = String(describing: error)
+            sheets?.failure = ErrorMessage.text(for: error)
         }
     }
 

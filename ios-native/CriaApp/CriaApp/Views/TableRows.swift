@@ -175,7 +175,7 @@ struct TableCompactRow: View {
         do {
             try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

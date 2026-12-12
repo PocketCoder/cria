@@ -151,7 +151,7 @@ struct ConflictSheet: View {
         do {
             try action()
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

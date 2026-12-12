@@ -12,6 +12,7 @@ struct MacShellView: View {
     @State private var navigation = NavigationModel()
     @State private var undoCenter = UndoCenter()
     @State private var inbox = NotificationInbox()
+    @State private var firstSync = FirstSyncGate()
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no account, so no notifications to poll.
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
@@ -53,7 +54,9 @@ struct MacShellView: View {
         .environment(navigation)
         .environment(undoCenter)
         .environment(inbox)
+        .environment(firstSync)
         .environment(menuChoices)
+        .task { await firstSync.run(services) }
         // Every 30 s while the app is active; the task restarts (and reads at once) when it comes back.
         .task(id: scenePhase) {
             if scenePhase == .active { undoCenter.pickUpPending() }

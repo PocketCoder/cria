@@ -25,6 +25,9 @@ struct NotificationsView: View {
                     .buttonStyle(.plain)
                     .macPointer()
             }
+            if items.isEmpty && loading && errorMessage == nil {
+                ProgressView().frame(maxWidth: .infinity)
+            }
             if items.isEmpty && !loading && errorMessage == nil {
                 Text("No notifications").foregroundStyle(Color(.mutedForeground))
             }
@@ -42,6 +45,7 @@ struct NotificationsView: View {
     private func row(_ item: AppNotification) -> some View {
         HStack {
             Circle().fill(item.isRead ? Color.clear : Color(.primary)).frame(width: 8, height: 8)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.parsed.text).font(Theme.rowTitle).foregroundStyle(Color(.foreground))
                 if let created = item.created {
@@ -49,6 +53,9 @@ struct NotificationsView: View {
                 }
             }
         }
+        // The dot is the only visual sign of a new notification, so VoiceOver says it in words.
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(item.isRead ? Text("") : Text("Unread"))
     }
 
     private func load() async {
@@ -57,7 +64,7 @@ struct NotificationsView: View {
             inbox?.apply(items)
             errorMessage = nil
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
         }
         loading = false
     }
@@ -68,7 +75,7 @@ struct NotificationsView: View {
             do {
                 try await services.api.markNotificationRead(id: item.id)
             } catch {
-                errorMessage = "Couldn\u{2019}t mark it read: \(error)"
+                errorMessage = "Couldn\u{2019}t mark it read: \(ErrorMessage.text(for: error))"
                 return
             }
             await load()
@@ -88,7 +95,7 @@ struct NotificationsView: View {
             try await services.api.markAllNotificationsRead()
             await load()
         } catch {
-            errorMessage = "Couldn\u{2019}t mark all read: \(error)"
+            errorMessage = "Couldn\u{2019}t mark all read: \(ErrorMessage.text(for: error))"
         }
     }
 }

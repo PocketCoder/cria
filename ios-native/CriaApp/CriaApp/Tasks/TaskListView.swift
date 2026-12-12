@@ -6,6 +6,8 @@ import SwiftUI
 /// section, and a parent's children can be collapsed.
 struct TaskListView: View {
     let services: AppServices
+    /// Holds "No tasks" back until the first task pull.
+    @Environment(FirstSyncGate.self) private var firstSync: FirstSyncGate?
     let source: TaskListSource
     let title: String
     @State private var live: LiveValue<TaskListSnapshot>
@@ -112,7 +114,11 @@ struct TaskListView: View {
         .criaSurface()
         .overlay {
             if live.value.loaded && live.value.items.isEmpty {
-                ContentUnavailableView("No tasks", systemImage: "checklist", description: Text(emptyMessage))
+                if let firstSync, !firstSync.isReady {
+                    FirstSyncNotice(gate: firstSync, services: services).padding()
+                } else {
+                    ContentUnavailableView("No tasks", systemImage: "checklist", description: Text(emptyMessage))
+                }
             }
         }
         .navigationTitle(renamedTitle ?? title)
@@ -158,7 +164,7 @@ struct TaskListView: View {
             guard let label = try services.store.labels().first(where: { $0.localId == localId }) else { return }
             labelEditor = LabelEditTarget(label: label)
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 

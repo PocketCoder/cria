@@ -72,7 +72,7 @@ struct ArchivedProjectsView: View {
         do {
             try services.store.setProjectArchived(localId: project.localId, archived: false)
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }
@@ -94,7 +94,7 @@ struct ArchivedProjectBanner: View {
                 do {
                     try services.store.setProjectArchived(localId: project.localId, archived: false)
                 } catch {
-                    failure = String(describing: error)
+                    failure = ErrorMessage.text(for: error)
                 }
             }
             .buttonStyle(.bordered)

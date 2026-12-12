@@ -70,7 +70,7 @@ struct OutboxView: View {
         } message: {
             Text("They will not be sent to the server. The items on this device stay as they are.")
         }
-        .alert("Something went wrong", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .alert("Couldn\u{2019}t change the queue", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(failure ?? "")
@@ -147,7 +147,7 @@ struct OutboxView: View {
         do {
             try action()
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

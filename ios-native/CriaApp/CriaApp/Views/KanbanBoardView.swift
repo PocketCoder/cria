@@ -270,7 +270,7 @@ extension KanbanBoardView {
         do {
             _ = try services.store.createBucket(input)
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 
@@ -286,7 +286,7 @@ extension KanbanBoardView {
         do {
             _ = try services.store.updateView(localId: view.localId, update)
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 
@@ -306,7 +306,7 @@ extension KanbanBoardView {
             if moved.result == .blockedByLimit { limitNotice = true }
             undo.record(moved.undo)
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

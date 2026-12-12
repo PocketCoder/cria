@@ -64,7 +64,7 @@ struct TaskLabelsRows: View {
             try undo.toggleLabel(services, taskLocalId: taskLocalId, labelLocalId: label.localId)
             failure = nil
         } catch {
-            failure = "Could not add the label: \(error)"
+            failure = "Could not add the label: \(ErrorMessage.text(for: error))"
         }
     }
     #endif

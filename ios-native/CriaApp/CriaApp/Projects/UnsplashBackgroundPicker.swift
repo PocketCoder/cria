@@ -81,7 +81,7 @@ struct UnsplashBackgroundPicker: View {
             hasMore = !found.isEmpty
             searchError = nil
         } catch {
-            searchError = "Search failed: \(error)"
+            searchError = "Search failed: \(ErrorMessage.text(for: error))"
         }
     }
 }

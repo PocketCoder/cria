@@ -11,6 +11,8 @@ struct SmartViewScreen: View {
     @State var display: DisplayModel
     @State private var selection = TaskSelection()
     @Environment(UndoCenter.self) private var undo: UndoCenter?
+    /// Holds the empty states back until the first task pull: an empty database after sign-in is not an empty day.
+    @Environment(FirstSyncGate.self) private var firstSync: FirstSyncGate?
     /// Settings > General > Show completed: what a view does until its Display sheet says otherwise.
     @AppStorage("cria.taskList.showDone") private var showDone = true
     @State var selectedDay = Calendar.cria.startOfDay(for: Date())
@@ -124,7 +126,10 @@ struct SmartViewScreen: View {
     }
 
     /// Today with nothing open: the empty state takes the place of the rows.
-    private var showsTodayEmpty: Bool { view == .today && live.value.loaded && openCount == 0 }
+    private var showsTodayEmpty: Bool { view == .today && live.value.loaded && openCount == 0 && syncReady }
+    private var syncReady: Bool { firstSync?.isReady ?? true }
+    /// Before the first task pull, with nothing stored: the loading row (or the failure) where an empty state would be.
+    private var showsFirstSync: Bool { !syncReady && live.value.loaded && !hasAnyTasks }
 
     var body: some View {
         // Filtering, sorting and regrouping run once per pass, not once per place that needs the result.
@@ -139,6 +144,9 @@ struct SmartViewScreen: View {
             header(displayed)
             #endif
             if showsTodayEmpty { TodayEmptyView(services: services) }
+            if showsFirstSync, let firstSync {
+                Section { FirstSyncNotice(gate: firstSync, services: services) }
+            }
             // Every group shown is on or after the selected day, so an empty selected day comes first. The Mac lists
             // every day of the week instead, each with its New Task row.
             #if !os(macOS)
@@ -168,7 +176,7 @@ struct SmartViewScreen: View {
         #endif
         .listSectionSpacing(.compact)
         .overlay {
-            if live.value.loaded && !hasAnyTasks && view != .upcoming && view != .today {
+            if live.value.loaded && !hasAnyTasks && syncReady && view != .upcoming && view != .today {
                 ContentUnavailableView("Nothing here", systemImage: "checkmark.circle")
             }
         }
@@ -219,7 +227,7 @@ struct SmartViewScreen: View {
 
 extension SmartViewScreen {
     @ViewBuilder private func nothingPlanned(_ displayed: [DisplaySection]) -> some View {
-        if view == .upcoming && !displayed.contains(where: { $0.key == Self.dayKey(selectedDay) }) {
+        if view == .upcoming && syncReady && !displayed.contains(where: { $0.key == Self.dayKey(selectedDay) }) {
             Section {
                 Button { addPresented = true } label: {
                     Label("Nothing planned", systemImage: "plus").foregroundStyle(Color(.mutedForeground))

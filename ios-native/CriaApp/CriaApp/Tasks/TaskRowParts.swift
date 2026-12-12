@@ -84,7 +84,7 @@ struct TaskRowLabelChoices: View {
         do {
             try undo.toggleLabel(services, taskLocalId: taskLocalId, labelLocalId: label.localId)
         } catch {
-            onFailure(String(describing: error))
+            onFailure(ErrorMessage.text(for: error))
         }
     }
 }
@@ -112,7 +112,7 @@ struct TaskRowProjectChoices: View {
         do {
             try undo.updateTask(services, localId: task.localId, patch: patch)
         } catch {
-            onFailure(String(describing: error))
+            onFailure(ErrorMessage.text(for: error))
         }
     }
 }

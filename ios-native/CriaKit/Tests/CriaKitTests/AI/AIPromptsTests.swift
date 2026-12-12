@@ -104,6 +104,6 @@ final class AIPromptsTests: XCTestCase {
         XCTAssertTrue(AIPrompts.errorMessage("unavailable: appleIntelligenceNotEnabled").contains("Turn on Apple Intelligence"))
         XCTAssertTrue(AIPrompts.errorMessage("unsupportedOS").contains("iOS 26"))
         XCTAssertEqual(AIPrompts.errorMessage("cancelled"), "Cancelled.")
-        XCTAssertEqual(AIPrompts.errorMessage("boom"), "Something went wrong: boom")
+        XCTAssertEqual(AIPrompts.errorMessage("boom"), "The on-device model couldn\u{2019}t do that: boom")
     }
 }

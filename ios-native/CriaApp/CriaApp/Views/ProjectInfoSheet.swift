@@ -11,7 +11,7 @@ struct ProjectInfoData: Equatable, Sendable {
 /// Why a duplicate failed, in words for an alert.
 enum ProjectDuplicate {
     static func failureMessage(_ error: any Error) -> String {
-        isOfflineError(error) ? "Duplicating a project needs a connection. Try again when you are online." : String(describing: error)
+        isOfflineError(error) ? "Duplicating a project needs a connection. Try again when you are online." : ErrorMessage.text(for: error)
     }
 }
 

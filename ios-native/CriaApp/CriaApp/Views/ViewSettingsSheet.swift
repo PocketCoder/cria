@@ -169,7 +169,7 @@ struct ViewSettingsSheet: View {
         } catch ViewError.placeholder {
             failure = "This default view has not synced yet. Try again after the next sync."
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

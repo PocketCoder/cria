@@ -62,7 +62,7 @@ final class SettingsModel {
             do {
                 user = try await services.api.get("/user")
             } catch {
-                loadError = String(describing: error)
+                loadError = ErrorMessage.text(for: error)
                 return
             }
             if savesInFlight > 0 {
@@ -109,7 +109,7 @@ final class SettingsModel {
             errorMessage = nil
             saved = true
         } catch {
-            errorMessage = String(describing: error)
+            errorMessage = ErrorMessage.text(for: error)
             general = general.undoing(applied: applied, previous: previous)
             reloadAfterSaves = true
         }

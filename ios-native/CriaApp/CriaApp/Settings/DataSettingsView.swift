@@ -121,7 +121,7 @@ struct DataSettingsView: View {
             status = try? await services.api.exportStatus()
             exportError = nil
         } catch {
-            exportError = String(describing: error)
+            exportError = ErrorMessage.text(for: error)
         }
     }
 
@@ -135,7 +135,7 @@ struct DataSettingsView: View {
             exportFile = url
             exportError = nil
         } catch {
-            exportError = String(describing: error)
+            exportError = ErrorMessage.text(for: error)
         }
     }
 
@@ -149,7 +149,7 @@ struct DataSettingsView: View {
             deletionNotice = "We emailed you a confirmation link. Your account is deleted only once you follow it."
             await load()
         } catch {
-            deleteError = String(describing: error)
+            deleteError = ErrorMessage.text(for: error)
         }
     }
 
@@ -161,7 +161,7 @@ struct DataSettingsView: View {
             deletionScheduled = nil
             deletionNotice = nil
         } catch {
-            deleteError = String(describing: error)
+            deleteError = ErrorMessage.text(for: error)
         }
     }
 }

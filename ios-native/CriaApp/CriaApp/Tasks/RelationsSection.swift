@@ -154,7 +154,7 @@ struct RelationsSection: View {
             subtaskTitle = ""
             subtaskError = nil
         } catch {
-            subtaskError = "Could not add the subtask: \(error)"
+            subtaskError = "Could not add the subtask: \(ErrorMessage.text(for: error))"
         }
         // Return ends editing; take the focus back for the next title.
         Task { @MainActor in subtaskFocused = true }
@@ -166,7 +166,7 @@ struct RelationsSection: View {
             do {
                 try services.store.createSubtask(parentLocalId: taskLocalId, title: title)
             } catch {
-                subtaskError = "Could not add the subtask: \(error)"
+                subtaskError = "Could not add the subtask: \(ErrorMessage.text(for: error))"
                 return
             }
         }
@@ -312,7 +312,7 @@ struct RelationPickerSheet: View {
             try services.store.addRelation(taskLocalId: taskLocalId, otherTaskLocalId: task.localId, kind: kind)
             dismiss()
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 

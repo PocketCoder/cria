@@ -71,7 +71,7 @@ final class TaskDetailPresentation {
         do {
             try work()
         } catch {
-            failure = String(describing: error)
+            failure = ErrorMessage.text(for: error)
         }
     }
 }
