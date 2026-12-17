@@ -120,7 +120,10 @@ struct TaskRowProjectChoices: View {
 
 #if os(macOS)
 /// The card behind an expanded parent and its subtasks: a faint fill across the row, rounded on top at the parent
-/// and at the bottom under the last subtask, so the parent and its subtasks read as one group.
+/// and at the bottom under the last subtask, so the parent and its subtasks read as one group. Drawn behind the row's
+/// own content, not as the list row background, so its edges are the same as the hover and open washes: a row
+/// background follows the list's row frame, and the last subtask's wash hung below the card. Between rows it reaches
+/// over the 1pt row insets so the card has no seams.
 struct MacSubtaskGroupBackground: View {
     let role: TaskGroupRole
 
@@ -132,10 +135,8 @@ struct MacSubtaskGroupBackground: View {
             style: .continuous
         )
         .fill(Color.primary.opacity(0.035))
-        // The row's 10pt list insets; the card's own top and bottom gaps match the row insets.
-        .padding(.horizontal, 10)
-        .padding(.top, role == .head ? 1 : 0)
-        .padding(.bottom, role == .end ? TaskGroupRole.endGap : 0)
+        .padding(.top, role == .head ? 0 : -1)
+        .padding(.bottom, role == .end ? 0 : -1)
     }
 }
 
