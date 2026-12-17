@@ -58,14 +58,16 @@ struct TaskRowLink: View {
         }
         #endif
         #if os(macOS)
+        // A run of subtasks sits in one soft rounded box under its parent, in place of guide lines.
+        .background { if tree.groupRole != .none { MacSubtaskGroupBackground(role: tree.groupRole) } }
+        #endif
+        #if os(macOS)
         // One look in every list (Today, Inbox, projects, labels, search): no separators, which the Mac draws from the
         // title rather than the ring, and the same insets, with room for the open and hover washes.
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(
             top: 1, leading: 10, bottom: tree.groupRole == .end ? TaskGroupRole.endGap : 1, trailing: 10
         ))
-        // A run of subtasks sits in one soft rounded box under its parent, in place of guide lines.
-        .listRowBackground(tree.groupRole == .none ? nil : MacSubtaskGroupBackground(role: tree.groupRole))
         #endif
         .errorHaptic(failure)
         .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
