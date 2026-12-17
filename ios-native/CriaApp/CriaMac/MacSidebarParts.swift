@@ -45,7 +45,8 @@ struct MacSidebarHeader: View {
                 .macPointer()
                 .foregroundStyle(hoveringAdd ? MacTheme.label2 : MacTheme.label3)
                 .onHover { hoveringAdd = $0 }
-                .opacity(hovering ? 1 : 0)
+                // Always there, so it can be found without hovering; it brightens with the section under the pointer.
+                .opacity(hovering ? 1 : 0.7)
                 .help(addHelp)
                 .accessibilityLabel(addHelp)
             }

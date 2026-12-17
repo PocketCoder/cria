@@ -128,7 +128,7 @@ struct RelationsSection: View {
         HStack {
             Image(systemName: "circle").foregroundStyle(Color(.mutedForeground))
                 .accessibilityHidden(true)
-            CriaTextField("Subtask title", text: $subtaskTitle)
+            CriaTextField("Subtask, e.g. Book florist friday !2", text: $subtaskTitle)
                 .focused($subtaskFocused)
                 .submitLabel(.next)
                 .onAppear { subtaskFocused = true }
