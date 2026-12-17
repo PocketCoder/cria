@@ -12,12 +12,12 @@
       "iconURL": "https://raw.githubusercontent.com/PocketCoder/cria/dev/ios-native/CriaApp/CriaApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
       "versions": [
         {
-          "version": "0.15.542",
-          "buildVersion": "542",
-          "date": "2026-12-17T09:32:28Z",
-          "size": 13959159,
+          "version": "0.15.544",
+          "buildVersion": "544",
+          "date": "2026-12-17T09:42:17Z",
+          "size": 13959162,
           "downloadURL": "https://github.com/PocketCoder/cria/releases/download/nightly/Cria-iOS-Nightly-unsigned.ipa",
-          "localizedDescription": "dev @ 356fb26"
+          "localizedDescription": "dev @ 4e56b1f"
         }
       ]
     }
