@@ -110,13 +110,16 @@ struct KanbanColumnView: View {
     }
 
     private var expandedBody: some View {
-        ScrollView(.vertical) {
+        // Each task's column, built once per update rather than scanned for every card.
+        var homes: [String: KanbanColumn] = [:]
+        for home in columns { for task in home.tasks { homes[task.localId] = home } }
+        return ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 8) {
                 header
                 // Lazy, so a long column builds only the cards on screen.
                 LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(cards) { plan in
-                        card(plan)
+                        card(plan, homes: homes)
                     }
                 }
                 .frame(height: compact ? 0 : nil)
@@ -162,7 +165,7 @@ struct KanbanColumnView: View {
         #endif
     }
 
-    @ViewBuilder private func card(_ plan: KanbanCardPlan) -> some View {
+    @ViewBuilder private func card(_ plan: KanbanCardPlan, homes: [String: KanbanColumn]) -> some View {
         let task = plan.task
         let open = Binding(
             get: { expanded.contains(task.localId) != Self.subtasksOpenByDefault },
@@ -173,9 +176,9 @@ struct KanbanColumnView: View {
                 services: services, task: task, labels: labels[task.localId] ?? [],
                 subtasks: plan.subtasks,
                 parentTitle: plan.parentTitle ?? subtaskInfo.parentTitles[task.localId],
-                parentId: subtaskInfo.parentIds[task.localId], parentColumn: parentColumn(of: task.localId),
+                parentId: subtaskInfo.parentIds[task.localId], parentColumn: parentColumn(of: task.localId, homes: homes),
                 progress: subtaskInfo.progress[task.localId],
-                subtaskPointers: pointers(for: plan), isExpanded: open
+                subtaskPointers: pointers(for: plan, homes: homes), isExpanded: open
             )
         } else {
             KanbanCardView(
@@ -185,9 +188,9 @@ struct KanbanColumnView: View {
                 onDelete: { delete(task) },
                 subtasks: plan.subtasks,
                 parentTitle: plan.parentTitle ?? subtaskInfo.parentTitles[task.localId],
-                parentId: subtaskInfo.parentIds[task.localId], parentColumn: parentColumn(of: task.localId),
+                parentId: subtaskInfo.parentIds[task.localId], parentColumn: parentColumn(of: task.localId, homes: homes),
                 progress: subtaskInfo.progress[task.localId],
-                subtaskPointers: pointers(for: plan), isExpanded: open
+                subtaskPointers: pointers(for: plan, homes: homes), isExpanded: open
             )
             // onDrag (not draggable) so the board hears the drag begin and can shrink the columns.
             .onDrag {
@@ -352,18 +355,18 @@ extension KanbanColumnView {
 extension KanbanColumnView {
     /// A parent's subtasks that are not listed in its card, as pointer rows naming the column each sits in (nil when
     /// it is not on this board).
-    private func pointers(for plan: KanbanCardPlan) -> [KanbanSubtaskPointer] {
+    private func pointers(for plan: KanbanCardPlan, homes: [String: KanbanColumn]) -> [KanbanSubtaskPointer] {
         guard let kids = subtaskInfo.subtasks[plan.task.localId] else { return [] }
         let listed = Set(plan.subtasks.map(\.id))
         return kids.filter { !listed.contains($0.localId) }.map { kid in
-            KanbanSubtaskPointer(task: kid, column: columns.first { $0.tasks.contains { $0.localId == kid.localId } }?.bucket.title)
+            KanbanSubtaskPointer(task: kid, column: homes[kid.localId]?.bucket.title)
         }
     }
 
     /// The column a task's parent sits in, when it is on this board and not in this column.
-    private func parentColumn(of taskId: String) -> String? {
+    private func parentColumn(of taskId: String, homes: [String: KanbanColumn]) -> String? {
         guard let parentId = subtaskInfo.parentIds[taskId] else { return nil }
-        let home = columns.first { $0.tasks.contains { $0.localId == parentId } }
+        let home = homes[parentId]
         return home?.bucket.localId == column.bucket.localId ? nil : home?.bucket.title
     }
 
