@@ -37,7 +37,7 @@ struct KanbanColumnView: View {
     /// The cards to draw: the column's own tasks, less the board filter's and less subtasks listed inside their
     /// parent's card. The count and limit still use `column.tasks`.
     let cards: [KanbanCardPlan]
-    /// Cards whose subtasks are open, for the whole board.
+    /// Cards whose subtasks are open (on the Mac: closed), for the whole board.
     @Binding var expanded: Set<String>
     /// Labels by task local id.
     let labels: [String: [LabelRecord]]
@@ -162,28 +162,20 @@ struct KanbanColumnView: View {
         #endif
     }
 
-    /// A parent's subtasks as pointer rows, each naming the column it sits in (nil when it is not on this board).
-    private func pointers(for parentId: String) -> [KanbanSubtaskPointer] {
-        guard let kids = subtaskInfo.subtasks[parentId] else { return [] }
-        return kids.map { kid in
-            KanbanSubtaskPointer(task: kid, column: columns.first { $0.tasks.contains { $0.localId == kid.localId } }?.bucket.title)
-        }
-    }
-
     @ViewBuilder private func card(_ plan: KanbanCardPlan) -> some View {
         let task = plan.task
         let open = Binding(
-            get: { expanded.contains(task.localId) },
-            set: { setExpanded(task.localId, $0) }
+            get: { expanded.contains(task.localId) != Self.subtasksOpenByDefault },
+            set: { setExpanded(task.localId, $0 != Self.subtasksOpenByDefault) }
         )
         if readOnly {
             KanbanCardView(
                 services: services, task: task, labels: labels[task.localId] ?? [],
                 subtasks: plan.subtasks,
                 parentTitle: plan.parentTitle ?? subtaskInfo.parentTitles[task.localId],
-                parentId: subtaskInfo.parentIds[task.localId],
+                parentId: subtaskInfo.parentIds[task.localId], parentColumn: parentColumn(of: task.localId),
                 progress: subtaskInfo.progress[task.localId],
-                subtaskPointers: pointers(for: task.localId), isExpanded: open
+                subtaskPointers: pointers(for: plan), isExpanded: open
             )
         } else {
             KanbanCardView(
@@ -193,9 +185,9 @@ struct KanbanColumnView: View {
                 onDelete: { delete(task) },
                 subtasks: plan.subtasks,
                 parentTitle: plan.parentTitle ?? subtaskInfo.parentTitles[task.localId],
-                parentId: subtaskInfo.parentIds[task.localId],
+                parentId: subtaskInfo.parentIds[task.localId], parentColumn: parentColumn(of: task.localId),
                 progress: subtaskInfo.progress[task.localId],
-                subtaskPointers: pointers(for: task.localId), isExpanded: open
+                subtaskPointers: pointers(for: plan), isExpanded: open
             )
             // onDrag (not draggable) so the board hears the drag begin and can shrink the columns.
             .onDrag {
@@ -354,3 +346,32 @@ extension KanbanColumnView {
     }
 }
 #endif
+
+// MARK: Family cards
+
+extension KanbanColumnView {
+    /// A parent's subtasks that are not listed in its card, as pointer rows naming the column each sits in (nil when
+    /// it is not on this board).
+    private func pointers(for plan: KanbanCardPlan) -> [KanbanSubtaskPointer] {
+        guard let kids = subtaskInfo.subtasks[plan.task.localId] else { return [] }
+        let listed = Set(plan.subtasks.map(\.id))
+        return kids.filter { !listed.contains($0.localId) }.map { kid in
+            KanbanSubtaskPointer(task: kid, column: columns.first { $0.tasks.contains { $0.localId == kid.localId } }?.bucket.title)
+        }
+    }
+
+    /// The column a task's parent sits in, when it is on this board and not in this column.
+    private func parentColumn(of taskId: String) -> String? {
+        guard let parentId = subtaskInfo.parentIds[taskId] else { return nil }
+        let home = columns.first { $0.tasks.contains { $0.localId == parentId } }
+        return home?.bucket.localId == column.bucket.localId ? nil : home?.bucket.title
+    }
+
+    /// The Mac shows a card's subtasks until it is closed (`expanded` then holds the closed ones); iOS keeps them
+    /// folded until opened.
+    #if os(macOS)
+    private static let subtasksOpenByDefault = true
+    #else
+    private static let subtasksOpenByDefault = false
+    #endif
+}

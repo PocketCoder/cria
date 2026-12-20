@@ -7,6 +7,8 @@ struct KanbanSubtaskList: View {
     let services: AppServices
     let subtasks: [KanbanSubtaskRow]
     @Binding var isExpanded: Bool
+    /// The "2/3 subtasks" disclosure. Off on the Mac, whose card opens the list from its own subtask count.
+    var showsHeader = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(UndoCenter.self) private var undo: UndoCenter?
     /// The Mac's detail column opens tasks through this; without it (iOS) the row pushes the task route.
@@ -16,36 +18,46 @@ struct KanbanSubtaskList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(reduceMotion ? nil : .snappy) { isExpanded.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .accessibilityHidden(true)
-                    Text("\(doneCount)/\(subtasks.count) subtasks")
-                        .font(Theme.caption)
-                        .monospacedDigit()
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(Color(.mutedForeground))
-                .frame(minHeight: 36)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .macPointer()
-            .accessibilityLabel("\(doneCount) of \(subtasks.count) subtasks done")
-            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
-            .accessibilityHint(isExpanded ? "Hides the subtasks" : "Shows the subtasks")
+            if showsHeader { header }
             if isExpanded {
                 ForEach(subtasks) { row in
                     subtaskRow(row)
                 }
             }
         }
+        #if os(macOS)
+        // Under the title's text edge, as the pointer rows below it are.
+        .padding(.leading, Theme.cardRingInset + 16 + Theme.checkGap)
+        .padding(.trailing, 10)
+        #else
         .padding(.leading, 12)
+        #endif
         .padding(.bottom, isExpanded ? 6 : 0)
+    }
+
+    private var header: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .snappy) { isExpanded.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .accessibilityHidden(true)
+                Text("\(doneCount)/\(subtasks.count) subtasks")
+                    .font(Theme.caption)
+                    .monospacedDigit()
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Color(.mutedForeground))
+            .frame(minHeight: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .macPointer()
+        .accessibilityLabel("\(doneCount) of \(subtasks.count) subtasks done")
+        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+        .accessibilityHint(isExpanded ? "Hides the subtasks" : "Shows the subtasks")
     }
 
     private func subtaskRow(_ row: KanbanSubtaskRow) -> some View {

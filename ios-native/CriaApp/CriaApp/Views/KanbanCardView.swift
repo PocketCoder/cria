@@ -25,9 +25,12 @@ struct KanbanCardView: View {
     var parentTitle: String?
     /// The parent's local id, for the Mac card's "↰ Parent" link.
     var parentId: String?
+    /// The column the parent sits in when it is not this card's column, named beside the Mac card's parent link.
+    var parentColumn: String?
     /// The task's subtask progress, counting every subtask wherever it is.
     var progress: SubtaskProgress?
-    /// Every subtask as a pointer to its own card, listed when the Mac card's count is opened.
+    /// The subtasks with a card of their own in another column (or off the board), as pointers listed under the
+    /// same-column ones when the Mac card's count is opened.
     var subtaskPointers: [KanbanSubtaskPointer] = []
     var isExpanded: Binding<Bool> = .constant(false)
 
@@ -64,7 +67,8 @@ struct KanbanCardView: View {
             }
             header
             if !subtasks.isEmpty {
-                KanbanSubtaskList(services: services, subtasks: subtasks, isExpanded: isExpanded)
+                // The Mac card's subtask count opens the list, so the list draws no count of its own there.
+                KanbanSubtaskList(services: services, subtasks: subtasks, isExpanded: isExpanded, showsHeader: !Self.isMac)
             }
             #if os(macOS)
             if isExpanded.wrappedValue && !subtaskPointers.isEmpty {
@@ -169,7 +173,7 @@ struct KanbanCardView: View {
             ForEach(moveTargets, id: \.bucket.localId) { target in
                 Button("Move to \(target.bucket.title)") { onMove(target) }
             }
-            if !subtaskPointers.isEmpty {
+            if !subtaskPointers.isEmpty || !subtasks.isEmpty {
                 Button(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks") { isExpanded.wrappedValue.toggle() }
             }
             if let onDelete {
@@ -196,8 +200,10 @@ struct KanbanCardView: View {
     /// A done card's title is struck through on iOS; the Mac greys it with the filled ring alone, which reads calmer
     /// in a column of done cards.
     #if os(macOS)
+    private static let isMac = true
     private static let strikesDone = false
     #else
+    private static let isMac = false
     private static let strikesDone = true
     #endif
 
@@ -243,7 +249,7 @@ extension KanbanCardView {
                 Button {
                     if let parentId { openTask?(parentId) }
                 } label: {
-                    Label(parentTitle, systemImage: "arrow.turn.up.left")
+                    Label(parentColumn.map { "\(parentTitle) · \($0)" } ?? parentTitle, systemImage: "arrow.turn.up.left")
                         .font(.system(size: 11))
                         .foregroundStyle(MacTheme.label2)
                         .lineLimit(1)
@@ -280,7 +286,7 @@ extension KanbanCardView {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Every subtask is a card of its own now, so the count covers them all.
+    /// The count covers every subtask: those listed in the card and those with a card elsewhere.
     private var macProgress: SubtaskProgress? { progress }
     private var hasNotes: Bool { MacSignal.hasNotes(task.description) }
     private var commentCount: Int { task.serverId.flatMap { commentCounts[$0] } ?? 0 }
@@ -290,10 +296,10 @@ extension KanbanCardView {
     @ViewBuilder private var macSignals: some View {
         Group {
             if let progress = macProgress {
-                if subtaskPointers.isEmpty {
+                if subtaskPointers.isEmpty && subtasks.isEmpty {
                     MacSignal.subtasks(done: progress.done, total: progress.total)
                 } else {
-                    // Opens the list of pointers to the subtasks' own cards.
+                    // Opens the subtasks: same-column ones with ticks, then pointers to the cards elsewhere.
                     Button {
                         withAnimation(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
                     } label: {

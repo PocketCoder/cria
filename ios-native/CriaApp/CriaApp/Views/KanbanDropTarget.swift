@@ -26,3 +26,14 @@ struct KanbanDropTarget: ViewModifier {
         }
     }
 }
+
+/// What a dragged card carries. The prefix keeps text dragged in from another app from being read as a task id.
+enum KanbanPayload {
+    private static let prefix = "cria-task:"
+
+    static func make(_ taskLocalId: String) -> String { prefix + taskLocalId }
+
+    static func taskId(from text: String) -> String? {
+        text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : nil
+    }
+}
