@@ -234,36 +234,3 @@ extension QuickAddDatePreset {
         }
     }
 }
-
-/// A compact row for a date field: icon, title, then the value (or "None") in the trailing column. Tapping opens the
-/// date sheet. Every date row is this one height.
-struct DateValueRow: View {
-    let title: String
-    let systemImage: String
-    let iso: String?
-    let action: () -> Void
-    @Environment(\.dateDisplay) private var dateDisplay
-
-    var body: some View {
-        Button(action: action) {
-            HStack {
-                Label(title, systemImage: systemImage).foregroundStyle(Color(.foreground))
-                Spacer()
-                Text(valueText)
-                    .foregroundStyle(valueColour)
-                    .lineLimit(1)
-            }
-        }
-        .accessibilityValue(valueText)
-    }
-
-    private var valueText: String {
-        guard let iso, !iso.isEmpty else { return "None" }
-        return DueDates.label(iso, now: Date(), display: dateDisplay)
-    }
-
-    private var valueColour: Color {
-        guard let iso, !iso.isEmpty else { return Color(.mutedForeground) }
-        return DueDates.isOverdue(iso, now: Date()) ? Color(.destructive) : Color(.primary)
-    }
-}

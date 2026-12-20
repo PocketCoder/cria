@@ -8,24 +8,24 @@ extension TaskDetailView {
         switch kind {
         #if os(macOS)
         // The inspector's field boxes hold the details, the due date, repeat, reminders and the start and end dates.
-        case .details, .when, .schedule:
+        case .details, .when:
             EmptyView()
         #else
         case .details:
-            TaskPropertiesSection(
-                task: task, projects: moveChoices,
-                hasSubtasks: feeds.relations.value.contains { $0.kind == "subtask" },
-                apply: apply
-            ) {
-                sheets.attempt { try services.store.followSubtaskProgress(taskLocalId: taskLocalId) }
+            // The priority when set, then Add chips for the empty fields. Progress and colour are in the ••• menu.
+            Section {
+                if task.priority > 0 { priorityPicker(task) }
+                addChips(task)
             }
         case .when:
-            ReminderSection(
-                services: services, task: task, reminders: feeds.reminders.value, state: sheets,
-                onEditDue: { editingDate = .due }, applyRepeat: { apply($0) }, onCustomRepeat: { editingRepeat = true }
-            )
-        case .schedule:
-            TaskScheduleSection(task: task) { editingDate = $0 }
+            let fields = presence(task)
+            if fields.shows(.dates) || fields.shows(.reminder) || fields.shows(.repeating) {
+                ReminderSection(
+                    services: services, task: task, reminders: feeds.reminders.value, state: sheets,
+                    showsRepeat: fields.shows(.repeating), onPickDate: { editingDate = $0 }, apply: { apply($0) },
+                    onCustomRepeat: { editingRepeat = true }
+                )
+            }
         #endif
         case .subtasks:
             RelationsSection(services: services, taskLocalId: taskLocalId, relations: feeds.relations.value, state: sheets)
@@ -34,10 +34,14 @@ extension TaskDetailView {
             // The field box's Labels row has the chips, and its + popover the Popular one-click labels.
             EmptyView()
             #else
-            labelsSection
+            // Empty, it is the Labels chip.
+            if !live.value.labels.isEmpty { labelsSection }
             #endif
         case .assignees:
-            AssigneesSection(services: services, taskLocalId: taskLocalId, assignees: feeds.assignees.value, state: sheets)
+            // Empty, it is the Assignee chip.
+            if !feeds.assignees.value.isEmpty {
+                AssigneesSection(services: services, taskLocalId: taskLocalId, assignees: feeds.assignees.value, state: sheets)
+            }
         case .attachments:
             AttachmentsSection(
                 services: services, taskLocalId: taskLocalId, attachments: feeds.attachments.value, state: sheets,
@@ -45,6 +49,54 @@ extension TaskDetailView {
             )
         case .comments:
             CommentsSection(services: services, task: task, comments: feeds.comments.value, state: sheets)
+        }
+    }
+
+    /// Which fields hold a value, so get a row; the rest are Add chips.
+    func presence(_ task: TaskRecord) -> TaskFieldPresence {
+        TaskFieldPresence(
+            task: task, hasLabels: !live.value.labels.isEmpty, hasAssignees: !feeds.assignees.value.isEmpty,
+            hasReminders: !feeds.reminders.value.isEmpty, revealed: revealed
+        )
+    }
+
+    func addChips(_ task: TaskRecord) -> some View {
+        let state = sheets
+        return TaskAddChips(
+            task: task, missing: presence(task).missing, apply: { _ = apply($0) }, onPickDate: { editingDate = $0 },
+            onEditLabels: { showLabels = true }, onAssign: { state.assigning = true },
+            onReveal: { kind in withAnimation(.snappy) { _ = revealed.insert(kind) } }
+        )
+    }
+
+    /// Progress, colour and the start and end dates, for the ••• menu.
+    var fieldMenuActions: TaskFieldMenuActions {
+        let store = services.store
+        let state = sheets
+        let taskId = taskLocalId
+        return TaskFieldMenuActions(
+            apply: { apply($0) }, onPickDate: { editingDate = $0 },
+            hasSubtasks: feeds.relations.value.contains { $0.kind == "subtask" },
+            onFollowSubtasks: { state.attempt { try store.followSubtaskProgress(taskLocalId: taskId) } }
+        )
+    }
+
+    /// Moves the task to another project, from the header's or the title's project menu.
+    func moveTask(to projectLocalId: String) {
+        guard !projectLocalId.isEmpty, projectLocalId != live.value.task?.projectLocalId else { return }
+        var patch = TaskPatch()
+        patch.projectLocalId = projectLocalId
+        apply(patch)
+    }
+
+    private func priorityPicker(_ task: TaskRecord) -> some View {
+        Picker(selection: Binding(get: { task.priority }, set: { _ = apply(TaskPatch(priority: $0)) })) {
+            ForEach(TableCells.priorityNames.indices, id: \.self) { Text(TableCells.priorityNames[$0]).tag($0) }
+        } label: {
+            Label { Text("Priority") } icon: {
+                Image(systemName: "flag")
+                    .foregroundStyle(ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground))
+            }
         }
     }
 

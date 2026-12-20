@@ -30,6 +30,8 @@ struct TaskDetailView: View {
     @State private var expandingDescription = false
     @State private var choosingPriority = false
     @State private var choosingMove = false
+    /// Fields whose Add chip was tapped, so their empty row shows with its editor.
+    @State var revealed: Set<TaskFieldKind> = []
     #if os(macOS)
     @State private var sectionsReady = false
     #else
@@ -101,12 +103,20 @@ struct TaskDetailView: View {
         #if os(macOS)
         // A header in the panel, not a `.toolbar`: that one lands in the window toolbar, which re-tiled per task switch.
         .safeAreaInset(edge: .top, spacing: 0) {
-            TaskPanelHeader(project: live.value.currentProject, projects: live.value.projects) { headerButtons }
+            TaskPanelHeader(
+                project: live.value.currentProject, projects: live.value.projects, choices: moveChoices, onMove: moveTask
+            ) { headerButtons }
         }
         .modifier(InspectorEntrance())
         #else
         .navigationTitle(projectTitle)
         .navigationBarTitleDisplayMode(.inline)
+        // The project is the title's menu: pick another to move the task.
+        .toolbarTitleMenu {
+            Picker("Project", selection: Binding(get: { live.value.task?.projectLocalId ?? "" }, set: moveTask)) {
+                ForEach(moveChoices, id: \.localId) { Text($0.title).tag($0.localId) }
+            }
+        }
         .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { headerButtons } }
         #endif
         // The section feeds run here, not on a Form row, so they keep updating whichever rows are on screen.
@@ -177,11 +187,7 @@ struct TaskDetailView: View {
             taskLocalId: taskLocalId, choosingPriority: $choosingPriority, choosingMove: $choosingMove,
             projects: moveChoices, perform: perform, task: live.value.task, services: services, sheets: sheets,
             onPriority: { value in apply(TaskPatch(priority: value)) },
-            onMove: { id in
-                var patch = TaskPatch()
-                patch.projectLocalId = id
-                apply(patch)
-            }
+            onMove: moveTask
         ))
     }
 
@@ -206,6 +212,7 @@ struct TaskDetailView: View {
     private func form(_ task: TaskRecord) -> some View {
         Form {
             Section {
+                TaskParentLink(relations: feeds.relations.value)
                 titleRow(task)
                 // The description belongs to the title: right under it on both platforms.
                 descriptionField(task)
@@ -324,12 +331,12 @@ extension TaskDetailView {
         )
         return TaskDetailHeaderButtons(
             services: services, task: live.value.task, state: sheets, onClose: closeTask, onDuplicate: duplicateTask,
-            onToggleStar: star, macMenu: menu
+            onToggleStar: star, fieldMenu: fieldMenuActions, macMenu: menu
         )
         #else
         return TaskDetailHeaderButtons(
             services: services, task: live.value.task, state: sheets, onClose: closeTask, onDuplicate: duplicateTask,
-            onToggleStar: star
+            onToggleStar: star, fieldMenu: fieldMenuActions
         )
         #endif
     }

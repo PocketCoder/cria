@@ -11,6 +11,8 @@ struct TaskDetailHeaderButtons: View {
     let onClose: (() -> Void)?
     let onDuplicate: () -> Void
     let onToggleStar: () -> Void
+    /// Progress, colour and the start and end dates, at the top of the ••• menu.
+    var fieldMenu: TaskFieldMenuActions?
     #if os(macOS)
     /// The ⋯ menu's other items: the task's labels, and done, date, delete as the detail runs them.
     var macMenu: TaskDetailMacMenuActions?
@@ -24,7 +26,9 @@ struct TaskDetailHeaderButtons: View {
                 Button(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star", action: onToggleStar)
                     .foregroundStyle(task.isFavorite ? Color(.primary) : MacTheme.label2)
                     .frame(width: 28, height: 28)
-                TaskDetailMenu(services: services, task: task, state: state, onDuplicate: onDuplicate, macMenu: macMenu)
+                TaskDetailMenu(
+                    services: services, task: task, state: state, onDuplicate: onDuplicate, fieldMenu: fieldMenu, macMenu: macMenu
+                )
                     .menuIndicator(.hidden)
                     .foregroundStyle(MacTheme.label2)
                     .frame(width: 28, height: 28)
@@ -42,7 +46,7 @@ struct TaskDetailHeaderButtons: View {
             if let onClose {
                 Button("Close", systemImage: "xmark", action: onClose).help("Close (Esc)")
             }
-            TaskDetailMenu(services: services, task: task, state: state, onDuplicate: onDuplicate)
+            TaskDetailMenu(services: services, task: task, state: state, onDuplicate: onDuplicate, fieldMenu: fieldMenu)
             Button(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star", action: onToggleStar)
                 .tint(task.isFavorite ? Color(.warning) : nil)
         }
@@ -51,29 +55,45 @@ struct TaskDetailHeaderButtons: View {
 }
 
 #if os(macOS)
-/// The inspector's 52pt top bar: the project breadcrumb (colour dot, then "Parent › Project") and the task buttons.
+/// The inspector's 52pt top bar: the project pop-up (colour dot, then "Parent › Project", which moves the task or
+/// shows the project) and the task buttons.
 struct TaskPanelHeader<Buttons: View>: View {
     let project: ProjectRecord?
     /// To name the parent project.
     let projects: [ProjectRecord]
+    /// The projects the task can move to.
+    let choices: [ProjectRecord]
+    let onMove: (String) -> Void
     @ViewBuilder let buttons: Buttons
 
     var body: some View {
         HStack(spacing: 6) {
-            Button(action: openProject) {
+            Menu {
+                Picker("Project", selection: Binding(get: { project?.localId ?? "" }, set: onMove)) {
+                    ForEach(choices, id: \.localId) { Text($0.title).tag($0.localId) }
+                }
+                .pickerStyle(.inline)
+                Divider()
+                Button("Show Project", action: openProject).disabled(project == nil)
+            } label: {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(Color(hexString: project?.hexColor) ?? Color(.mutedForeground))
                         .frame(width: 8, height: 8)
                         .accessibilityHidden(true)
                     Text(breadcrumb).font(.system(size: 13)).foregroundStyle(MacTheme.label2).lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 10)).foregroundStyle(MacTheme.label3)
+                        .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
+            .menuStyle(.button)
             .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
             .macPointer()
-            .disabled(project == nil)
-            .help("Show project")
+            .help("Move to another project")
+            .accessibilityLabel("Project, \(breadcrumb)")
             Spacer(minLength: 8)
             buttons.labelStyle(.iconOnly).buttonStyle(.borderless)
         }

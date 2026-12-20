@@ -96,10 +96,10 @@ struct DescriptionField: View {
     @State private var focused = false
     #endif
 
-    /// Down from the top of the editor to its text: the Mac's formatting bar sits above it.
-    private static var placeholderInset: CGFloat {
+    /// Down from the top of the editor to its text: the Mac's formatting bar sits above it while editing.
+    private var placeholderInset: CGFloat {
         #if os(macOS)
-        36
+        focused ? 36 : 6
         #else
         6
         #endif
@@ -128,13 +128,13 @@ struct DescriptionField: View {
     private var editor: some View {
         EditorHost(
             services: services, taskLocalId: taskLocalId, initialHTML: html, controller: draft.controller,
-            inlineHeight: height, onHeightChange: { measured = $0 }
+            inlineHeight: height, onHeightChange: { measured = $0 }, barOnlyWhileEditing: true
         )
         .overlay(alignment: .topLeading) {
             if draft.isEmpty {
                 Text(Self.placeholder)
                     .foregroundStyle(Color(.mutedForeground))
-                    .padding(.top, Self.placeholderInset)
+                    .padding(.top, placeholderInset)
                     .allowsHitTesting(false)
             }
         }

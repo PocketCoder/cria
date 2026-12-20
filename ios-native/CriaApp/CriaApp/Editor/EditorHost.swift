@@ -13,6 +13,8 @@ struct EditorHost: View {
     /// Inline editor only: see `RichTextEditor.inlineHeight` and `onHeightChange`.
     var inlineHeight: CGFloat?
     var onHeightChange: (@MainActor (CGFloat) -> Void)?
+    /// Mac: the formatting bar shows only while the text has the keyboard (the task's inline notes).
+    var barOnlyWhileEditing = false
     @State private var barActions = EditorBarActions()
     @State private var imageLoader = EditorImageLoader()
     @State private var showMention = false
@@ -27,6 +29,7 @@ struct EditorHost: View {
     @State private var viewingImage: ImageViewerItem?
     #if os(macOS)
     @State private var mentionPopover = MacMentionPopover()
+    @State private var editing = false
     #endif
 
     var body: some View {
@@ -75,9 +78,12 @@ struct EditorHost: View {
         #if os(macOS)
         // No keyboard accessory on the Mac: the formatting bar sits above the text.
         VStack(spacing: 0) {
-            MacEditorToolbar(controller: controller, actions: barActions)
+            if !barOnlyWhileEditing || editing {
+                MacEditorToolbar(controller: controller, actions: barActions)
+            }
             text
         }
+        .modifier(MacEditorFocusReader(controller: controller, focused: $editing))
         #else
         text
         #endif

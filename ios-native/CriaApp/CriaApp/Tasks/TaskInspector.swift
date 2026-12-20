@@ -14,14 +14,15 @@ enum TaskInspectorStyle {
 
 #if os(macOS)
 extension TaskDetailView {
-    /// The inspector under the title and description: the field box, then the second box (dates, progress, colour).
+    /// The inspector under the title and description: the rows of the fields that hold a value, then Add chips for
+    /// the rest. Progress and colour are in the ••• menu.
     @ViewBuilder
     func inspectorFields(_ task: TaskRecord) -> some View {
         Section {
-            // One row, so the form draws no separator between the two boxes.
-            VStack(spacing: 12) {
+            // One row, so the form draws no separator between the box and the chips.
+            VStack(alignment: .leading, spacing: 12) {
                 fieldBox(task)
-                moreFields(task)
+                addChips(task)
             }
         }
         .listRowInsets(EdgeInsets())
@@ -32,93 +33,82 @@ extension TaskDetailView {
     /// repeat sheets, and the label picker.
     func fieldBox(_ task: TaskRecord) -> some View {
         TaskInspectorFieldBox(
-            services: services, task: task, labels: live.value.labels, projects: moveChoices,
+            services: services, task: task, labels: live.value.labels, presence: presence(task),
             reminders: feeds.reminders.value, assignees: feeds.assignees.value, state: sheets,
             apply: { _ = apply($0) },
-            onPickDue: { editingDate = .due },
+            onPickDate: { editingDate = $0 },
             onCustomRepeat: { editingRepeat = true },
             onEditLabels: { showLabels = true }
         )
     }
-
-    /// What the iOS Details and Schedule sections hold beyond the field box: start, end, progress and colour.
-    func moreFields(_ task: TaskRecord) -> some View {
-        let store = services.store
-        let state = sheets
-        let taskId = taskLocalId
-        return TaskInspectorMoreFields(
-            task: task, hasSubtasks: feeds.relations.value.contains { $0.kind == "subtask" },
-            apply: { apply($0) },
-            onPickDate: { editingDate = $0 },
-            onFollowSubtasks: { state.attempt { try store.followSubtaskProgress(taskLocalId: taskId) } }
-        )
-    }
 }
 
-/// Project, Due, Repeat, Priority, Reminders, Labels and Assignees in one `cell` box with hairlines between rows.
+/// The rows of the fields that hold a value, in one `cell` box with hairlines between rows: Dates (with Repeat and
+/// Reminders under it), Priority, Labels and Assignees. The project is the header's pop-up.
 struct TaskInspectorFieldBox: View {
     let services: AppServices
     let task: TaskRecord
     let labels: [LabelRecord]
-    let projects: [ProjectRecord]
+    let presence: TaskFieldPresence
     let reminders: [ReminderRecord]
     let assignees: [AssigneeRecord]
     let state: TaskDetailPresentation
     let apply: (TaskPatch) -> Void
-    let onPickDue: () -> Void
+    let onPickDate: (TaskDateField) -> Void
     let onCustomRepeat: () -> Void
     let onEditLabels: () -> Void
     @Environment(\.dateDisplay) private var dateDisplay
 
+    private static let order: [TaskFieldKind] = [.dates, .repeating, .reminder, .priority, .labels, .assignee]
+
     var body: some View {
-        VStack(spacing: 0) {
-            InspectorFieldRow(title: "Project", systemImage: "folder") { projectMenu }
-            Divider()
-            InspectorFieldRow(title: "Due", systemImage: "calendar") { dueMenu }
-            Divider()
-            InspectorFieldRow(title: "Repeat", systemImage: "repeat") { repeatMenu }
-            Divider()
-            InspectorFieldRow(title: "Priority", systemImage: "flag") { priorityMenu }
-            Divider()
+        let shown = Self.order.filter(presence.shows)
+        if !shown.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(shown.enumerated()), id: \.element) { index, kind in
+                    if index > 0 { Divider() }
+                    row(kind)
+                }
+            }
+            .modifier(InspectorFieldBoxStyle())
+        }
+    }
+
+    @ViewBuilder private func row(_ kind: TaskFieldKind) -> some View {
+        switch kind {
+        case .dates:
+            InspectorFieldRow(title: "Dates", systemImage: "calendar") { datesMenu }
+        case .repeating:
+            InspectorFieldRow(title: "Repeat", systemImage: "repeat") { repeatMenu }.padding(.leading, indent)
+        case .reminder:
             InspectorFieldRow(title: "Reminders", systemImage: "bell") {
                 InspectorRemindersValue(services: services, task: task, reminders: reminders, state: state)
             }
-            Divider()
+            .padding(.leading, indent)
+        case .priority:
+            InspectorFieldRow(title: "Priority", systemImage: "flag") { priorityMenu }
+        case .labels:
             InspectorFieldRow(title: "Labels", systemImage: "tag") {
                 InspectorLabelsValue(services: services, taskLocalId: task.localId, labels: labels, onEditLabels: onEditLabels)
             }
-            Divider()
+        case .assignee:
             InspectorFieldRow(title: "Assignees", systemImage: "person.2") { assigneesValue }
         }
-        .modifier(InspectorFieldBoxStyle())
     }
+
+    /// Repeat and Reminders sit under the Dates row when there is one.
+    private var indent: CGFloat { presence.hasDates ? 16 : 0 }
 
     private func summary(_ text: String) -> some View {
         Text(text).font(.system(size: 13)).foregroundStyle(MacTheme.label2).lineLimit(1)
     }
 
-    private var projectMenu: some View {
-        let current = projects.first { $0.localId == task.projectLocalId }
-        return InspectorPopUp(text: current?.title ?? "None") {
-            ForEach(projects, id: \.localId) { project in
-                Toggle(project.title, isOn: Binding(get: { project.localId == task.projectLocalId }, set: { isOn in
-                    guard isOn, project.localId != task.projectLocalId else { return }
-                    var patch = TaskPatch()
-                    patch.projectLocalId = project.localId
-                    apply(patch)
-                }))
-            }
-        }
-    }
-
-    private var dueMenu: some View {
+    /// The due date, or the start and end span, or both. The menu sets any of them.
+    private var datesMenu: some View {
         let iso = task.dueDate.flatMap { $0.isEmpty ? nil : $0 }
-        let text = iso.map { DueDates.label($0, now: Date(), display: dateDisplay) } ?? "None"
         let overdue = iso.map { DueDates.isOverdue($0, now: Date()) && !task.done } ?? false
-        return InspectorPopUp(text: text, tint: overdue ? MacTheme.coral : .primary) {
-            ForEach(QuickAddDatePreset.allCases, id: \.self) { preset in
-                Button(preset.title) { apply(TaskPatch(dueDate: preset.isoWithDefaultTime)) }
-            }
+        return InspectorPopUp(text: TaskDatesSummary.text(task, display: dateDisplay), tint: overdue ? MacTheme.coral : .primary) {
+            TaskDatesMenuItems(task: task, apply: apply, onPickDate: onPickDate)
             if iso != nil && !task.done {
                 // Moves the due date on, keeping its time; the reminders stay as they are.
                 Menu("Postpone") {
@@ -127,10 +117,6 @@ struct TaskInspectorFieldBox: View {
                     }
                 }
             }
-            Divider()
-            Button("Pick a date…", action: onPickDue)
-            // An empty value clears the date, as the date rows do.
-            Button("No date") { apply(TaskPatch(dueDate: "")) }.disabled(iso == nil)
         }
     }
 

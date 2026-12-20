@@ -21,8 +21,10 @@ struct ReminderSection: View {
     let task: TaskRecord
     let reminders: [ReminderRecord]
     let state: TaskDetailPresentation
-    let onEditDue: () -> Void
-    let applyRepeat: (TaskPatch) -> Void
+    /// Repeat gets its row once the task has a date or a repeat, or its Add chip was tapped.
+    var showsRepeat = true
+    let onPickDate: (TaskDateField) -> Void
+    let apply: (TaskPatch) -> Void
     let onCustomRepeat: () -> Void
     @State private var custom: Date?
     @State private var systemDenied = false
@@ -33,14 +35,10 @@ struct ReminderSection: View {
             // The inspector's field box has the due date and repeat; this section keeps the reminders.
             if task.dueDate != nil && !task.done { postponeMenu }
             #else
-            DateValueRow(title: "Due", systemImage: "calendar", iso: task.dueDate, action: onEditDue)
-                .task(id: scenePhase) {
-                    // Read again on coming back from iOS Settings, so the warning clears once notifications are allowed.
-                    systemDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
-                }
-            if task.dueDate != nil && !task.done { postponeMenu }
-            if task.dueDate != nil || task.repeatAfter > 0 || task.repeatMode != 0 {
-                RepeatRow(task: task, apply: applyRepeat, onCustom: onCustomRepeat)
+            if hasDates { datesRow }
+            if !(task.dueDate ?? "").isEmpty && !task.done { postponeMenu }
+            if showsRepeat {
+                RepeatRow(task: task, apply: apply, onCustom: onCustomRepeat)
             }
             #endif
             // Position as identity: two reminders can read the same ("1 day before due date" twice).
@@ -48,8 +46,8 @@ struct ReminderSection: View {
                 ReminderRow(services: services, taskLocalId: task.localId, reminder: reminder, state: state)
             }
             if !reminders.isEmpty && (systemDenied || !preferences.notificationsEnabled) { notificationWarning }
-            #if os(macOS)
-            // The Add row is always here, so it carries the read the iOS due row does.
+            // The Add row is always here, so it carries the read. Again on coming back from Settings, so the warning
+            // clears once notifications are allowed.
             Group {
                 if let custom {
                     customRows(custom)
@@ -58,22 +56,32 @@ struct ReminderSection: View {
                 }
             }
             .task(id: scenePhase) { await readSystemDenied() }
-            #else
-            if let custom {
-                customRows(custom)
-            } else {
-                addMenu
-            }
-            #endif
         }
     }
 
-    #if os(macOS)
-    private static var sectionTitle: LocalizedStringKey { "Reminders" }
+    private var hasDates: Bool { [task.dueDate, task.startDate, task.endDate].contains { !($0 ?? "").isEmpty } }
+
+    /// The due date, or the start and end span, or both, in one row whose menu sets any of them.
+    private var datesRow: some View {
+        let summary = TaskDatesSummary.text(task, display: dateDisplay)
+        return Menu {
+            TaskDatesMenuItems(task: task, apply: apply, onPickDate: onPickDate)
+        } label: {
+            HStack {
+                Label("Dates", systemImage: "calendar").foregroundStyle(Color(.foreground))
+                Spacer()
+                Text(summary).foregroundStyle(Color(.primary)).lineLimit(1)
+            }
+        }
+        .accessibilityValue(summary)
+    }
 
     private func readSystemDenied() async {
         systemDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
+
+    #if os(macOS)
+    private static var sectionTitle: LocalizedStringKey { "Reminders" }
     #else
     private static var sectionTitle: LocalizedStringKey { "Due & reminders" }
     #endif
