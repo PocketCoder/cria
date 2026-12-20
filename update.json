@@ -1,15 +1,15 @@
 {
-  "version": "0.15.0",
-  "notes": "See https://github.com/PocketCoder/cria/releases/tag/v0.15.0",
-  "pub_date": "2026-10-13T07:58:54Z",
+  "version": "0.16.0",
+  "notes": "Cria is now a native Mac app. This update replaces the old app: sign in again afterwards. Edits the old app had not synced yet stay behind, so let it finish syncing first. Needs macOS 15 or later. Details: https://github.com/PocketCoder/cria/releases/tag/v0.16.0",
+  "pub_date": "2026-12-20T22:34:10Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTNmRmTGx3NDE5MG55VlZrdk1uTGdiN1Vtako0cVdnTHVKNUppVURlcmY0aXREeHVZank4czFWV3ZXc3pkZHh6VHBkYUI3ZFE4UFFNTHNuL1NUNFlzcXJ0bUlIVnhHdXdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkxODc4MTk4CWZpbGU6Q3JpYS5hcHAudGFyLmd6CkVUYXVyT1RWbUYreHNLbHExN2xpakZ1Sk1KK1V3em44WmR1M2tNVVF3c2lYa1lJM0ZhYmxHdzBwZ3hhQ1ZKVGpkV285OFlYVzZWdjM1bVIzSlFhM0RnPT0K",
-      "url": "https://github.com/PocketCoder/cria/releases/download/v0.15.0/Cria_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTNmRmTGx3NDE5MHBYazF6Yjk5RUtKZm1rVjFVMEkwUkFJaWw1cVhtMXc2QWc3OTB4RlZ0WEtSc2ZNemNOOXNONCt5STRnQkxYNHRSd0VBWWhIVEhzTVhWQWtXZE8vaVFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODA2MDEzCWZpbGU6Q3JpYS5hcHAudGFyLmd6CjU1YU9seDYxdWlJZ25POHRNWGZHWlM2SkZJV3pzSjJMdnNRalJzMytJMHV4THpmTy91Yy9BdkhpVTNYYjYrN2kyRTdWcDhXRmkzUHFTZmZSY2diYUNRPT0K",
+      "url": "https://github.com/PocketCoder/cria/releases/download/v0.16.0/Cria.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTNmRmTGx3NDE5MHRHSXF5aTNpZCtzVTBXUEpodDNDcWs1c3d4RDB3RFhQYTYyNE1jT21pT090Mk1idW5rOWt3UWxpVDBjMTMyajA3M3FVaGNValA1VU1vN2FobEF4WXdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkxODc4MjczCWZpbGU6Q3JpYS5hcHAudGFyLmd6ClpUSGh4c204VWNRNkN6SkRtRnZKUS9QdjlrZmdxbFRJdFpudzhjRmlkWVhhbzR1ZGdqODBZQ3FQZU54V0F2ZTMxdWRIY1dqbXZxN2tDZXFWVUZRYUNRPT0K",
-      "url": "https://github.com/PocketCoder/cria/releases/download/v0.15.0/Cria_x86_64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTNmRmTGx3NDE5MHBYazF6Yjk5RUtKZm1rVjFVMEkwUkFJaWw1cVhtMXc2QWc3OTB4RlZ0WEtSc2ZNemNOOXNONCt5STRnQkxYNHRSd0VBWWhIVEhzTVhWQWtXZE8vaVFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODA2MDEzCWZpbGU6Q3JpYS5hcHAudGFyLmd6CjU1YU9seDYxdWlJZ25POHRNWGZHWlM2SkZJV3pzSjJMdnNRalJzMytJMHV4THpmTy91Yy9BdkhpVTNYYjYrN2kyRTdWcDhXRmkzUHFTZmZSY2diYUNRPT0K",
+      "url": "https://github.com/PocketCoder/cria/releases/download/v0.16.0/Cria.app.tar.gz"
     }
   }
 }

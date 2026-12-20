@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Cria</title>
+    <item>
+      <title>Cria 0.16.0</title>
+      <link>https://github.com/PocketCoder/cria/releases/tag/v0.16.0</link>
+      <pubDate>Sun, 20 Dec 2026 22:34:10 +0000</pubDate>
+      <sparkle:version>47</sparkle:version>
+      <sparkle:shortVersionString>0.16.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/PocketCoder/cria/releases/download/v0.16.0/Cria-macOS.zip" sparkle:edSignature="A5OxPU15ffxzrZmx3dZIjCFULXE7dIWJauFQV0jg0jpwmqJMVRYikmgGWIuF32mt5WJPdzcGEYSdNeIv3fWlCA==" length="17509858" type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>
