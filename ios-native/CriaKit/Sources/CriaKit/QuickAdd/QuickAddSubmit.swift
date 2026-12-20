@@ -280,19 +280,10 @@ extension CriaStore {
     @discardableResult
     public func createSubtask(parentLocalId: String, parsed: QuickAddResult) throws -> TaskRecord {
         guard let parent = try task(localId: parentLocalId) else { throw CriaStoreError.notFound(parentLocalId) }
-        let title = parsed.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { throw ValidationError(message: "A subtask needs a title.") }
-        let fields = QuickAddFields(
-            dueDate: parsed.dueDate, priority: parsed.priority ?? 0, repeatAfter: parsed.repeatAfter,
-            repeatMode: parsed.repeatMode, startDate: parsed.startDate, endDate: parsed.endDate
-        )
-        guard let input = buildQuickAddInput(
-            title: title, projectTitle: parsed.projectTitle, projects: try projects(),
-            selectedProjectId: parent.projectLocalId, fallbackProjectId: parent.projectLocalId, fields: fields
-        ) else { throw CriaStoreError.notFound(parent.projectLocalId) }
-        let child = try persistQuickAdd(
-            input, labelTitles: parsed.labelTitles, assigneeUsernames: parsed.assigneeUsernames, reminders: parsed.reminders
-        )
+        guard !parsed.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ValidationError(message: "A subtask needs a title.")
+        }
+        let child = try createTask(parsed: parsed, projectLocalId: parent.projectLocalId)
         try addRelation(taskLocalId: parentLocalId, otherTaskLocalId: child.localId, kind: .subtask)
         return child
     }

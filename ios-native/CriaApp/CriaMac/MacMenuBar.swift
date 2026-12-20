@@ -201,9 +201,11 @@ private struct MacTodayList: View {
             failure = "Choose a project first."
             return
         }
-        let input = TaskInput(title: title, projectLocalId: inbox, dueDate: DueDates.allDayISO(for: Date()))
         do {
-            _ = try services.store.createTask(input)
+            // Read as quick add reads it; due today unless the line names another day.
+            _ = try services.store.createTask(
+                parsed: parseQuickAddLine(title), projectLocalId: inbox, dueDate: DueDates.allDayISO(for: Date())
+            )
             newTitle = ""
             failure = nil
         } catch {

@@ -43,4 +43,25 @@ final class ParsedSubtaskTests: XCTestCase {
         XCTAssertEqual(created.map(\.title), ["Pack", "Socks"])
         XCTAssertEqual(created[1].priority, 2)
     }
+
+    /// The Kanban add row, the Mac menu bar and Siri: a parsed line with a fallback due date.
+    func testParsedTaskUsesTheFallbackDueOnlyWithoutOne() throws {
+        let store = try makeStore()
+        let project = try seedProject(store)
+        let fallback = "2021-06-24T00:00:00Z"
+        let plain = try store.createTask(parsed: parseQuickAddTask("Milk !2"), projectLocalId: project, dueDate: fallback)
+        XCTAssertEqual(plain.title, "Milk")
+        XCTAssertEqual(plain.priority, 2)
+        XCTAssertEqual(plain.dueDate, fallback)
+        let dated = try store.createTask(parsed: parseQuickAddTask("Bins tomorrow"), projectLocalId: project, dueDate: fallback)
+        XCTAssertNotEqual(dated.dueDate, fallback)
+        XCTAssertThrowsError(try store.createTask(parsed: parseQuickAddTask("  "), projectLocalId: project))
+    }
+
+    func testLineParsingReadsTheDeviceSettings() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "QuickAddLineTests"))
+        defaults.removePersistentDomain(forName: "QuickAddLineTests")
+        defaults.set(QuickAddMagicMode.todoist.rawValue, forKey: quickAddMagicModeKey)
+        XCTAssertEqual(parseQuickAddLine("Milk #Shopping", defaults: defaults).projectTitle, "Shopping")
+    }
 }

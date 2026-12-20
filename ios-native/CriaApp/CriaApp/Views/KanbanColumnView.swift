@@ -310,7 +310,10 @@ extension KanbanColumnView {
             return
         }
         do {
-            let task = try services.store.createTask(TaskInput(title: title, projectLocalId: view.projectLocalId))
+            // Read as quick add reads it: "Cake tomorrow *buy !2" gets its date, label and priority.
+            let task = try services.store.createTask(parsed: parseQuickAddLine(title), projectLocalId: view.projectLocalId)
+            // A typed +project sent it to another project, which this board's columns do not hold.
+            guard task.projectLocalId == view.projectLocalId else { return }
             try services.store.setTaskBucket(
                 taskLocalId: task.localId, viewLocalId: view.localId, bucketLocalId: column.bucket.localId
             )

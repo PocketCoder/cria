@@ -69,6 +69,14 @@ public extension CriaStore {
         return try createTask(TaskInput(title: title, projectLocalId: project, description: descriptionHtml))
     }
 
+    /// Siri and Shortcuts' "Add task": the spoken or typed line read as quick add reads it ("Call mum tomorrow at
+    /// 5pm !2"), filed in the capture project unless it names another with `+project`. Nil when there is no project.
+    @discardableResult
+    public func captureTask(line: String, defaults: UserDefaults = CriaPaths.sharedDefaults()) throws -> TaskRecord? {
+        guard let project = try captureProjectId(defaults: defaults) else { return nil }
+        return try createTask(parsed: parseQuickAddLine(line), projectLocalId: project)
+    }
+
     /// The widget's tick button: marks an open task done through the normal user write (dirty row plus outbox op, so the
     /// server advances a repeating task as it does for the app's own tick). False when the task is gone or already done,
     /// so a double tap changes nothing. The caller posts `CrossProcessSignal` and reloads timelines.
