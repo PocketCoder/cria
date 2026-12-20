@@ -39,7 +39,7 @@ public enum KanbanLanes {
         func root(_ id: String) -> String {
             var current = id
             var seen: Set<String> = [id]
-            while let up = parentOf[current], seen.insert(up).inserted { current = up }
+            while let next = parentOf[current], seen.insert(next).inserted { current = next }
             return current
         }
         let heads = Set(parentOf.keys.map(root))
