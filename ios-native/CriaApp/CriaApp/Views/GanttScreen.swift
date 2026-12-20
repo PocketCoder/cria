@@ -22,6 +22,8 @@ struct GanttScreen: View {
     /// The parent whose children `optimistic` orders; nil for the top-level rows.
     @State private var optimisticParent: String?
     @State private var reorders = 0
+    /// The undated tasks being given dates in the "No dates" mode; nil shows the timeline.
+    @State private var triage: [GanttNode]?
 
     init(services: AppServices, projectLocalId: String, projectColour: String? = nil) {
         self.services = services
@@ -61,9 +63,11 @@ struct GanttScreen: View {
         let siblings = GanttTree.siblingIds(of: optimisticParent, in: stored)
         return GanttTree.reorderSiblingBlocks(stored, parent: optimisticParent, order: optimistic.resolve(siblings))
     }
+    /// Tasks with no dates at all, whatever the tray filter says.
+    private var undated: [GanttNode] { shown.nodes.filter { $0.startDay == nil && $0.endDay == nil } }
     private var datelessNodes: [GanttNode] {
         guard filters.showUndated else { return [] }
-        return shown.nodes.filter { $0.startDay == nil && $0.endDay == nil }
+        return undated
     }
 
     var body: some View {
@@ -77,6 +81,8 @@ struct GanttScreen: View {
                 // The Mac sizes ContentUnavailableView to its content, which left the header and this card floating
                 // mid-window. Fill the pane so the header stays pinned at the top.
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let triage {
+                GanttTriage(services: services, nodes: triage, today: today) { self.triage = nil }
             } else {
                 GanttChart(
                     services: services, data: shown, nodes: datedNodes, range: range,
@@ -84,7 +90,7 @@ struct GanttScreen: View {
                     onReorder: { id, rows in reorder(id, by: rows) }
                 )
                 if !datelessNodes.isEmpty {
-                    GanttTray(services: services, nodes: datelessNodes, today: today)
+                    GanttTray(services: services, nodes: datelessNodes, today: today) { triage = datelessNodes }
                 }
             }
         }
@@ -101,6 +107,8 @@ struct GanttScreen: View {
                     Toggle("Reorder rows", systemImage: "arrow.up.arrow.down", isOn: $reordering)
                     #endif
                     Button("Filters", systemImage: "line.3.horizontal.decrease.circle") { filtering = true }
+                    Button("Date Tasks Without Dates", systemImage: "calendar.badge.plus") { triage = undated }
+                        .disabled(undated.isEmpty || triage != nil)
                 }
             }
         }
@@ -133,13 +141,22 @@ struct GanttTray: View {
     let services: AppServices
     let nodes: [GanttNode]
     let today: Int
+    /// Opens the "No dates" mode.
+    let onTriage: () -> Void
     @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("No dates · tap to open, or drag onto the timeline")
-                .font(Theme.caption)
-                .foregroundStyle(Color(.mutedForeground))
+            HStack {
+                Text("No dates · tap to open, or drag onto the timeline")
+                    .font(Theme.caption)
+                    .foregroundStyle(Color(.mutedForeground))
+                Spacer()
+                Button("Date \(nodes.count == 1 ? "it" : "all \(nodes.count)")", action: onTriage)
+                    .font(Theme.chip)
+                    .buttonStyle(.borderless)
+                    .macPointer()
+            }
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(nodes, id: \.taskLocalId) { node in chip(node) }
