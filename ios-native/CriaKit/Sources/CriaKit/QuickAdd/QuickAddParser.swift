@@ -75,12 +75,15 @@ public func parseQuickAdd(
     var work = QuickAddWorkingText(input)
     var result = plainTitle("")
     scanSymbols(&work, prefixes: prefixes, expanded: expanded, into: &result)
-    let repeats = (expanded ? quickAddCutCompletionRepeat(from: &work) : nil) ?? quickAddCutRepeat(from: &work)
+    let extraRepeat = expanded ? quickAddCutCompletionRepeat(from: &work) ?? expandedCutRepeat(from: &work) : nil
+    let repeats = extraRepeat ?? quickAddCutRepeat(from: &work)
     result.repeatAfter = repeats?.after
     result.repeatMode = repeats?.mode
     if detectDates {
         cutReminders(&work, into: &result)
-        let context = QuickAddDateContext(now: now, calendar: calendar, defaultDueTime: defaultDueTime, rules: CriaRules.current)
+        let context = QuickAddDateContext(
+            now: now, calendar: calendar, defaultDueTime: defaultDueTime, rules: CriaRules.current, expanded: expanded
+        )
         scanDates(&work, expanded: expanded, context: context, into: &result)
     }
     return assemble(work, into: result)
