@@ -1,12 +1,13 @@
 name: Release
 
-# Triggered by tag pushes matching v*. Builds the native Swift iOS app (ios-native/) as an UNSIGNED .ipa and attaches
-# it to a GitHub Release. It is unsigned on purpose: there is no paid Apple Developer account, and SideStore re-signs
-# it with a free Apple ID. Rolling iOS and Mac builds come from ci.yml (the `ios`, `mac` and `publish` jobs), which
-# also owns the SideStore source and the Sparkle feed.
-#
-# The Tauri desktop app was archived on the `archive/tauri` branch. Its update feed (update.json on gh-pages) is no
-# longer written, so installed Tauri builds stay on their last version.
+# Triggered by tag pushes matching v*. Builds the native Swift apps (ios-native/) and attaches them to a GitHub Release:
+# - iOS: an UNSIGNED .ipa. There is no paid Apple Developer account, and SideStore re-signs it with a free Apple ID.
+# - Mac: "Cria" (io.cria.app), signed with the same stable self-signed certificate as the nightly and not notarised,
+#   so the first launch needs right-click > Open. A stable (non-prerelease) tag also writes appcast.xml on gh-pages,
+#   the Sparkle feed the stable app reads, and update.json, the feed installed Tauri builds still poll: the native app
+#   is handed to them as a Tauri update (same bundle id, so it replaces Cria.app in place).
+# Rolling iOS and Mac builds come from ci.yml (the `ios`, `mac` and `publish` jobs), which owns the SideStore source and
+# the nightly Sparkle feed.
 
 on:
   push:
@@ -117,12 +118,133 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Attach the .ipa to the GitHub Release.
+  # ------------------------------------------------------------------
+  # Build the native Mac app, "Cria" (io.cria.app). The same steps as the nightly in ci.yml, with the stable bundle id,
+  # version and feed (the Release configuration's defaults in project.yml).
+  # ------------------------------------------------------------------
+  build-mac:
+    name: Build Mac app (native Swift)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    needs: verify-version
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: ./.github/actions/apple-setup
+
+      # Stable self-signed identity so the keychain "Always Allow" survives updates (scripts/make-signing-cert.sh).
+      - name: Configure macOS code signing
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$APPLE_SIGNING_IDENTITY" ]; then
+            echo "::warning::No signing cert configured; using ad-hoc signing."
+            exit 0
+          fi
+          KC="$RUNNER_TEMP/cria-signing.keychain-db"
+          KC_PASS="$(openssl rand -base64 24)"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cria.p12"
+          security create-keychain -p "$KC_PASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PASS" "$KC"
+          security import "$RUNNER_TEMP/cria.p12" -k "$KC" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cria.p12"
+          echo "SIGN_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
+
+      # sparkle:version is CFBundleVersion: this workflow's run number, which only grows (a re-run of a tag included).
+      - name: Archive (universal)
+        working-directory: ios-native/CriaApp
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project CriaApp.xcodeproj \
+            -scheme CriaMac \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/Cria.xcarchive" \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="$(tr -d '[:space:]' < ../../VERSION)" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" \
+            DEVELOPMENT_TEAM=""
+
+      # The DMG and zip are for people; the zip is also the Sparkle update. Cria.app.tar.gz is the Tauri updater's
+      # format (the bundle at the top of the archive), for installed Tauri builds.
+      - name: Package DMG, zip and Tauri update
+        run: |
+          set -euo pipefail
+          APP="$(find "$RUNNER_TEMP/Cria.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)"
+          [ -n "$APP" ] || { echo "No .app in the archive" >&2; exit 1; }
+          codesign --verify --deep --strict "$APP" || echo "::warning::codesign verification failed for $APP"
+          mkdir -p out dmg stage
+          ditto "$APP" stage/Cria.app
+          ditto -c -k --keepParent stage/Cria.app out/Cria-macOS.zip
+          [ -d "$RUNNER_TEMP/Cria.xcarchive/dSYMs" ] && ditto -c -k --keepParent "$RUNNER_TEMP/Cria.xcarchive/dSYMs" out/Cria-macOS-dSYMs.zip || true
+          COPYFILE_DISABLE=1 tar -czf out/Cria.app.tar.gz -C stage Cria.app
+          ditto stage/Cria.app dmg/Cria.app
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Cria" -srcfolder dmg -ov -format UDZO out/Cria-macOS.dmg
+
+      # Both signatures travel in out/ for the publish job's feeds: Sparkle's EdDSA line for appcast.xml, and the
+      # Tauri minisign signature (the key whose public half is in every installed Tauri build) for update.json.
+      - name: Sign updates (Sparkle and Tauri)
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$SPARKLE_PRIVATE_KEY" ]; then
+            TOOL="$(find "$HOME/Library/Developer/Xcode/DerivedData" -path '*artifacts/sparkle/Sparkle/bin/sign_update' -print -quit)"
+            [ -n "$TOOL" ] || { echo "::error::sign_update not found in the resolved Sparkle package"; exit 1; }
+            printf '%s' "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle.key"
+            "$TOOL" out/Cria-macOS.zip --ed-key-file "$RUNNER_TEMP/sparkle.key" | tee out/sparkle-sig.txt
+            rm -f "$RUNNER_TEMP/sparkle.key"
+          else
+            echo "::warning::SPARKLE_PRIVATE_KEY is not set, so appcast.xml is not written"
+          fi
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            # Reads the key and password from the environment; writes out/Cria.app.tar.gz.sig.
+            npx --yes @tauri-apps/cli@2 signer sign out/Cria.app.tar.gz
+          else
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set, so update.json is not written"
+          fi
+
+      # A build that cannot start must never reach the release. Launches the packaged binary and fails on a dyld error.
+      - name: Launch check
+        run: |
+          set -u
+          stage/Cria.app/Contents/MacOS/Cria >launch.log 2>&1 &
+          pid=$!
+          sleep 8
+          kill "$pid" 2>/dev/null || true
+          wait "$pid" 2>/dev/null || true
+          cat launch.log
+          if grep -qiE "Library not loaded|dyld\[|Symbol not found" launch.log; then
+            echo "::error::The app failed to load at launch"
+            exit 1
+          fi
+          ls -lh out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cria-mac
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # Attach the builds to the GitHub Release, then (stable tags only) write the update feeds.
   publish:
     name: Publish release
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [build-ios]
+    needs: [build-ios, build-mac]
 
     steps:
       - name: Download artifacts
@@ -142,4 +264,71 @@ jobs:
           draft: false
           prerelease: ${{ contains(steps.version.outputs.tag, '-') }}
           generate_release_notes: true
-          files: artifacts/**/*.ipa
+          files: |
+            artifacts/**/*.ipa
+            artifacts/cria-mac/Cria-macOS.dmg
+            artifacts/cria-mac/Cria-macOS.zip
+            artifacts/cria-mac/Cria-macOS-dSYMs.zip
+            artifacts/cria-mac/Cria.app.tar.gz
+
+      # appcast.xml: the stable app's Sparkle feed (SUFeedURL in project.yml's Release configuration).
+      # update.json: the Tauri updater's feed. Both platforms get the one universal build. A prerelease tag writes
+      # neither, so it never reaches installed apps.
+      - name: Write the update feeds
+        if: ${{ !contains(steps.version.outputs.tag, '-') }}
+        run: |
+          set -euo pipefail
+          mkdir -p feeds
+          tag="${{ steps.version.outputs.tag }}"
+          version="${tag#v}"
+          base="https://github.com/${{ github.repository }}/releases/download/${tag}"
+          notes="https://github.com/${{ github.repository }}/releases/tag/${tag}"
+          if [ -f artifacts/cria-mac/sparkle-sig.txt ]; then
+            sig="$(tr -d '\n' < artifacts/cria-mac/sparkle-sig.txt)"
+            cat > feeds/appcast.xml <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Cria</title>
+              <item>
+                <title>Cria ${version}</title>
+                <link>${notes}</link>
+                <pubDate>$(date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
+                <sparkle:version>${{ github.run_number }}</sparkle:version>
+                <sparkle:shortVersionString>${version}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+                <enclosure url="${base}/Cria-macOS.zip" ${sig} type="application/octet-stream"/>
+              </item>
+            </channel>
+          </rss>
+          XML
+            cat feeds/appcast.xml
+          fi
+          if [ -f artifacts/cria-mac/Cria.app.tar.gz.sig ]; then
+            jq -n \
+              --arg v "$version" \
+              --arg notes "Cria is now a native Mac app. This update replaces the old app: sign in again afterwards. Edits the old app had not synced yet stay behind, so let it finish syncing first. Needs macOS 15 or later. Details: ${notes}" \
+              --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              --arg sig "$(cat artifacts/cria-mac/Cria.app.tar.gz.sig)" \
+              --arg url "${base}/Cria.app.tar.gz" \
+              '{version: $v, notes: $notes, pub_date: $date, platforms: {
+                 "darwin-aarch64": {signature: $sig, url: $url},
+                 "darwin-x86_64": {signature: $sig, url: $url}}}' > feeds/update.json
+            cat feeds/update.json
+          fi
+
+      - name: Check out the repository for gh-pages
+        if: ${{ !contains(steps.version.outputs.tag, '-') && hashFiles('feeds/*') != '' }}
+        uses: actions/checkout@v7
+        with:
+          path: repo
+
+      # keep_files: the nightly feed and the SideStore source on gh-pages stay as they are.
+      - name: Publish the feeds to gh-pages
+        if: ${{ !contains(steps.version.outputs.tag, '-') && hashFiles('feeds/*') != '' }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: feeds
+          keep_files: true

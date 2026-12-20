@@ -35,7 +35,7 @@ The native iOS and Mac apps are at parity with the archived Tauri app (`archive/
 
 ## Release / platform
 
-- Mac stable release channel (stable Sparkle feed, notarised build, parity audit on a real Mac). The Tauri app was archived without a handover: its users keep their last build, and nothing moves their unsynced edits or credentials across.
+- Mac stable release: the channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`), and installed Tauri builds are offered the native app through `update.json`. Still open: notarisation, a parity audit on a real Mac, and moving Tauri users' unsynced edits and credentials across (they sign in again). The native app needs macOS 15, so Tauri users on older macOS get an update that will not launch.
 - Nothing from the native-parity branch has been run on a device or a Mac; CI is the only check.
 
 ## Known limitations of what was built
