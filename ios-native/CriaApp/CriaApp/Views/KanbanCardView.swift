@@ -145,7 +145,7 @@ struct KanbanCardView: View {
                             .foregroundStyle(Color(.mutedForeground))
                             .lineLimit(1)
                     }
-                    if hasChips {
+                    if hasChips || elsewhereProgress != nil {
                         ChipFlowLayout { chips }
                     }
                 }
@@ -186,6 +186,7 @@ struct KanbanCardView: View {
     private var spokenLabel: String {
         var parts = [task.title]
         if let parentTitle { parts.append("subtask of \(parentTitle)") }
+        if let progress = elsewhereProgress { parts.append("\(progress.done) of \(progress.total) subtasks done") }
         if showsDue, let due = task.dueDate {
             let label = DueDates.label(due, now: Date(), display: dateDisplay)
             parts.append(DueDates.isOverdue(due, now: Date()) ? "overdue, \(label)" : "due \(label)")
@@ -210,8 +211,14 @@ struct KanbanCardView: View {
     private var showsPriority: Bool { task.priority >= 3 && !task.done }
     private var showsDue: Bool { task.dueDate != nil && !task.done }
     private var hasChips: Bool { showsDue || showsPriority || !labels.isEmpty }
+    /// The iOS card's subtask count, shown only when some subtasks have their own card in another column (or are
+    /// off the board): the in-card list already counts the rest. It covers every subtask, wherever it is.
+    private var elsewhereProgress: SubtaskProgress? { subtaskPointers.isEmpty || Self.isMac ? nil : progress }
 
     @ViewBuilder private var chips: some View {
+        if let progress = elsewhereProgress {
+            CriaChip(text: "\(progress.done)/\(progress.total)", systemImage: "checklist", tint: Color(.mutedForeground))
+        }
         if showsDue, let due = task.dueDate {
             CriaChip(
                 text: DueDates.label(due, now: Date(), display: dateDisplay),
