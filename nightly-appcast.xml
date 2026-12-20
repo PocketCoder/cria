@@ -3,12 +3,12 @@
   <channel>
     <title>Cria Nightly</title>
     <item>
-      <title>Nightly (dev @ 4e56b1f)</title>
-      <pubDate>Thu, 17 Dec 2026 09:42:17 +0000</pubDate>
-      <sparkle:version>544</sparkle:version>
-      <sparkle:shortVersionString>0.15.0-nightly.544</sparkle:shortVersionString>
+      <title>Nightly (dev @ afc8f69)</title>
+      <pubDate>Sun, 20 Dec 2026 21:57:06 +0000</pubDate>
+      <sparkle:version>547</sparkle:version>
+      <sparkle:shortVersionString>0.15.0-nightly.547</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/PocketCoder/cria/releases/download/nightly/Cria-Nightly-macOS-544.zip" sparkle:edSignature="zsOMuunruGx/0rQh7HMiefM1r7sLllyJqjqjfXIUoqTwSS/WxLcQMp6ADxCjQPBakJ+okUynly0dlxfac/XGAg==" length="17333772" type="application/octet-stream"/>
+      <enclosure url="https://github.com/PocketCoder/cria/releases/download/nightly/Cria-Nightly-macOS-547.zip" sparkle:edSignature="ubXX85oIjDVEtoX3Qe4bJ1mNKzo6GEJddwJ7nXn0zwwxoot4BIeTmkWfinIKuibxcLIKokxZfvQHML5QShEODg==" length="17398066" type="application/octet-stream"/>
     </item>
   </channel>
 </rss>
