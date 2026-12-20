@@ -34,7 +34,8 @@ Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMA
   (`/api/v1/ws`, checked against upstream `main` 2026-10-12) pushes only
   `notification.created` and pro-licence `timer.*`, with no task, project,
   label or comment events, so true live sync isn't possible upstream.
-- **Mac stable channel:** only the nightly ships (Sparkle). Installed Tauri desktop builds no longer receive updates.
+- **Mac stable channel:** tag releases ship "Cria" (`io.cria.app`, Sparkle feed `appcast.xml` on gh-pages), self-signed
+  and not notarised. The same release writes `update.json`, which hands installed Tauri builds the native app.
 
 ## Native Swift iOS app (`ios-native/`)
 
@@ -42,7 +43,7 @@ Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMA
 SwiftUI app, generated with XcodeGen. CI ([ci.yml](.github/workflows/ci.yml)) runs `swiftlint lint --strict`,
 `swift test` and a simulator build; pushes to `dev` build an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
 job attaches it to the rolling `nightly` release (which also holds the Mac build) and writes the SideStore source
-(`sidestore.json`). Tagged releases attach the `.ipa` (release.yml `build-ios`).
+(`sidestore.json`). Tagged releases attach the `.ipa` and the Mac app (release.yml `build-ios`, `build-mac`).
 
 - **Migrations** live in `CriaKit/Sources/CriaKit/Resources/Migrations/`. Forward-only: never edit a shipped file, add a
   new one.
@@ -191,7 +192,8 @@ no personal info); otherwise they fall back to ad-hoc.
 1. On `dev`: `scripts/bump.sh <patch|minor|major|X.Y.Z>`. Commit and push.
 2. Merge `dev` into `main` and push `main`.
 3. On `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`. The `v*` tag triggers `.github/workflows/release.yml`, which
-   checks `VERSION` against the tag, builds the unsigned iOS `.ipa` and creates the GitHub Release.
+   checks `VERSION` against the tag, builds the unsigned iOS `.ipa` and the Mac app, creates the GitHub Release and,
+   for a tag without a `-` suffix, writes `appcast.xml` and `update.json` on gh-pages.
    **Push tags standalone** (`git push origin vX.Y.Z` only): GitHub can drop the tag event when branch and tag refs
    are pushed together.
 

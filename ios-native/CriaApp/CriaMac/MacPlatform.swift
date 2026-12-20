@@ -21,7 +21,7 @@ enum MacPrefs {
 
 extension KeyboardShortcuts.Name {
     /// The design's global shortcut: ⌥Space.
-    static let quickAdd = Self("quickAdd", default: .init(.space, modifiers: [.option]))
+    static let quickAdd = Self("quickAdd", initial: .init(.space, modifiers: [.option]))
 }
 
 extension Notification.Name {

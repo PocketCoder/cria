@@ -1,17 +1,6 @@
 import CriaKit
 import SwiftUI
 
-/// What a dragged card carries. The prefix keeps text dragged in from another app from being read as a task id.
-enum KanbanPayload {
-    private static let prefix = "cria-task:"
-
-    static func make(_ taskLocalId: String) -> String { prefix + taskLocalId }
-
-    static func taskId(from text: String) -> String? {
-        text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : nil
-    }
-}
-
 /// A kanban board: a horizontally paging scroll of bucket columns. Cards drag within and across columns. A
 /// filter-mode board (columns defined by filters) is read-only.
 struct KanbanBoardView: View {
@@ -43,6 +32,10 @@ struct KanbanBoardView: View {
     @AppStorage private var filterText: String
     /// Columns folded into strips, kept per view on this device (see `KanbanCollapse`).
     @AppStorage private var collapsedText: String
+    #if os(macOS)
+    /// One row per parent (`KanbanLanes`) instead of plain columns, kept per view on this device.
+    @AppStorage private var groupsByParent: Bool
+    #endif
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.preferences) private var preferences
     @Environment(UndoCenter.self) private var undo: UndoCenter?
@@ -52,6 +45,9 @@ struct KanbanBoardView: View {
         self.view = view
         _filterText = AppStorage(wrappedValue: "", BoardFilter.storageKey(viewLocalId: view.localId))
         _collapsedText = AppStorage(wrappedValue: "", KanbanCollapse.storageKey(viewLocalId: view.localId))
+        #if os(macOS)
+        _groupsByParent = AppStorage(wrappedValue: false, "cria.kanbanLanes.\(view.localId)")
+        #endif
         let store = services.store
         let viewId = view.localId
         let projectId = view.projectLocalId
@@ -83,80 +79,49 @@ struct KanbanBoardView: View {
     }
     private var filter: BoardFilter { BoardFilter.from(stored: filterText) }
 
-    /// Which cards each column draws. Every subtask is a card of its own (`nests: false`), wherever its parent is: it
-    /// keeps its own dates, labels and moves, names its parent, and the parent lists it as a pointer. Drops, limits
-    /// and "Move to" still work on the whole column, so a hidden task keeps its place and a filtered column is never
-    /// mistaken for a full one.
+    /// Which cards each column draws. A subtask in its parent's column rides inside the parent's card; one in
+    /// another column keeps a card of its own that names its parent and that column, and the parent lists it as a
+    /// pointer. Drops, limits and "Move to" still work on the whole column, so a hidden or nested task keeps its place
+    /// and a filtered column is never mistaken for a full one.
     private var plan: KanbanBoardPlan {
-        let filter = self.filter
-        guard filter.isActive else {
-            return KanbanNesting.plan(columns: columns, children: live.value.children, nests: false)
-        }
-        let labelIds = live.value.labelIds
-        return KanbanNesting.plan(columns: columns, children: live.value.children, nests: false) {
-            filter.shows($0, labelIds: labelIds[$0.localId] ?? [])
-        }
+        KanbanNesting.plan(columns: columns, children: live.value.children, shows: shows)
     }
 
-    /// About 85% of the screen, so the next column peeks in, within 280 to 340 points. Larger text widens the cap,
-    /// and accessibility sizes take nearly the whole width so titles and chips are not squeezed.
-    private static func columnWidth(_ available: CGFloat, typeSize: DynamicTypeSize) -> CGFloat {
-        #if os(macOS)
-        // The Mac design's fixed 272pt column; the board scrolls sideways.
-        return 272
-        #else
-        if typeSize.isAccessibilitySize { return available * 0.94 }
-        let cap: CGFloat = typeSize >= .xxLarge ? 400 : 340
-        return min(max(available * 0.85, 280), cap)
-        #endif
+    /// The board filter as a test on one task (everything when no filter is set).
+    private var shows: (TaskRecord) -> Bool {
+        let filter = self.filter
+        guard filter.isActive else { return { _ in true } }
+        let labelIds = live.value.labelIds
+        return { filter.shows($0, labelIds: labelIds[$0.localId] ?? []) }
     }
 
     var body: some View {
         let plan = self.plan
-        ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: 12) {
-                ForEach(columns, id: \.bucket.localId) { column in
-                    KanbanColumnView(
-                        services: services,
-                        view: view,
-                        column: column,
-                        columns: columns,
-                        cards: cards(of: column, in: plan),
-                        expanded: $expandedCards,
-                        labels: live.value.labels,
-                        subtaskInfo: live.value.subtaskInfo,
-                        readOnly: readOnly,
-                        compact: collapsesColumns && (sortByDue || hoverColumn != column.bucket.localId),
-                        collapsed: collapsedIds.contains(column.bucket.localId),
-                        onToggleCollapse: { toggleCollapsed(column.bucket.localId) },
-                        onDragStart: { beginDrag(from: column.bucket.localId) },
-                        onOver: { columnOver(column.bucket.localId, $0) },
-                        onDragEnd: { endDrag() },
-                        onDrop: { taskId, beforeId in
-                            endDrag()
-                            drop(taskId, into: column, before: beforeId)
-                        },
-                        onMoveTo: { taskId, target in drop(taskId, into: target, before: nil) },
-                        onEdit: { editing = BucketEdit(bucket: column.bucket, canDelete: columns.count > 1) },
-                        onSetRole: { role in setRole(role, of: column.bucket) }
-                    )
-                    .containerRelativeFrame(.horizontal) { length, _ in
-                        collapsedIds.contains(column.bucket.localId) ? KanbanCollapsedStrip.width : width(length)
-                    }
-                }
-                if !readOnly && !collapsesColumns { addBucketButton }
+        Group {
+            #if os(macOS)
+            if groupsByParent {
+                MacKanbanLanes(
+                    services: services, columns: columns,
+                    lanes: KanbanLanes.plan(columns: columns, children: live.value.children, shows: shows),
+                    labels: live.value.labels, subtaskInfo: live.value.subtaskInfo, readOnly: readOnly,
+                    onMove: { taskId, target in drop(taskId, into: target, before: nil) }
+                )
+            } else {
+                columnsBoard(plan)
             }
-            .scrollTargetLayout()
+            #else
+            columnsBoard(plan)
+            #endif
         }
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
-        .scrollIndicators(Theme.horizontalScrollIndicators)
-        .animation(.snappy(duration: 0.25), value: dragging)
-        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in endStaleDrag() })
         .background(Color(.grouped))
         .safeAreaInset(edge: .bottom, spacing: 0) { notices(hidden: plan.hiddenCount) }
         .toolbar {
+            #if os(macOS)
+            ToolbarItem(placement: .topBarTrailing) {
+                Toggle("Group by parent", systemImage: "rectangle.split.1x2", isOn: $groupsByParent)
+                    .help(groupsByParent ? "Show plain columns" : "One row per parent task")
+            }
+            #endif
             ToolbarItem(placement: .topBarTrailing) {
                 Button(
                     "Filter cards",
@@ -204,6 +169,51 @@ struct KanbanBoardView: View {
 // MARK: Notices and column edits
 
 extension KanbanBoardView {
+    /// The plain board: a horizontally paging scroll of bucket columns.
+    private func columnsBoard(_ plan: KanbanBoardPlan) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: 12) {
+                ForEach(columns, id: \.bucket.localId) { column in
+                    KanbanColumnView(
+                        services: services,
+                        view: view,
+                        column: column,
+                        columns: columns,
+                        cards: cards(of: column, in: plan),
+                        expanded: $expandedCards,
+                        labels: live.value.labels,
+                        subtaskInfo: live.value.subtaskInfo,
+                        readOnly: readOnly,
+                        compact: collapsesColumns && (sortByDue || hoverColumn != column.bucket.localId),
+                        collapsed: collapsedIds.contains(column.bucket.localId),
+                        onToggleCollapse: { toggleCollapsed(column.bucket.localId) },
+                        onDragStart: { beginDrag(from: column.bucket.localId) },
+                        onOver: { columnOver(column.bucket.localId, $0) },
+                        onDragEnd: { endDrag() },
+                        onDrop: { taskId, beforeId in
+                            endDrag()
+                            drop(taskId, into: column, before: beforeId)
+                        },
+                        onMoveTo: { taskId, target in drop(taskId, into: target, before: nil) },
+                        onEdit: { editing = BucketEdit(bucket: column.bucket, canDelete: columns.count > 1) },
+                        onSetRole: { role in setRole(role, of: column.bucket) }
+                    )
+                    .containerRelativeFrame(.horizontal) { length, _ in
+                        collapsedIds.contains(column.bucket.localId) ? KanbanCollapsedStrip.width : width(length)
+                    }
+                }
+                if !readOnly && !collapsesColumns { addBucketButton }
+            }
+            .scrollTargetLayout()
+        }
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+        // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
+        .scrollIndicators(Theme.horizontalScrollIndicators)
+        .animation(.snappy(duration: 0.25), value: dragging)
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in endStaleDrag() })
+    }
+
     @ViewBuilder private func notices(hidden hiddenCount: Int) -> some View {
         VStack(spacing: 0) {
             if filter.isActive {
@@ -326,7 +336,7 @@ extension KanbanBoardView {
 
     /// While a card is dragged every column shares the screen, so any of them can be reached without scrolling.
     private func width(_ available: CGFloat) -> CGFloat {
-        guard collapsesColumns else { return Self.columnWidth(available, typeSize: typeSize) }
+        guard collapsesColumns else { return KanbanColumnWidth.of(available, typeSize: typeSize) }
         let count = CGFloat(max(columns.count, 1))
         return max(88, (available - 32 - 12 * (count - 1)) / count)
     }
