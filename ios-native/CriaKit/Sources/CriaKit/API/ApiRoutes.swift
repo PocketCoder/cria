@@ -48,7 +48,8 @@ public enum ApiRoutes {
         ["projects", "*", "views", "*"], ["tasks", "*", "comments", "*"], ["projects", "*", "views", "*", "buckets", "*"],
         ["projects", "*", "users", "*"], ["projects", "*", "teams", "*"], ["notifications", "*"],
         ["tasks", "*", "position"], ["user", "settings", "email"], ["projects", "*", "backgrounds", "unsplash"],
-        ["projects", "*", "views", "*", "buckets", "*", "tasks"], ["user", "bots", "*"]
+        ["projects", "*", "views", "*", "buckets", "*", "tasks"], ["user", "bots", "*"],
+        ["tasks", "*", "read"]
     ]
 
     private static func matches(_ pattern: [String], _ segments: [String]) -> Bool {

@@ -3,7 +3,7 @@ import Observation
 import SwiftUI
 
 enum MacSelection: Hashable {
-    case inbox, today, upcoming, favorites, search
+    case inbox, today, upcoming, favorites, unread, search
     case project(String)
     case savedFilter(Int)
     case label(String)

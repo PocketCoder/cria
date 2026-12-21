@@ -218,6 +218,7 @@ private struct MacSelectionScreen: View {
         case .today: SmartViewScreen(services: services, view: .today, title: "Today")
         case .upcoming: SmartViewScreen(services: services, view: .upcoming, title: "Upcoming")
         case .favorites: TaskListView(services: services, source: .favorites, title: "Favourites")
+        case .unread: TaskListView(services: services, source: .unread, title: "Unread")
         case .search: SearchScreen(services: services, query: "")
         case .project(let localId):
             let title = (try? services.store.project(localId: localId))?.title ?? "Project"
@@ -284,6 +285,8 @@ struct MacRouteDestination: View {
             ProjectScreen(services: services, projectLocalId: localId, title: title)
         case .favorites:
             TaskListView(services: services, source: .favorites, title: "Favourites")
+        case .unread:
+            TaskListView(services: services, source: .unread, title: "Unread")
         case .label(let localId):
             let title = (try? services.store.labels())?.first { $0.localId == localId }?.title ?? "Label"
             TaskListView(services: services, source: .label(localId), title: title)

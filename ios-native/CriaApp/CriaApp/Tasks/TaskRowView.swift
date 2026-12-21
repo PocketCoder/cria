@@ -74,6 +74,7 @@ struct TaskRowView: View {
                     .padding(.bottom, 12)
             }
             Spacer(minLength: 0)
+            if task.isUnread { UnreadDot().padding(.top, Theme.rowTitleTop + 6) }
         }
         .padding(.leading, CGFloat(tree.depth) * TaskListNesting.indent)
         // Fades once the ring's pop has played.
@@ -95,6 +96,7 @@ struct TaskRowView: View {
     private var titleText: some View {
         Text(task.title)
             .font(Theme.rowTitle)
+            .fontWeight(task.isUnread ? .semibold : nil)
             .strikethrough(task.done || completing)
             .foregroundStyle(task.done || completing ? Color(.mutedForeground) : Color(.foreground))
             .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
@@ -103,6 +105,7 @@ struct TaskRowView: View {
     /// "Buy milk, due tomorrow, high priority, not done", with the subtask, project and label details the chips show.
     private var spokenSummary: String {
         var parts = [task.title]
+        if task.isUnread { parts.append("unread") }
         #if os(macOS)
         if let summary = item.summary, !task.done { parts.append(summary) }
         #endif
@@ -253,7 +256,7 @@ extension TaskRowView {
                         RowTitleField(rename: rename)
                     } else {
                         Text(task.title)
-                            .font(.system(size: 13))
+                            .font(.system(size: 13, weight: task.isUnread ? .semibold : .regular))
                             .strikethrough(task.done || completing)
                             .foregroundStyle(task.done || completing ? MacTheme.label3 : Color(.foreground))
                             .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
@@ -274,6 +277,9 @@ extension TaskRowView {
                 if macHasMeta { macMeta }
             }
             Spacer(minLength: 0)
+            if task.isUnread {
+                UnreadDot().alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
+            }
         }
         .padding(.vertical, 8)
         // No indent or guide lines here: TaskRowLink indents a subtask outside its highlight and draws its group.

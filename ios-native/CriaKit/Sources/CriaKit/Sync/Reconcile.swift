@@ -12,11 +12,13 @@ extension Puller {
         try store.healOrphanedSyncFlags()
         // Projects first, so the tasks below find theirs (and a project revived above is filled in again).
         try await pullProjects()
-        let raws = try await api.fetchAllPages("/tasks")
+        let (raws, unreadKnown) = try await fetchTaskList()
         let truncated = raws.count >= defaultPerPage * maxPages
         // The delta pull only sees tasks whose `updated` moved, and label, assignee, position and unarchive changes
         // do not move it. This list is fetched anyway, so store it: every task is brought up to date here.
-        try await storeTaskPages(raws, stamp: !truncated, clearMissingRelations: true, holdForSkipped: false)
+        try await storeTaskPages(
+            raws, stamp: !truncated, clearMissingRelations: true, holdForSkipped: false, unreadKnown: unreadKnown
+        )
         // `/tasks` leaves archived projects out, so their tasks come from each project's own view listing.
         let archivedIds = await pullArchivedProjectTasks()
         await refreshViewsAndBuckets()
@@ -37,15 +39,18 @@ extension Puller {
     @discardableResult
     public func reconcileTaskDeletions() async throws -> Bool {
         let started = isoNow()
-        let raws = try await api.fetchAllPages("/tasks")
+        // Also how unread dots arrive for tasks nobody edited: a comment does not move a task's `updated`.
+        let (raws, unreadKnown) = try await fetchTaskList()
         guard raws.count < defaultPerPage * maxPages else {
-            try await storeTaskPages(raws, stamp: false)
+            try await storeTaskPages(raws, stamp: false, unreadKnown: unreadKnown)
             store.bus.notify(.tasks)
             return false
         }
         // A full list carries every task's relations, so one the server dropped is dropped here too. A task skipped
         // for a missing project does not hold the watermark: this list fetches it again on the next run.
-        try await storeTaskPages(raws, stamp: true, clearMissingRelations: true, holdForSkipped: false)
+        try await storeTaskPages(
+            raws, stamp: true, clearMissingRelations: true, holdForSkipped: false, unreadKnown: unreadKnown
+        )
         // Archived projects' tasks are not in this list; the removal leaves archived projects alone.
         try store.removeTasksMissingOnServer(serverIds: Self.ids(in: raws), fetchedSince: started)
         store.bus.notify(.tasks)

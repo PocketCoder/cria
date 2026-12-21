@@ -175,6 +175,7 @@ struct TaskListView: View {
     private var emptyMessage: String {
         switch source {
         case .favorites: return "Star a task to see it here."
+        case .unread: return "Tasks with comments you have not read show here."
         case .label: return "No tasks carry this label."
         case .project: return "Nothing here yet."
         }

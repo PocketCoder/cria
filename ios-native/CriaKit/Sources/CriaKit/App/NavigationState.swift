@@ -12,6 +12,7 @@ public enum Route: Hashable, Sendable {
     case project(String)
     case task(String)
     case favorites
+    case unread
     case inbox
     case label(String)
     case savedFilter(Int)

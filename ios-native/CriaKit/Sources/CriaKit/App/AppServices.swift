@@ -143,10 +143,16 @@ public final class AppServices: Sendable {
     /// Re-reads one task and its comments from the server, for a detail screen that just opened. The periodic pull
     /// does not fetch comments, so without this other people's comments never arrive. Offline it does nothing.
     public func refreshTaskDetail(localId: String) async {
+        markTaskRead(localId: localId)
         guard let serverId = try? store.taskServerId(localId: localId) else { return }
         await puller.refetchTask(serverId: serverId)
         await puller.pullComments(taskLocalId: localId)
         store.bus.notify(.comments)
+    }
+
+    /// Opening a task reads its comments: clears the unread dot here and tells the server.
+    public func markTaskRead(localId: String) {
+        TaskReadMarker.markRead(taskLocalId: localId, store: store, api: api)
     }
 
     /// The default project the app last learnt from the server (local id), for filing tasks while offline. Nil when

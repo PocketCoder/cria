@@ -167,7 +167,7 @@ public struct DisplayConfig: Codable, Equatable, Sendable {
     public static func defaults(for key: DisplayViewKey) -> DisplayConfig {
         switch key.kind {
         case .project: return DisplayConfig(sort: .manual)
-        case .label, .favorites: return DisplayConfig(groupBy: .project)
+        case .label, .favorites, .unread: return DisplayConfig(groupBy: .project)
         default: return DisplayConfig()
         }
     }
@@ -192,7 +192,7 @@ public struct DisplayConfig: Codable, Equatable, Sendable {
 
 /// What a view is, as far as display options go.
 public enum DisplayViewKind: String, Sendable {
-    case inbox, today, upcoming, favorites, project, label, savedFilter
+    case inbox, today, upcoming, favorites, unread, project, label, savedFilter
 }
 
 /// The key a view's options are saved under: stable across launches, one per view.
@@ -207,6 +207,7 @@ public struct DisplayViewKey: Hashable, Sendable {
     public static let today = DisplayViewKey(rawValue: "today")
     public static let upcoming = DisplayViewKey(rawValue: "upcoming")
     public static let favorites = DisplayViewKey(rawValue: "favorites")
+    public static let unread = DisplayViewKey(rawValue: "unread")
     public static func project(_ localId: String) -> DisplayViewKey { DisplayViewKey(rawValue: "project:\(localId)") }
     public static func label(_ localId: String) -> DisplayViewKey { DisplayViewKey(rawValue: "label:\(localId)") }
     public static func savedFilter(serverId: Int) -> DisplayViewKey { DisplayViewKey(rawValue: "filter:\(serverId)") }
@@ -233,6 +234,7 @@ public struct DisplayViewKey: Hashable, Sendable {
         case .project(let localId): return .project(localId)
         case .favorites: return .favorites
         case .label(let localId): return .label(localId)
+        case .unread: return .unread
         }
     }
 }
@@ -258,7 +260,7 @@ public struct DisplaySections: Equatable, Sendable {
             self.init(groupings: [], completed: true, dueDate: false, project: true)
         case .project, .inbox:
             self.init(groupings: withoutProject, completed: true, dueDate: true, project: false)
-        case .label, .favorites:
+        case .label, .favorites, .unread:
             self.init(groupings: DisplayGroupBy.allCases, completed: true, dueDate: true, project: true)
         case .savedFilter:
             self.init(groupings: DisplayGroupBy.allCases, completed: false, dueDate: true, project: true)

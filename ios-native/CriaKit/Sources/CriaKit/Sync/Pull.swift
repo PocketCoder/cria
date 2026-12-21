@@ -105,20 +105,21 @@ public final class Puller: Sendable {
 
     private func pullTaskPages(filter: String?, stamp: Bool) async throws -> Int {
         let query = filter.map { ["filter": $0] } ?? [:]
-        let raws = try await api.fetchAllPages("/tasks", query: query)
-        return try await storeTaskPages(raws, stamp: stamp)
+        let list = try await fetchTaskList(query: query)
+        return try await storeTaskPages(list.raws, stamp: stamp, unreadKnown: list.unreadKnown)
     }
 
     /// Stores listed tasks with their relations; with `stamp`, moves the task watermark when nothing was skipped
     /// (or regardless, without `holdForSkipped`: a full list fetches a skipped task again anyway).
     @discardableResult
     func storeTaskPages(
-        _ raws: [Data], stamp: Bool, clearMissingRelations: Bool = false, holdForSkipped: Bool = true
+        _ raws: [Data], stamp: Bool, clearMissingRelations: Bool = false, holdForSkipped: Bool = true,
+        unreadKnown: Bool = false
     ) async throws -> Int {
         var decoded: [(task: TaskResponse, raw: Data)] = []
         for data in raws {
             guard let task = try? JSONDecoder().decode(TaskResponse.self, from: data) else { continue }
-            decoded.append((task, data))
+            decoded.append((unreadKnown ? task.markingUnreadKnown() : task, data))
         }
         // One transaction per page of tasks instead of about seven per task: far fewer commits and fsyncs on a large
         // account. A task that fails still stops the step, as before; its page rolls back and is retried next cycle.

@@ -31,6 +31,8 @@ public struct TaskRecord: Equatable, Sendable {
     /// The server id of the attachment used as the task's cover image (`cover_image_attachment_id`). 0 means none was
     /// set; nil means the row has not been read from the server since covers were stored, so nothing is known.
     public internal(set) var coverImageAttachmentId: Int?
+    /// Someone else commented since this user last opened the task (server `is_unread`). Server-owned.
+    public internal(set) var isUnread: Bool
 
     /// The cover attachment's server id, or nil when the task has no cover.
     public var coverAttachmentServerId: Int? {
@@ -61,6 +63,8 @@ public struct TaskRecord: Equatable, Sendable {
         createdById = row["created_by_id"]
         identifier = row["identifier"]
         coverImageAttachmentId = row["cover_image_id"]
+        // Optional read: a query that does not select the column reads it as read.
+        isUnread = (row["is_unread"] as Bool?) ?? false
     }
 }
 
@@ -142,7 +146,7 @@ extension CriaStore {
     static let taskColumns = """
         local_id, server_id, project_local_id, title, description, done, done_at, due_date, \
         start_date, end_date, priority, percent_done, hex_color, position, is_favorite, is_subscribed, \
-        repeat_after, repeat_mode, updated_at, created_at, created_by_id, identifier, cover_image_id
+        repeat_after, repeat_mode, updated_at, created_at, created_by_id, identifier, cover_image_id, is_unread
         """
 
     /// Same order as `listTasksForProject` in `src/db/tasks.ts`. Positions are local per view, so no server sort.
@@ -321,6 +325,8 @@ extension CriaStore {
                 let deleted: Bool = existing["deleted"]
                 // Hidden by a project delete that has not reached the server yet: keep it hidden.
                 if deleted && !dirty { return nil }
+                // Server-owned, so a pending local edit does not hold it back.
+                try CriaStore.writeUnread(connection, payload, localId: localId)
                 if dirty {
                     let lastSynced: String? = existing["last_synced"]
                     try CriaStore.recordConflictIfDiverged(
@@ -341,6 +347,7 @@ extension CriaStore {
             try CriaStore.writeServerFields(
                 connection, payload, rawJSON: rawJSON, projectLocalId: projectLocalId, localId: localId, now: now
             )
+            try CriaStore.writeUnread(connection, payload, localId: localId)
             return localId
         }
     }

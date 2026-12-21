@@ -7,6 +7,7 @@ struct BrowseData: Equatable, Sendable {
     /// Each project's share of tasks done, for the progress pie in its dot.
     var progress: [String: Double] = [:]
     var favouriteCount = 0
+    var unreadCount = 0
     var savedFilters: [SavedFilterRecord] = []
     var labels: [LabelRecord] = []
     var labelCounts: [String: Int] = [:]
@@ -49,6 +50,7 @@ struct BrowseView: View {
                     openCounts: try reading.openTaskCounts(),
                     progress: try reading.taskCountsByProject().compactMapValues(\.fractionDone),
                     favouriteCount: try reading.favouriteTaskCount(),
+                    unreadCount: try reading.unreadTaskCount(),
                     savedFilters: try reading.savedFilters(),
                     labels: try reading.labels(),
                     labelCounts: try reading.openTaskCountsByLabel()
@@ -87,6 +89,13 @@ struct BrowseView: View {
                 NavigationLink(value: Route.favorites) {
                     Label { Text("Favourites") } icon: { Image(systemName: "star.fill").foregroundStyle(Color(.marigold500)) }
                         .badge(live.value.favouriteCount)
+                }
+                // Link shares have no unread state.
+                if !isLinkShare {
+                    NavigationLink(value: Route.unread) {
+                        Label { Text("Unread") } icon: { Image(systemName: "circle.fill").foregroundStyle(Color(.primary)) }
+                            .badge(live.value.unreadCount)
+                    }
                 }
             }
             filtersSection

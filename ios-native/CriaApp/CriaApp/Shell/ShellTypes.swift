@@ -30,6 +30,8 @@ extension AppTab {
 struct TabCounts: Equatable, Sendable {
     var today = 0
     var inbox = 0
+    /// Open tasks with comments not yet read (the Mac sidebar's Unread row).
+    var unread = 0
 
     static func read(_ store: CriaStore, inboxLocalId: String?) throws -> TabCounts {
         let today = try store.smartGroups(.today).reduce(0) { $0 + $1.items.count }

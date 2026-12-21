@@ -75,6 +75,8 @@ struct InlineTaskCard: View {
                 .padding(.leading, Self.contentInset)
             fieldBar.padding(.leading, Self.contentInset)
         }
+        // Opening the card shows the comment count and composer, so it counts as reading the task.
+        .task(id: task.localId) { services.markTaskRead(localId: task.localId) }
         .padding(.horizontal, Self.padding)
         .padding(.vertical, Self.padding - 2)
         .background(Self.fill, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))

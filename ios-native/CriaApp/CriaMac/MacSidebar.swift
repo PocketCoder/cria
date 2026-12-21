@@ -68,7 +68,7 @@ struct MacSidebar: View {
                 let inbox = try services.rememberedDefaultProjectLocalId().map {
                     try reading.tasks(matching: TaskQuery(projectLocalId: $0, includeDone: false)).count
                 } ?? 0
-                return TabCounts(today: today, inbox: inbox)
+                return TabCounts(today: today, inbox: inbox, unread: try reading.unreadTaskCount())
             }
         })
         _progress = State(initialValue: LiveValue(initial: [:]) {
@@ -85,6 +85,9 @@ struct MacSidebar: View {
             inboxRow
             row(.today, .today, count: counts.value.today)
             row(.upcoming, .upcoming)
+            if !isLinkShare {
+                unreadRow
+            }
             // Collapsed by the heading's own chevron rather than `Section(isExpanded:)`, whose system chevron shows
             // only on hover.
             Section {
@@ -196,6 +199,19 @@ struct MacSidebar: View {
         } else {
             row(.inbox, .inbox, count: counts.value.inbox)
         }
+    }
+
+    /// Tasks with comments not read yet. Its count always shows: it is news, not a backlog.
+    private var unreadRow: some View {
+        HStack {
+            Label("Unread", systemImage: "circle.fill")
+            Spacer()
+            if counts.value.unread > 0 {
+                Text("\(counts.value.unread)").font(.system(size: 12)).foregroundStyle(MacTheme.label2).monospacedDigit()
+            }
+        }
+        .macSidebarRow(.unread)
+        .tag(MacSelection.unread)
     }
 
     private func row(_ tab: AppTab, _ destination: MacSelection, count: Int = 0) -> some View {
