@@ -198,7 +198,7 @@ struct TaskFieldMenuItems: View {
 
     var body: some View {
         Menu("Progress", systemImage: "chart.pie") {
-            Picker("Progress", selection: Binding(get: { (task.percentDone * 10).rounded() / 10 }, set: setProgress)) {
+            Picker("Progress", selection: Binding(get: { (task.percentDone * 10).rounded() / 10 }, set: { setProgress($0) })) {
                 ForEach(0...10, id: \.self) { step in Text("\(step * 10)%").tag(Double(step) / 10) }
             }
             .pickerStyle(.inline)
@@ -207,7 +207,7 @@ struct TaskFieldMenuItems: View {
             }
         }
         Menu("Colour", systemImage: "paintpalette") {
-            Picker("Colour", selection: Binding(get: { currentColour }, set: setColour)) {
+            Picker("Colour", selection: Binding(get: { currentColour }, set: { setColour($0) })) {
                 Text("None").tag("")
                 ForEach(taskColours.indices, id: \.self) { index in
                     Text(taskColourNames[index]).tag(taskColours[index])
@@ -215,7 +215,7 @@ struct TaskFieldMenuItems: View {
             }
             .pickerStyle(.inline)
         }
-        Toggle("Start and end dates", systemImage: "calendar.badge.clock", isOn: Binding(get: { hasSpan }, set: setSpan))
+        Toggle("Start and end dates", systemImage: "calendar.badge.clock", isOn: Binding(get: { hasSpan }, set: { setSpan($0) }))
         Divider()
     }
 

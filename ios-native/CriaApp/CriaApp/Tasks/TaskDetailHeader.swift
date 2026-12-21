@@ -69,7 +69,7 @@ struct TaskPanelHeader<Buttons: View>: View {
     var body: some View {
         HStack(spacing: 6) {
             Menu {
-                Picker("Project", selection: Binding(get: { project?.localId ?? "" }, set: onMove)) {
+                Picker("Project", selection: Binding(get: { project?.localId ?? "" }, set: { onMove($0) })) {
                     ForEach(choices, id: \.localId) { Text($0.title).tag($0.localId) }
                 }
                 .pickerStyle(.inline)

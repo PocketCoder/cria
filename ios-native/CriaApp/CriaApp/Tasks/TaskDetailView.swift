@@ -113,7 +113,7 @@ struct TaskDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The project is the title's menu: pick another to move the task.
         .toolbarTitleMenu {
-            Picker("Project", selection: Binding(get: { live.value.task?.projectLocalId ?? "" }, set: moveTask)) {
+            Picker("Project", selection: Binding(get: { live.value.task?.projectLocalId ?? "" }, set: { moveTask($0) })) {
                 ForEach(moveChoices, id: \.localId) { Text($0.title).tag($0.localId) }
             }
         }
