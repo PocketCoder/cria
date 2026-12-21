@@ -329,8 +329,11 @@ struct TableGridView: View {
             let people = assignees[task.localId] ?? []
             let names = people.map(AssigneesSection.name).joined(separator: ", ")
             Group {
-                if people.isEmpty { Text(Self.emptyText).font(Theme.caption).foregroundStyle(Self.emptyColour) }
-                else { KanbanAvatars(assignees: people) }
+                if people.isEmpty {
+                    Text(Self.emptyText).font(Theme.caption).foregroundStyle(Self.emptyColour)
+                } else {
+                    KanbanAvatars(assignees: people)
+                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(names.isEmpty ? "No assignees" : "Assignees: \(names)")
@@ -340,8 +343,11 @@ struct TableGridView: View {
             titleCell(task)
         case .labels:
             Group {
-                if item.labels.isEmpty { Text(Self.emptyText).font(Theme.caption).foregroundStyle(Self.emptyColour) }
-                else { TableLabelChips(labels: item.labels) }
+                if item.labels.isEmpty {
+                    Text(Self.emptyText).font(Theme.caption).foregroundStyle(Self.emptyColour)
+                } else {
+                    TableLabelChips(labels: item.labels)
+                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(item.labels.isEmpty ? "No labels" : "Labels: " + item.labels.map(\.title).joined(separator: ", "))
