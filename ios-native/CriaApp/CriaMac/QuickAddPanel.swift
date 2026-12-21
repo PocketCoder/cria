@@ -30,12 +30,12 @@ final class QuickAddPanel {
             .frame(width: Self.width)
             .fixedSize(horizontal: false, vertical: true)
             // Opaque: a material let the desktop and the window's edge show through as a streak across the panel.
-            .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5)
             )
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .tint(Color(.primary))
             .modifier(MacPreferenceEnvironment())
         let host = NSHostingView(rootView: root)

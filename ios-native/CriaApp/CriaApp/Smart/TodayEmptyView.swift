@@ -30,7 +30,7 @@ struct TodayEmptyView: View {
                     .font(.system(size: 26))
                     .foregroundStyle(Color(.primary))
                     .frame(width: 56, height: 56)
-                    .background(MacTheme.selection, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(MacTheme.selection, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                     // 14pt to the title and 4pt from it to the line, within the stack's 10pt spacing.
                     .padding(.bottom, 4)
                     .accessibilityHidden(true)

@@ -27,7 +27,7 @@ targets:
     info:
       path: Config/CriaApp-Info.plist
       properties:
-        UIAppFonts: [Onest-Bold.ttf]
+        UIAppFonts: [Onest-Bold.ttf, Newsreader-Regular.ttf, Newsreader-Italic.ttf, Newsreader-Medium.ttf, Newsreader-SemiBold.ttf]
         # Ramble's on-device model run continues in the background as a BGContinuedProcessingTask on iOS 26
         # (BackgroundRun.swift). Its identifiers are "<bundle id>.ai.<uuid>". No background mode is needed.
         BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).ai.*"]
@@ -122,7 +122,7 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: io.cria.app
             CFBundleURLSchemes: [cria]
-        # Onest (Fonts/, copied to Resources) for the wordmark, as on iOS.
+        # Onest (the wordmark) and Newsreader (notes and descriptions), from Fonts/, copied to Resources, as on iOS.
         ATSApplicationFontsPath: "."
     settings:
       base:

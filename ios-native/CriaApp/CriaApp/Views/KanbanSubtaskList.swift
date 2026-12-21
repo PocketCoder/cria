@@ -41,7 +41,7 @@ struct KanbanSubtaskList: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     .accessibilityHidden(true)
                 Text("\(doneCount)/\(subtasks.count) subtasks")
@@ -132,7 +132,7 @@ struct KanbanSubtaskPointerList: View {
                             .lineLimit(1)
                         Spacer(minLength: 4)
                         Text(pointer.column ?? "Elsewhere")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(MacTheme.label2)
                             .padding(.horizontal, 6)
                             .frame(height: 16)

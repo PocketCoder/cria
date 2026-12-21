@@ -327,13 +327,13 @@ struct GanttBar: View {
         // The muted project colour, as the sidebar shows it; the accent only for a task and project with none.
         let hex = place.color ?? fallbackColour
         let tint = hex == nil ? Color(.primary) : MacTheme.projectColour(hex: hex)
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
+        RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
             .fill(tint.opacity(place.isPlaceholder ? 0.12 : 0.26))
             .overlay {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(tint.opacity(0.55), lineWidth: 1)
+                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).strokeBorder(tint.opacity(0.55), lineWidth: 1)
             }
         #else
-        RoundedRectangle(cornerRadius: 6).fill((Color(hexString: place.color) ?? Color(.primary)).opacity(place.isPlaceholder ? 0.35 : 0.9))
+        RoundedRectangle(cornerRadius: Theme.controlRadius).fill((Color(hexString: place.color) ?? Color(.primary)).opacity(place.isPlaceholder ? 0.35 : 0.9))
         #endif
     }
 

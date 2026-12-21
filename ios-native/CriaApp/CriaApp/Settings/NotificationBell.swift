@@ -66,7 +66,7 @@ struct NotificationBell: View {
     @ViewBuilder private var badge: some View {
         if unread > 0 {
             Text(unread > 99 ? "99+" : "\(unread)")
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: 12, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(.white)
                 .padding(.horizontal, 4)

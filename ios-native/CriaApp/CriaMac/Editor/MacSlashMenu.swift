@@ -32,8 +32,8 @@ struct MacSlashMenuList: View {
             }
         }
         .frame(width: Self.width, height: Self.height(count: state.commands.count))
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.1)))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Color.primary.opacity(0.1)))
     }
 
     private func row(_ command: SlashCommand, isSelected: Bool) -> some View {
@@ -43,13 +43,13 @@ struct MacSlashMenuList: View {
                 .foregroundStyle(isSelected ? Color.primary : MacTheme.label2)
             VStack(alignment: .leading, spacing: 1) {
                 Text(command.title).font(.system(size: 12, weight: .medium))
-                Text(command.summary).font(.system(size: 10)).foregroundStyle(MacTheme.label2).lineLimit(1)
+                Text(command.summary).font(.system(size: 12)).foregroundStyle(MacTheme.label2).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 8)
         .frame(height: Self.rowHeight)
-        .background(isSelected ? MacTheme.selection : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+        .background(isSelected ? MacTheme.selection : Color.clear, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
         .contentShape(Rectangle())
         .macPointer()
         .onTapGesture { onPick(command) }

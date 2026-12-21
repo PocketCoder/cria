@@ -311,8 +311,9 @@ extension TaskRowLink {
         attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }
     }
 
-    /// Undoing a done task saves at once. Completing shows the done state first and saves after a beat, so the
-    /// burst and the strikethrough are seen before the row leaves a list of open tasks.
+    /// Undoing a done task saves at once. Completing shows the done state first and saves after about a second (design
+    /// system v2), so the tick and the strikethrough are seen, and a mis-tap can be undone in place, before the row
+    /// leaves a list of open tasks.
     private func toggle() {
         let localId = item.task.localId
         #if os(macOS)
@@ -329,17 +330,25 @@ extension TaskRowLink {
             attempt { try undo.updateTask(services, localId: localId, patch: TaskPatch(done: false)) }
             return
         }
-        guard !completing else { return }
+        // A second tap while the row waits takes the completion back before anything is saved.
+        guard !completing else {
+            #if os(macOS)
+            recent?.forget(localId)
+            #endif
+            withAnimation { completing = false }
+            return
+        }
         completing = true
         #if os(macOS)
-        // Kept on screen once saved; the save waits only for the burst (60ms in, 560ms long).
+        // Kept on screen once saved; the save waits only for the pop and the tick.
         recent?.record(item, group: group)
-        let delay = recent == nil ? 900 : 620
+        let delay = recent == nil ? 1_200 : 620
         #else
-        let delay = 900
+        let delay = 1_200
         #endif
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(delay))
+            guard completing else { return }
             attempt { try undo.updateTask(services, localId: localId, patch: TaskPatch(done: true)) }
             if failure != nil {
                 #if os(macOS)

@@ -6,8 +6,8 @@ import SwiftUI
 /// is read-only: no dragging, no add row, no menu.
 struct KanbanColumnView: View {
     #if os(macOS)
-    // The Mac design: radius 16, padding 8, the window's hover fill, a 1.5pt primary ring while dragged over.
-    private static let radius: CGFloat = 16
+    // The Mac design: the card radius (v2), padding 8, the window's hover fill, a 1.5pt primary ring while dragged over.
+    private static let radius: CGFloat = Theme.cardRadius
     private static let padding: CGFloat = 8
     private static let dropOpacity = 1.0
     private static let dropWidth: CGFloat = 1.5
@@ -18,7 +18,7 @@ struct KanbanColumnView: View {
     static let titleFont = Font.system(size: 13, weight: .semibold)
     static let countColour = MacTheme.label3
     #else
-    private static let radius: CGFloat = 20
+    private static let radius: CGFloat = Theme.cardRadius
     private static let padding: CGFloat = 12
     private static let dropOpacity = 0.6
     private static let dropWidth: CGFloat = 2
@@ -93,7 +93,7 @@ struct KanbanColumnView: View {
             KanbanCollapsedStrip(title: column.bucket.title, count: column.tasks.count, onExpand: onToggleCollapse)
                 .overlay {
                     if overColumn {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                             .strokeBorder(dropOutline.opacity(Self.dropOpacity), lineWidth: Self.dropWidth)
                     }
                 }
@@ -273,7 +273,7 @@ struct KanbanColumnView: View {
                 .foregroundStyle(Color(.mutedForeground))
                 .frame(maxWidth: .infinity, minHeight: 64)
                 .background {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                         .strokeBorder(Color(.mutedForeground).opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 }
                 .contentShape(Rectangle())

@@ -3,8 +3,8 @@ import CriaKit
 import SwiftUI
 
 /// The macOS design's completion ring (`MCheck` in the handoff): a circle with a 1.5pt priority stroke and a soft
-/// fill. Ticking it pops the ring (360ms), draws the tick (280ms, 80ms in) and bursts a ring and six sparks (560ms,
-/// the sparks 60ms in), every curve spring-smooth. `PriorityCheck` draws this on the Mac.
+/// fill. Ticking it pops the ring (360ms) and draws the tick (280ms, 80ms in), every curve spring-smooth. Design system
+/// v2 dropped the ring burst and sparks: completion is quiet. `PriorityCheck` draws this on the Mac.
 struct MacPriorityRing: View {
     let priority: Int
     let isDone: Bool
@@ -25,12 +25,9 @@ struct MacPriorityRing: View {
             }
             action()
         } label: {
-            ZStack {
-                MacRingBurst(trigger: burst, color: color, size: size)
-                face
-            }
-            .frame(width: max(Theme.checkTarget, size), height: max(Theme.checkTarget, size))
-            .contentShape(Rectangle())
+            face
+                .frame(width: max(Theme.checkTarget, size), height: max(Theme.checkTarget, size))
+                .contentShape(Rectangle())
         }
         .buttonStyle(MacPressStyle())
         .macPointer()
@@ -92,51 +89,6 @@ struct MacPriorityRing: View {
     private var priorityName: String {
         guard priority > 0, TableCells.priorityNames.indices.contains(priority) else { return "" }
         return "\(TableCells.priorityNames[priority]) priority"
-    }
-}
-
-/// The burst behind the ring: a 1.5pt ring growing from 0.7 to 2.1 times as it fades from 55%, and six sparks
-/// (`cria-spark`) flying 15pt out at 60° steps, alternately the priority colour and the accent.
-private struct MacRingBurst: View {
-    let trigger: Int
-    let color: Color
-    let size: CGFloat
-
-    var body: some View {
-        ZStack {
-            Circle().strokeBorder(color, lineWidth: 1.5)
-                .frame(width: size, height: size)
-                .keyframeAnimator(initialValue: 1.0, trigger: trigger) { view, progress in
-                    view.scaleEffect(0.7 + 1.4 * SpringSmooth.value(progress))
-                        .opacity(0.55 * (1 - SpringSmooth.value(progress)))
-                } keyframes: { _ in
-                    MoveKeyframe(0)
-                    LinearKeyframe(1, duration: 0.56)
-                }
-            ForEach(0..<6, id: \.self) { index in
-                Circle().fill(index.isMultiple(of: 2) ? color : Color(.primary))
-                    .frame(width: 3, height: 3)
-                    .keyframeAnimator(initialValue: 1.0, trigger: trigger) { view, progress in
-                        view.scaleEffect(0.4 + 0.6 * SpringSmooth.value(progress))
-                            .offset(y: -size * 15 / 18 * SpringSmooth.value(progress))
-                            .opacity(Self.sparkOpacity(progress))
-                    } keyframes: { _ in
-                        MoveKeyframe(0)
-                        LinearKeyframe(0, duration: 0.06)
-                        LinearKeyframe(1, duration: 0.56)
-                    }
-                    .rotationEffect(.degrees(Double(index) * 60))
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    /// Fades in over the first 30%, then out, each step eased.
-    nonisolated private static func sparkOpacity(_ progress: Double) -> Double {
-        if progress >= 1 { return 0 }
-        if progress < 0.3 { return SpringSmooth.value(progress / 0.3) }
-        return 1 - SpringSmooth.value((progress - 0.3) / 0.7)
     }
 }
 

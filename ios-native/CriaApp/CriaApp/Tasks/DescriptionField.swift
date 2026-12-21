@@ -149,14 +149,14 @@ struct DescriptionField: View {
         editor
             .padding(.horizontal, 8)
             .padding(.bottom, 6)
-            .background(MacTheme.card, in: RoundedRectangle(cornerRadius: 10))
+            .background(MacTheme.card, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
             .overlay {
-                RoundedRectangle(cornerRadius: 10)
+                RoundedRectangle(cornerRadius: Theme.controlRadius)
                     .strokeBorder(focused ? Color(.primary) : Color.primary.opacity(0.1), lineWidth: focused ? 1 : 0.5)
             }
             .overlay {
                 if focused {
-                    RoundedRectangle(cornerRadius: 12)
+                    RoundedRectangle(cornerRadius: Theme.controlRadius)
                         .stroke(Color(.llama500).opacity(0.25), lineWidth: 3)
                         .padding(-2)
                         .allowsHitTesting(false)

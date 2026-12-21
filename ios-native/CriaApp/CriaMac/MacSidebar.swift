@@ -124,6 +124,8 @@ struct MacSidebar: View {
             }
         }
         .tint(MacTheme.label2)
+        .scrollContentBackground(.hidden)
+        .background(MacTheme.sidebar)
         .environment(\.macSidebarSelection, actions.selection)
         .environment(\.macSidebarSelect, { actions.selection = $0 })
         .navigationSplitViewColumnWidth(min: 200, ideal: 244)
@@ -274,9 +276,9 @@ struct MacProjectDropTarget: ViewModifier {
         content
             .background {
                 if isTargeted {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                         .fill(Color(.primary).opacity(0.22))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color(.primary), lineWidth: 1.5))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).strokeBorder(Color(.primary), lineWidth: 1.5))
                         .padding(.horizontal, -8)
                         .padding(.vertical, -7.5)
                 }

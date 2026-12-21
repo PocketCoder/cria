@@ -168,7 +168,7 @@ struct SmartViewScreen: View {
         .id(live.value.loaded)
         #endif
         .publishesTaskOrder(visible(displayed).flatMap { live.value.nesting.rows(for: $0.items, expanded: expanded).map(\.id) })
-        .criaSurface()
+        .criaTaskList()
         // The default top margin and section gaps left a band of empty space under the title.
         .contentMargins(.top, 0, for: .scrollContent)
         #if os(macOS)
@@ -237,7 +237,7 @@ extension SmartViewScreen {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 12)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                                 .strokeBorder(Color(.border), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                         )
                         .contentShape(Rectangle())
@@ -308,18 +308,15 @@ extension SmartViewScreen {
         macGroupHeader(group)
         #else
         if view == .today && group.key == "overdue" {
-            HStack {
-                Text(group.label).font(Theme.headline).foregroundStyle(Color(.destructive))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
+            CriaSectionHeading(title: group.label, tint: Color(.destructive)) {
                 Button("Reschedule") { rescheduling = group }
                     .font(Theme.rowSubtitle)
                     .accessibilityLabel("Reschedule overdue tasks")
             }
-            .textCase(nil)
+        } else if view == .today, let symbol = TodayGroupStyle.symbol(forTodayGroup: group.key) {
+            CriaSectionHeading(group.label, systemImage: symbol.name, symbolTint: symbol.tint, tint: Color(.foreground))
         } else if !isInbox {
-            Text(group.label).font(Theme.headline).textCase(nil).foregroundStyle(Color(.foreground))
-                .accessibilityAddTraits(.isHeader)
+            CriaSectionHeading(group.label)
         }
         #endif
     }

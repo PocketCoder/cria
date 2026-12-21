@@ -25,13 +25,13 @@ struct MacAttachmentTiles: View {
                 ForEach(attachments, id: \.localId) { tile($0) }
             }
             if let errorText = state.attachmentError {
-                Text(errorText).font(.system(size: 11)).foregroundStyle(Color(.destructive))
+                Text(errorText).font(.system(size: 12)).foregroundStyle(Color(.destructive))
             }
         } header: {
             HStack {
                 Text("Attachments").font(.system(size: 12, weight: .semibold)).foregroundStyle(MacTheme.label2)
                 Spacer()
-                Text("Drop files here").font(.system(size: 11)).foregroundStyle(MacTheme.label3)
+                Text("Drop files here").font(.system(size: 12)).foregroundStyle(MacTheme.label3)
             }
             .textCase(nil)
         }
@@ -46,17 +46,17 @@ struct MacAttachmentTiles: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Color(.primary))
                     .frame(width: 30, height: 30)
-                    .background(Color(.primary).opacity(0.13), in: RoundedRectangle(cornerRadius: 7))
+                    .background(Color(.primary).opacity(0.13), in: RoundedRectangle(cornerRadius: Theme.controlRadius))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(attachment.fileName).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
-                    Text(detail(attachment)).font(.system(size: 11)).foregroundStyle(detailColour(attachment))
+                    Text(detail(attachment)).font(.system(size: 12)).foregroundStyle(detailColour(attachment))
                 }
                 Spacer(minLength: 0)
             }
             .padding(6)
-            .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: 10))
-            .contentShape(RoundedRectangle(cornerRadius: 10))
+            .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
+            .contentShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
         }
         .buttonStyle(.plain)
         .macPointer()

@@ -247,7 +247,7 @@ extension KanbanBoardView {
                 .foregroundStyle(Color(.primary))
                 .frame(width: 200, height: 46)
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                         .strokeBorder(Color(.primary).opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                 )
                 .contentShape(Rectangle())
@@ -262,7 +262,7 @@ extension KanbanBoardView {
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                         .strokeBorder(Color(.primary).opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                 )
         }

@@ -43,7 +43,9 @@ struct MacSmartHeader: View {
     /// The day a group's New Task row fills in: today in Today's due group, the group's own day (its `yyyy-MM-dd`
     /// key) in Upcoming, none elsewhere.
     static func newTaskDay(_ view: SmartView, groupKey: String) -> Date? {
-        if view == .today && groupKey == "today" { return Calendar.cria.startOfDay(for: Date()) }
+        if view == .today && (groupKey == "today" || groupKey == SmartViewGrouping.eveningKey) {
+            return Calendar.cria.startOfDay(for: Date())
+        }
         guard view == .upcoming else { return nil }
         let parts = groupKey.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }

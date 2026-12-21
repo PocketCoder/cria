@@ -33,6 +33,12 @@ The native iOS and Mac apps are at parity with the archived Tauri app (`archive/
 - Live Activities (only the system one for AI background runs exists).
 - Siri acting on on-screen items.
 
+## Design system v2 (December 2026)
+
+Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a flag icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00, `DueDates.eveningHour`). Compiled only in CI.
+
+Waiting on a choice (options board in the redesign mockups): how a task opens on iPhone and on the Mac, the iPhone add button, board card style, sidebar progress pies (needs per-project counts), When chips for start dates in rows, a Logbook, widget colours, and drag-to-insert for the add button.
+
 ## Release / platform
 
 - Mac stable release: the channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`), and installed Tauri builds are offered the native app through `update.json`. Still open: notarisation, a parity audit on a real Mac, and moving Tauri users' unsynced edits and credentials across (they sign in again). The native app needs macOS 15, so Tauri users on older macOS get an update that will not launch.

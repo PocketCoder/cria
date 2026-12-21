@@ -111,6 +111,10 @@ extension SmartViewScreen {
             let day = view == .upcoming ? MacSmartHeader.newTaskDay(view, groupKey: group.key) : nil
             if let day {
                 MacDayHeader(day: day, count: open > 0 ? open : nil)
+            } else if view == .today, let symbol = TodayGroupStyle.symbol(forTodayGroup: group.key) {
+                MacGroupHeader(
+                    title: group.label, count: open > 0 ? open : nil, systemImage: symbol.name, symbolTint: symbol.tint
+                )
             } else {
                 MacGroupHeader(title: group.label, count: open > 0 ? open : nil)
             }

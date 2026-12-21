@@ -41,6 +41,11 @@ enum EditorStyling {
     #if canImport(UIKit)
     static func font(kind: BlockKind, styles: Set<InlineStyle>) -> UIFont {
         let base = baseFont(kind)
+        if usesReadingFace(kind, styles), let reading = ReadingType.font(
+            bold: styles.contains(.bold), italic: styles.contains(.italic)
+        ) {
+            return reading
+        }
         var traits = base.fontDescriptor.symbolicTraits
         if styles.contains(.bold) { traits.insert(.traitBold) }
         if styles.contains(.italic) { traits.insert(.traitItalic) }
@@ -53,6 +58,11 @@ enum EditorStyling {
     #else
     static func font(kind: BlockKind, styles: Set<InlineStyle>) -> NSFont {
         let base = baseFont(kind)
+        if usesReadingFace(kind, styles), let reading = ReadingType.font(
+            bold: styles.contains(.bold), italic: styles.contains(.italic)
+        ) {
+            return reading
+        }
         let bold = styles.contains(.bold) || NSFontManager.shared.traits(of: base).contains(.boldFontMask)
         if styles.contains(.code) || kind == .code {
             return NSFont.monospacedSystemFont(ofSize: base.pointSize * 0.92, weight: bold ? .bold : .regular)
@@ -63,6 +73,13 @@ enum EditorStyling {
         return font
     }
     #endif
+
+    /// Body text, list items and quotes are read, so they take the reading face; headings and code stay SF Pro.
+    private static func usesReadingFace(_ kind: BlockKind, _ styles: Set<InlineStyle>) -> Bool {
+        if styles.contains(.code) || kind == .code { return false }
+        if case .heading = kind { return false }
+        return true
+    }
 
     /// Where an image's bytes come from: `src`, or `data-src` when `src` is only the "#" stand-in Vikunja-web writes.
     static func source(of image: RichImage) -> String {
@@ -139,7 +156,8 @@ enum EditorStyling {
 
     private static func paragraphStyle(kind: BlockKind, depth: Int, context: BlockContext) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
-        style.paragraphSpacing = 6
+        style.paragraphSpacing = 8
+        if kind != .rule, kind != .code { style.lineHeightMultiple = ReadingType.lineHeightMultiple }
         var indent: CGFloat
         switch kind {
         case .bullet, .ordered, .task: indent = EditorMetrics.indent * CGFloat(depth + 1)

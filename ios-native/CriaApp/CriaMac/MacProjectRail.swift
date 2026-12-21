@@ -119,9 +119,9 @@ struct MacProjectRail: View {
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
         }
     }
 
@@ -183,7 +183,7 @@ struct MacProjectRail: View {
                         if let due = task.dueDate {
                             Text(DueDates.label(due, now: Date(), display: dateDisplay))
                                 .font(.system(size: 12))
-                                .foregroundStyle(DueDates.isOverdue(due, now: Date()) ? MacTheme.coral : MacTheme.label2)
+                                .foregroundStyle(DueDates.isDeadlinePressing(due, now: Date()) ? MacTheme.coral : MacTheme.label2)
                         }
                     }
                     .frame(height: 28)

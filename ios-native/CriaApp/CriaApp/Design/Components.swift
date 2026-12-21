@@ -89,9 +89,9 @@ enum ChipContrast {
     }
 }
 
-/// Todoist-style completion ring: priority-coloured stroke and soft fill. Completing pops the circle, draws
-/// the tick, bursts a ring and six sparks, and plays a success haptic. Reduce Motion skips the pop and burst and
-/// fades the tick in; the haptic stays. The ring grows a little with Dynamic Type.
+/// Completion ring: priority-coloured stroke and soft fill. Completing pops the circle, draws the tick and plays a
+/// success haptic; design system v2 dropped the ring burst and sparks, so completion stays quiet. Reduce Motion skips
+/// the pop and fades the tick in; the haptic stays. The ring grows a little with Dynamic Type.
 struct PriorityCheck: View {
     let priority: Int
     let isDone: Bool
@@ -143,7 +143,6 @@ struct PriorityCheck: View {
                 SpringKeyframe(0.92, duration: 0.11)
                 SpringKeyframe(1.0, duration: 0.12)
             }
-            .background { BurstView(trigger: burst, color: color, size: ring) }
             .frame(width: max(Theme.checkTarget, ring), height: max(Theme.checkTarget, ring))
             .contentShape(Rectangle())
         }
@@ -159,48 +158,6 @@ struct PriorityCheck: View {
     private var priorityName: String {
         guard priority > 0, TableCells.priorityNames.indices.contains(priority) else { return "" }
         return "\(TableCells.priorityNames[priority]) priority"
-    }
-}
-
-private struct BurstState {
-    var scale: CGFloat = 1
-    var opacity: Double = 0
-    var distance: CGFloat = 0
-}
-
-private struct BurstView: View {
-    let trigger: Int
-    let color: Color
-    let size: CGFloat
-
-    var body: some View {
-        ZStack {
-            Circle().strokeBorder(color, lineWidth: 2)
-                .keyframeAnimator(initialValue: BurstState(), trigger: trigger) { view, state in
-                    view.scaleEffect(state.scale).opacity(state.opacity)
-                } keyframes: { _ in
-                    KeyframeTrack(\.scale) { MoveKeyframe(0.7); CubicKeyframe(2.1, duration: 0.56) }
-                    KeyframeTrack(\.opacity) { MoveKeyframe(trigger == 0 ? 0 : 0.55); CubicKeyframe(0, duration: 0.56) }
-                }
-            ForEach(0..<8, id: \.self) { index in
-                Circle().fill(index.isMultiple(of: 2) ? color : Color(.primary))
-                    .frame(width: 5, height: 5)
-                    .keyframeAnimator(initialValue: BurstState(scale: 0.4), trigger: trigger) { view, state in
-                        view.scaleEffect(state.scale).offset(y: -state.distance).opacity(state.opacity)
-                    } keyframes: { _ in
-                        KeyframeTrack(\.distance) { MoveKeyframe(0); CubicKeyframe(size * 0.78, duration: 0.56) }
-                        KeyframeTrack(\.scale) { MoveKeyframe(0.4); CubicKeyframe(1, duration: 0.56) }
-                        KeyframeTrack(\.opacity) {
-                            MoveKeyframe(0)
-                            LinearKeyframe(trigger == 0 ? 0 : 1, duration: 0.17)
-                            LinearKeyframe(0, duration: 0.39)
-                        }
-                    }
-                    .rotationEffect(.degrees(Double(index) * 45))
-            }
-        }
-        .frame(width: size, height: size)
-        .allowsHitTesting(false)
     }
 }
 
@@ -324,7 +281,7 @@ private struct FormRowButtonBody: View {
             .foregroundStyle(configuration.role == .destructive ? Color(.destructive) : Color(.primary))
             .contentShape(Rectangle())
             .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                     .fill(Color(.foreground).opacity(hovering && isEnabled ? 0.05 : 0))
                     .padding(.horizontal, -6)
                     .padding(.vertical, -3)
@@ -349,6 +306,22 @@ extension View {
         scrollContentBackground(.hidden)
             .background(Color(.grouped))
             .listRowBackground(Color(.cell))
+        #endif
+    }
+
+    /// A list of tasks (design system v2): on iOS the rows sit straight on the warm canvas, with no grouped cards and
+    /// no separators between rows; section headings (`CriaSectionHeading`) carry the only hairlines. Swipe, edit mode
+    /// and the scroll-edge effect stay system-drawn. Settings and form sheets keep `criaSurface()`. The Mac's task
+    /// lists already sit on the window canvas, so it is `criaSurface()` there.
+    func criaTaskList() -> some View {
+        #if os(macOS)
+        criaSurface()
+        #else
+        listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color(.background))
+            .listRowBackground(Color(.background))
+            .listRowSeparator(.hidden)
         #endif
     }
 

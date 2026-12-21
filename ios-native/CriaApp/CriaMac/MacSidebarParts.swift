@@ -17,7 +17,7 @@ struct MacSidebarHeader: View {
             } label: {
                 HStack(spacing: 4) {
                     Text(title)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .semibold))
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
@@ -37,7 +37,7 @@ struct MacSidebarHeader: View {
                         .font(.system(size: 11, weight: .medium))
                         .frame(width: 18, height: 18)
                         .background {
-                            if hoveringAdd { RoundedRectangle(cornerRadius: 5, style: .continuous).fill(MacTheme.fill) }
+                            if hoveringAdd { RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(MacTheme.fill) }
                         }
                         .contentShape(Rectangle())
                 }
@@ -78,7 +78,7 @@ struct MacSidebarRowState: ViewModifier {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                     .fill(isSelected ? MacTheme.selection : hovering ? MacTheme.fill : Color.clear)
                     .padding(.horizontal, -8)
                     .padding(.vertical, -7.5)

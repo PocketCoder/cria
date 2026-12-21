@@ -108,7 +108,7 @@ struct InspectorRemindersValue: View {
             DatePicker("Remind at", selection: $customDate)
             HStack {
                 if customDate <= Date() {
-                    Text("Pick a future time").font(.system(size: 11)).foregroundStyle(MacTheme.label2)
+                    Text("Pick a future time").font(.system(size: 12)).foregroundStyle(MacTheme.label2)
                 }
                 Spacer()
                 Button("Cancel") { choosingTime = false }
@@ -186,7 +186,7 @@ struct InspectorLabelsValue: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(MacTheme.label2)
                     .frame(width: 24, height: 24)
-                    .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 7))
+                    .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
             }
             .buttonStyle(.plain)
             .macPointer()

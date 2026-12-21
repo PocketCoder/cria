@@ -254,7 +254,7 @@ extension GanttChart {
             let date = Date(timeIntervalSince1970: Double(tick.day) * 86_400)
             let month = utc.component(.month, from: date)
             let top = tick.label == "1" ? months[month - 1] : weekday
-            context.draw(Text(top).font(.system(size: 10)).foregroundStyle(colour), at: CGPoint(x: centre, y: 12))
+            context.draw(Text(top).font(.system(size: 12)).foregroundStyle(colour), at: CGPoint(x: centre, y: 12))
             let dayText = Text(tick.label).font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(isToday ? Color(.primary) : Color(.foreground))
             context.draw(dayText, at: CGPoint(x: centre, y: 27))
@@ -275,7 +275,7 @@ private struct GanttTaskColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Task")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(MacTheme.label2)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: GanttChart.Layout.header, maxHeight: GanttChart.Layout.header, alignment: .leading)

@@ -172,7 +172,7 @@ struct ProjectListView: View {
         }
         #endif
         .publishesTaskOrder(openSections.flatMap { rows($0.items).map(\.id) } + rows(doneItems).map(\.id))
-        .criaSurface()
+        .criaTaskList()
         .environment(\.editMode, $editMode)
         .overlay { emptyState.allowsHitTesting(false) }
         .overlay {
@@ -202,8 +202,7 @@ struct ProjectListView: View {
 
     @ViewBuilder private func groupHeader(_ label: String) -> some View {
         if !label.isEmpty {
-            Text(label).font(Theme.headline).textCase(nil).foregroundStyle(Color(.foreground))
-                .accessibilityAddTraits(.isHeader)
+            CriaSectionHeading(label)
         }
     }
 
@@ -343,7 +342,7 @@ extension ProjectListView {
     private var completedShown: Bool { true }
 
     private var completedHeader: some View {
-        Text("Completed").font(Theme.headline).textCase(nil).foregroundStyle(Color(.foreground))
+        CriaSectionHeading("Completed", tint: Color(.mutedForeground))
     }
     #endif
 

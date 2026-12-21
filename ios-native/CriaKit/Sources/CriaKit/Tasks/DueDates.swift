@@ -63,6 +63,27 @@ public enum DueDates {
         return day < calendar.startOfDay(for: now)
     }
 
+    /// Due on today's calendar day, timed or all day, whether or not its time has passed (the deadline colour).
+    public static func isDueToday(_ iso: String, now: Date, calendar: Calendar = .cria) -> Bool {
+        guard let day = calendarDate(iso, calendar: calendar) else { return false }
+        return calendar.isDate(day, inSameDayAs: now)
+    }
+
+    /// The deadline colour (design system v2): coral once the due day has come, overdue or due today.
+    public static func isDeadlinePressing(_ iso: String, now: Date, calendar: Calendar = .cria) -> Bool {
+        isOverdue(iso, now: now, calendar: calendar) || isDueToday(iso, now: now, calendar: calendar)
+    }
+
+    /// Evening (design system v2's This Evening on Today): a timed value at or after 18:00 on its day. All-day values
+    /// are never evening.
+    public static func isEvening(_ iso: String, calendar: Calendar = .cria) -> Bool {
+        guard hasTimeOfDay(iso), let date = parse(iso) else { return false }
+        return calendar.component(.hour, from: date) >= eveningHour
+    }
+
+    /// Where This Evening starts.
+    public static let eveningHour = 18
+
     /// Compact row label: Today, Tomorrow, Yesterday, a weekday within the coming week, else "d MMM",
     /// with the time appended when one was set.
     /// Far dates and times follow `display` (Settings > General); "Today" and the weekday names stay words.

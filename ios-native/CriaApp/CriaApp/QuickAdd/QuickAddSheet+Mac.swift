@@ -94,7 +94,7 @@ extension QuickAddSheet {
     }
 
     private static func hintToken(_ token: String) -> Text {
-        Text(token).font(.system(size: 11, design: .monospaced)).foregroundStyle(Color(.foreground))
+        Text(token).font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(.foreground))
     }
 
     private var panelFooter: some View {

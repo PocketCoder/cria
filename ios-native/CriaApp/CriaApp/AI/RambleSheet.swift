@@ -161,7 +161,7 @@ struct RambleSheet: View {
             }
         }
         .padding(12)
-        .background(Color(.cell), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
     /// 64pt prominent circle with a caption. Listening shows pause and pulses (scale 1, 1.08, 1 over 1.4s); Reduce

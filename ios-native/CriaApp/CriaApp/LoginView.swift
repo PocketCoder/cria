@@ -322,7 +322,7 @@ extension LoginView {
                 .accessibilityIdentifier("login.token")
                 .macLoginField()
             Text("Create one in Vikunja under Settings → API tokens.")
-                .font(.system(size: 11)).foregroundStyle(MacTheme.label2)
+                .font(.system(size: 12)).foregroundStyle(MacTheme.label2)
         case .linkShare:
             macLabel("Share link")
             shareFields
@@ -355,7 +355,7 @@ private extension View {
     func macLoginField() -> some View {
         padding(.horizontal, 10)
             .frame(minHeight: 32)
-            .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
             .focusEffectDisabled()
     }
 }

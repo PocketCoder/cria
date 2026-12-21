@@ -67,7 +67,7 @@ struct SessionsView: View {
                 .font(.system(size: 20))
                 .foregroundStyle(Color(.primary))
                 .frame(width: 36, height: 36)
-                .background(Color(.primarySoft), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(Color(.primarySoft), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(session.deviceName).font(Theme.rowTitle).lineLimit(1)

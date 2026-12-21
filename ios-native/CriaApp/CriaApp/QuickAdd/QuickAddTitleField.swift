@@ -144,7 +144,7 @@ private final class PillLayoutManager: NSLayoutManager {
             enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: none, in: container) { rect, _ in
                 let pill = rect.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -3, dy: 1)
                 fill.setFill()
-                UIBezierPath(roundedRect: pill, cornerRadius: 7).fill()
+                UIBezierPath(roundedRect: pill, cornerRadius: Theme.controlRadius - 2).fill()
             }
         }
     }

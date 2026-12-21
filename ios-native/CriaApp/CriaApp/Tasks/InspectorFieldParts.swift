@@ -46,7 +46,7 @@ struct InspectorPopUpLabel: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 24)
-        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 7))
+        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
     }
 }
 
@@ -76,8 +76,8 @@ struct InspectorPopUp<Content: View>: View {
 struct InspectorFieldBoxStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+            .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
     }
 }
 #endif

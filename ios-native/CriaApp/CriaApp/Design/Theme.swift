@@ -76,7 +76,8 @@ enum Theme {
     /// Chips that are the main control (quick add's row on iOS).
     static let largeChip = Font.subheadline.weight(.medium)
     static let caption = Font.footnote
-    static let footnote = Font.caption2
+    /// Design system v2: 12pt is the floor, so the smallest tier is caption (12pt), not caption2 (11pt).
+    static let footnote = Font.caption
     static let wordmark = Font.custom(brandFont, size: 34, relativeTo: .largeTitle)
     #if os(macOS)
     /// Ramble's transcript and proposal titles. The Mac quick-add panel keeps its fixed sizes (no Dynamic Type there).
@@ -88,9 +89,18 @@ enum Theme {
     static let rambleTitle = Font.callout
     #endif
 
-    /// Custom cards only (Kanban); inset-grouped sections are drawn by the system.
-    static let radius: CGFloat = 12
-    static let cardRadius: CGFloat = 20
+    /// Design system v2 has three radii: controls, cards and full (`Capsule`/`Circle`). Controls are buttons, inputs,
+    /// menus, list and nav rows, picker rows, segmented tracks and Kanban cards.
+    static let controlRadius: CGFloat = 8
+    /// Cards and sheets: an opened task, Kanban columns, popovers, panels, dialogs. 22 on iOS, concentric with the
+    /// device corners on iOS 26; 14 on the Mac. Inset-grouped sections are drawn by the system.
+    #if os(macOS)
+    static let cardRadius: CGFloat = 14
+    #else
+    static let cardRadius: CGFloat = 22
+    #endif
+    /// Custom cards that sit inside a screen (the project banner, the wide table): the card radius.
+    static let radius: CGFloat = cardRadius
     static let chipHeight: CGFloat = 22
     static let largeChipHeight: CGFloat = 32
     #if os(macOS)

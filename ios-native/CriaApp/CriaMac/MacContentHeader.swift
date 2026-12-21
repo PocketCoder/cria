@@ -47,20 +47,29 @@ extension MacContentHeader where Trailing == EmptyView {
     }
 }
 
-/// A group of task rows: SF 13 semibold title, the count in the tertiary shade, an optional action on the right and a
-/// hairline under it.
+/// A group of task rows (design system v2's section heading): SF 15 semibold title, an optional filled symbol before it
+/// (Today's star, This Evening's moon), the count in the tertiary shade, an optional action on the right and a hairline
+/// under it.
 struct MacGroupHeader: View {
     let title: String
     var count: Int?
     var tint: Color = Color(.foreground)
+    var systemImage: String?
+    var symbolTint: Color?
     var actionTitle: String?
     var action: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(symbolTint ?? tint)
+                        .accessibilityHidden(true)
+                }
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(tint)
                     .accessibilityAddTraits(.isHeader)
                 if let count {
@@ -164,7 +173,7 @@ struct MacNewTaskRow: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 34)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(hovering ? MacTheme.fill : .clear))
+            .background(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(hovering ? MacTheme.fill : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

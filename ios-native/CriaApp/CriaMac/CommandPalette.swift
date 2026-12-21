@@ -55,11 +55,11 @@ struct CommandPalette: View {
                     }
                     .onChange(of: query) { chosen = 0 }
                 Text("esc")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(MacTheme.label3)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 5))
+                    .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
             }
             .padding(.horizontal, 16)
             .frame(height: 54)
@@ -69,7 +69,7 @@ struct CommandPalette: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(groups, id: \.title) { group in
                             Text(group.title)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(MacTheme.label3)
                                 .padding(.horizontal, 10)
                                 .padding(.top, 8)
@@ -112,13 +112,13 @@ struct CommandPalette: View {
             Text(item.title).font(.system(size: 13)).foregroundStyle(selected ? Color.white : Color(.foreground)).lineLimit(1)
             Spacer()
             Text(item.shortcut ?? (item.taskId == nil ? "" : item.detail))
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(selected ? Color.white.opacity(0.8) : MacTheme.label3)
                 .lineLimit(1)
         }
         .padding(.horizontal, 10)
         .frame(height: 32)
-        .background(selected ? Color(.primary) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(selected ? Color(.primary) : Color.clear, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
     }
 
     /// The palette's sections, in display order, each row carrying its index in `shown`.

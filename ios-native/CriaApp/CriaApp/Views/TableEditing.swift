@@ -98,7 +98,7 @@ struct TableEditCell: View {
         switch column {
         case .labels: return item.labels.first.flatMap { LegibleTint.chip($0.hexColor, scheme: colorScheme) } ?? Color(.info)
         case .dueDate:
-            if let due = task.dueDate, !task.done, DueDates.isOverdue(due, now: Date()) { return Color(.destructive) }
+            if let due = task.dueDate, !task.done, DueDates.isDeadlinePressing(due, now: Date()) { return Color(.destructive) }
             return Color(.mutedForeground)
         default: return Color(.mutedForeground)
         }

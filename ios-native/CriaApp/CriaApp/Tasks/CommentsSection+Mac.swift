@@ -31,7 +31,7 @@ extension CommentsSection {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(comment.authorName ?? "You").font(.system(size: 12, weight: .semibold))
                     if let stamp = Self.timestamp(comment) {
-                        Text(stamp).font(.system(size: 11)).foregroundStyle(MacTheme.label3)
+                        Text(stamp).font(.system(size: 12)).foregroundStyle(MacTheme.label3)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -89,7 +89,7 @@ struct MacCommentComposer: View {
         .padding(.leading, 10)
         .padding(.trailing, 4)
         .frame(height: 30)
-        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 8))
+        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
         .animation(.easeOut(duration: 0.15), value: trimmed.isEmpty)
     }
 

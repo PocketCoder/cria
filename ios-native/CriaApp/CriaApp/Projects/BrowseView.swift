@@ -128,7 +128,7 @@ struct BrowseView: View {
             if let duplicatingTitle {
                 ProgressView("Duplicating \(duplicatingTitle)…")
                     .padding(20)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             }
         }
         .sheet(item: $editor) { target in

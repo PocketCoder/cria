@@ -85,11 +85,11 @@ struct ShoppingPhotoSheet: View {
     private var viewport: some View {
         let compact = !items.isEmpty
         return ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.black)
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Color.black)
             if let captured, compact {
                 Image(platformImage: captured).resizable().scaledToFill()
                     .frame(maxWidth: .infinity, maxHeight: 180)
-                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             } else {
                 CornerGuides().padding(18)
                 VStack {
@@ -155,7 +155,7 @@ struct ShoppingPhotoSheet: View {
                     .padding(.horizontal, 14)
                 }
             }
-            .background(Color(.cell), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .disabled(tidying)
             VStack(spacing: 0) {
                 Picker("Project", selection: $projectId) {
@@ -166,7 +166,7 @@ struct ShoppingPhotoSheet: View {
                 Divider().padding(.leading, 14)
                 TextField("Label (optional)", text: $label).padding(.horizontal, 14).frame(minHeight: 48)
             }
-            .background(Color(.cell), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             Button("Start over", role: .destructive) { items = []; captured = nil; untidied = nil }
                 .font(Theme.rowSubtitle).frame(maxWidth: .infinity)
                 .disabled(tidying)

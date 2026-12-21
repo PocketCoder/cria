@@ -35,7 +35,8 @@ struct KanbanCardView: View {
     var isExpanded: Binding<Bool> = .constant(false)
 
     #if os(macOS)
-    static let radius: CGFloat = 11
+    /// Design system v2: Kanban cards take the control radius.
+    static let radius: CGFloat = Theme.controlRadius
     // The Mac card: padding 10, a 16pt ring and an SF 13/17 title.
     private static let ringSize: CGFloat = 16
     private static let padding: CGFloat = 10
@@ -46,7 +47,8 @@ struct KanbanCardView: View {
     /// Comment counts the board read from the server; a task with no entry shows none.
     @Environment(\.commentCounts) private var commentCounts
     #else
-    static let radius: CGFloat = 14
+    /// Inside the 22pt column with 12pt padding, a little over the control radius keeps the corners concentric.
+    static let radius: CGFloat = Theme.controlRadius + 2
     private static let ringSize: CGFloat = 20
     private static let padding: CGFloat = 12
     private static let titleFont = Theme.rowSubtitle.weight(.medium)
@@ -229,8 +231,8 @@ struct KanbanCardView: View {
         if showsDue, let due = task.dueDate {
             CriaChip(
                 text: DueDates.label(due, now: Date(), display: dateDisplay),
-                systemImage: task.repeatAfter > 0 ? "repeat" : "calendar",
-                tint: DueDates.isOverdue(due, now: Date()) ? Color(.destructive) : Color(.mutedForeground)
+                systemImage: task.repeatAfter > 0 ? "repeat" : "flag",
+                tint: DueDates.isDeadlinePressing(due, now: Date()) ? Color(.destructive) : Color(.mutedForeground)
             )
         }
         if showsPriority, let name = TableCells.priorityName(task.priority) {
@@ -264,7 +266,7 @@ extension KanbanCardView {
                     if let parentId { openTask?(parentId) }
                 } label: {
                     Label(parentColumn.map { "\(parentTitle) · \($0)" } ?? parentTitle, systemImage: "arrow.turn.up.left")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(MacTheme.label2)
                         .lineLimit(1)
                 }
@@ -336,8 +338,8 @@ extension KanbanCardView {
             }
             if showsDue, let due = task.dueDate {
                 MacSignal(
-                    systemImage: "calendar", text: DueDates.label(due, now: Date(), display: dateDisplay),
-                    tint: DueDates.isOverdue(due, now: Date()) ? MacTheme.coral : MacTheme.label2
+                    systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay),
+                    tint: DueDates.isDeadlinePressing(due, now: Date()) ? MacTheme.coral : MacTheme.label2
                 )
             }
             if task.repeatAfter > 0 { MacSignal(systemImage: "repeat", spoken: "Repeats") }
@@ -357,7 +359,7 @@ extension KanbanCardView {
             ForEach(labels.prefix(2), id: \.localId) { label in MacLabelTag(label: label) }
             if labels.count > 2 { MacSignal(systemImage: "tag", text: "+\(labels.count - 2)") }
         }
-        .font(.system(size: 11))
+        .font(.system(size: 12))
     }
 }
 #endif

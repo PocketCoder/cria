@@ -53,11 +53,11 @@ struct MacProjectIconPicker: View {
         HStack(spacing: 12) {
             MacProjectGlyph(project: project, size: 20)
                 .frame(width: 40, height: 40)
-                .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(project.title).font(.system(size: 15, weight: .semibold))
                 Text("The icon shows in the sidebar and the project's title.")
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(MacTheme.label2)
             }
         }
@@ -91,7 +91,7 @@ struct MacProjectIconPicker: View {
             label()
                 .frame(width: 40, height: 40)
                 .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                         .fill(isCurrent ? MacTheme.selection : Color.clear)
                 )
                 .contentShape(Rectangle())

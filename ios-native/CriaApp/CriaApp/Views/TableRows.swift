@@ -147,7 +147,7 @@ struct TableCompactRow: View {
     private func tint(_ column: TableViewColumn) -> Color {
         switch column {
         case .dueDate:
-            if let due = task.dueDate, !task.done, DueDates.isOverdue(due, now: Date()) { return Color(.destructive) }
+            if let due = task.dueDate, !task.done, DueDates.isDeadlinePressing(due, now: Date()) { return Color(.destructive) }
             return Color(.mutedForeground)
         case .priority:
             return ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground)
@@ -210,7 +210,7 @@ struct TableGridView: View {
     private static let columnSpacing: CGFloat = 0
     // The Mac design: a 36pt header in SF 11 Semibold `l2`, rows at least 40pt with 6pt above and below a two-line cell,
     // 12pt either side of each cell, empty cells as "—" in `l3`.
-    private static let headerFont = Font.system(size: 11, weight: .semibold)
+    private static let headerFont = Font.system(size: 12, weight: .semibold)
     private static let headerColour = MacTheme.label2
     private static let headerHeight: CGFloat? = 36
     private static let rowPadding: CGFloat = 6

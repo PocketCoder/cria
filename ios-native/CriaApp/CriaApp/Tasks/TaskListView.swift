@@ -86,8 +86,7 @@ struct TaskListView: View {
                     }
                     #else
                     if !section.label.isEmpty {
-                        Text(section.label).font(Theme.headline).textCase(nil).foregroundStyle(Color(.foreground))
-                            .accessibilityAddTraits(.isHeader)
+                        CriaSectionHeading(section.label)
                     }
                     #endif
                 }
@@ -111,7 +110,7 @@ struct TaskListView: View {
         .environment(\.recentlyCompleted, recent)
         #endif
         .publishesTaskOrder(shown.flatMap { TaskListNesting.rows($0.items, children: live.value.children, collapsed: collapsed).map(\.id) })
-        .criaSurface()
+        .criaTaskList()
         .overlay {
             if live.value.loaded && live.value.items.isEmpty {
                 if let firstSync, !firstSync.isReady {

@@ -24,7 +24,7 @@ struct SearchScreen: View {
     var body: some View {
         resultsList
         .publishesTaskOrder(shownTasks.map(\.task.localId))
-            .criaSurface()
+            .criaTaskList()
         .overlay { overlay }
         .navigationTitle("Search")
         .modifier(OwnSearchField(text: $text, isEnabled: query == nil))
@@ -59,37 +59,37 @@ struct SearchScreen: View {
         List {
             filterChips
             if !results.projects.isEmpty {
-                Section("Projects") {
+                Section {
                     ForEach(results.projects, id: \.localId) { project in
                         NavigationLink(value: Route.project(project.localId)) { Label(project.title, systemImage: "folder") }
                     }
-                }
+                } header: { CriaSectionHeading("Projects") }
             }
             if !results.labels.isEmpty {
-                Section("Labels") {
+                Section {
                     ForEach(results.labels, id: \.localId) { label in
                         NavigationLink(value: Route.label(label.localId)) { Label(label.title, systemImage: "tag") }
                     }
-                }
+                } header: { CriaSectionHeading("Labels") }
             }
             if !results.filters.isEmpty {
-                Section("Filters") {
+                Section {
                     ForEach(results.filters, id: \.serverId) { filter in
                         NavigationLink(value: Route.savedFilter(filter.serverId)) {
                             Label(filter.title, systemImage: "line.3.horizontal.decrease.circle")
                         }
                     }
-                }
+                } header: { CriaSectionHeading("Filters") }
             }
             if !results.tasks.isEmpty {
-                Section("Tasks") {
+                Section {
                     ForEach(results.tasks, id: \.task.localId) { item in
                         TaskRowLink(
                             services: services, item: item, showProject: true,
                             tree: TaskRowTree(parentTitle: parentTitles[item.task.localId])
                         )
                     }
-                }
+                } header: { CriaSectionHeading("Tasks") }
             }
         }
     }

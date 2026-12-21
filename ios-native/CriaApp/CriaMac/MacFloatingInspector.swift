@@ -48,7 +48,7 @@ struct MacFloatingInspector: ViewModifier {
     }
 
     private var card: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
         return MacTaskInspector(services: services, actions: actions)
             .frame(width: cardWidth)
             .frame(maxHeight: .infinity)

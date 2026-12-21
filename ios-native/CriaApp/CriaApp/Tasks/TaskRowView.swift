@@ -76,7 +76,7 @@ struct TaskRowView: View {
             Spacer(minLength: 0)
         }
         .padding(.leading, CGFloat(tree.depth) * TaskListNesting.indent)
-        // Fades once the ring's burst has played.
+        // Fades once the ring's pop has played.
         .opacity(completing && !task.done ? 0.45 : 1)
         .animation(.easeOut(duration: 0.3).delay(0.35), value: completing)
         .background(alignment: .leading) { guides }
@@ -168,11 +168,12 @@ struct TaskRowView: View {
             layout {
                 if let progress = tree.progress { subtaskChip(progress) }
                 if let due {
-                    let overdue = DueDates.isOverdue(due, now: Date())
+                    // Design system v2: the due date is the deadline, flagged, and coral once it is today or past.
+                    let pressing = DueDates.isDeadlinePressing(due, now: Date())
                     CriaChip(
                         text: DueDates.label(due, now: Date(), display: dateDisplay),
-                        systemImage: task.repeatAfter > 0 ? "repeat" : "calendar",
-                        tint: overdue ? Color(.destructive) : Color(.mutedForeground)
+                        systemImage: task.repeatAfter > 0 ? "repeat" : "flag",
+                        tint: pressing ? Color(.destructive) : Color(.mutedForeground)
                     )
                 }
                 if showProject && !task.done, let title = item.projectTitle {
@@ -252,7 +253,7 @@ extension TaskRowView {
                 // No description excerpt: the meta line's notes glyph says there is one, and the inspector shows it.
                 if let parent = tree.parentTitle {
                     Text("Subtask of ‘\(parent)’")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(MacTheme.label3)
                         .lineLimit(1)
                 }
@@ -295,7 +296,7 @@ extension TaskRowView {
         HStack(spacing: 10) {
             if let progress = tree.progress { MacSignal.subtasks(done: progress.done, total: progress.total) }
             if let due = task.dueDate {
-                MacSignal(systemImage: "calendar", text: DueDates.label(due, now: Date(), display: dateDisplay), tint: macDueTint(due))
+                MacSignal(systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay), tint: macDueTint(due))
             }
             if let percent = TaskRowSignals.percent(task) { MacSignal(systemImage: "chart.pie", text: "\(percent)%") }
             if task.repeatAfter > 0 || task.repeatMode != 0 { MacSignal(systemImage: "repeat", spoken: "Repeats") }
@@ -322,7 +323,7 @@ extension TaskRowView {
                 }
             }
         }
-        .font(.system(size: 11))
+        .font(.system(size: 12))
         .foregroundStyle(MacTheme.label2)
         .lineLimit(1)
         .frame(minHeight: 16)
@@ -331,7 +332,7 @@ extension TaskRowView {
     /// Coral when overdue, otherwise the secondary shade, due today included: the accent is kept for state.
     private func macDueTint(_ due: String) -> Color {
         if task.done || completing { return MacTheme.label2 }
-        if DueDates.isOverdue(due, now: Date()) { return MacTheme.coral }
+        if DueDates.isDeadlinePressing(due, now: Date()) { return MacTheme.coral }
         return MacTheme.label2
     }
 

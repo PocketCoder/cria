@@ -117,7 +117,7 @@ struct MacSidebarSheets: ViewModifier {
                 if let title = sheets.duplicatingTitle {
                     ProgressView("Duplicating \(title)…")
                         .padding(20)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                 }
             }
             .modifier(MacSidebarAlerts(services: services, sheets: sheets))

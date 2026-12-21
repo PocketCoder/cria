@@ -12,7 +12,7 @@ struct MacSettingRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-            if let help { Text(help).font(.system(size: 11)).foregroundStyle(MacTheme.label2) }
+            if let help { Text(help).font(.system(size: 12)).foregroundStyle(MacTheme.label2) }
         }
     }
 }
@@ -38,7 +38,7 @@ struct MacGeneralPane: View {
         Section("Startup") {
             Toggle("Open at login", isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
-            if let loginError { Text(loginError).foregroundStyle(Color(.destructive)).font(.system(size: 11)) }
+            if let loginError { Text(loginError).foregroundStyle(Color(.destructive)).font(.system(size: 12)) }
             Picker("Start on", selection: $prefs.value.custom.homeView) {
                 ForEach(Self.startTabs, id: \.self) { Text($0.title).tag($0) }
             }

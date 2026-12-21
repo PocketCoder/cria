@@ -175,7 +175,7 @@ struct TaskListWidgetView: View {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
                 Text(entry.signedIn ? "\(snapshot.total)" : "-").font(.title2.bold())
-                Text(entry.source == .today ? "due" : "open").font(.caption2)
+                Text(entry.source == .today ? "due" : "open").font(.caption)
             }
         }
         .widgetURL(entry.source.url)

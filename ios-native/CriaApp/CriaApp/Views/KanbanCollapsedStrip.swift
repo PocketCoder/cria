@@ -30,7 +30,7 @@ struct KanbanCollapsedStrip: View {
             .padding(.vertical, 12)
             .frame(width: Self.width)
             .frame(minHeight: 160, alignment: .top)
-            .background(Color(.foreground).opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Color(.foreground).opacity(0.05), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

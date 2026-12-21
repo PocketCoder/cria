@@ -106,7 +106,7 @@ struct TaskInspectorFieldBox: View {
     /// The due date, or the start and end span, or both. The menu sets any of them.
     private var datesMenu: some View {
         let iso = task.dueDate.flatMap { $0.isEmpty ? nil : $0 }
-        let overdue = iso.map { DueDates.isOverdue($0, now: Date()) && !task.done } ?? false
+        let overdue = iso.map { DueDates.isDeadlinePressing($0, now: Date()) && !task.done } ?? false
         return InspectorPopUp(text: TaskDatesSummary.text(task, display: dateDisplay), tint: overdue ? MacTheme.coral : .primary) {
             TaskDatesMenuItems(task: task, apply: apply, onPickDate: onPickDate)
             if iso != nil && !task.done {
@@ -185,7 +185,7 @@ struct TaskInspectorFooter: View {
 
     var body: some View {
         Text(parts.joined(separator: " · "))
-            .font(.system(size: 11))
+            .font(.system(size: 12))
             .foregroundStyle(MacTheme.label3)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

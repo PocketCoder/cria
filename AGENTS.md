@@ -55,6 +55,10 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
   `CustomStringConvertible` (or `LocalizedError`) with a sentence a user can act on. Logs keep the raw description.
 - **Empty states** must not claim "nothing here" before data has arrived: `CriaStore.hasPulledTasks()` says whether a
   task pull has ever stored anything on this device.
+- **Design v2:** radii come from `Theme.controlRadius` (8) and `Theme.cardRadius` (14 Mac, 22 iOS), never literals;
+  no text below 12pt (icon glyphs aside); task lists use `criaTaskList()` and `CriaSectionHeading`. Notes use the
+  Newsreader reading face (`ReadingType`, fonts in `CriaApp/Fonts/`, OFL). Due chips turn red only when
+  `DueDates.isDeadlinePressing` (today or overdue).
 - **Linux:** the app cannot be compiled on Linux. `CriaKit` can with a Swift toolchain if the Keychain (`Security`),
   Darwin notifications, `FoundationNetworking` imports and a few CoreFoundation calls are stubbed in a scratch copy;
   macOS CI is the gate.

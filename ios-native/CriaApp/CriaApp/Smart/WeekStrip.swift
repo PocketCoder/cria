@@ -108,7 +108,7 @@ struct WeekStrip: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, minHeight: 64)
-            .background(isSelected ? Color(.primarySoft) : .clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(isSelected ? Color(.primarySoft) : .clear, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -138,7 +138,7 @@ private struct MacWeekDay: View {
             VStack(spacing: 3) {
                 // The weekday is in the accent for the selected day too; Semibold only for today.
                 Text(day.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(.system(size: 11, weight: accent ? .semibold : .medium))
+                    .font(.system(size: 12, weight: accent ? .semibold : .medium))
                     .foregroundStyle(accent || isSelected ? Color(.primary) : MacTheme.label2)
                 Text(day.formatted(.dateTime.day()))
                     .font(.system(size: 15, weight: isSelected || isToday ? .semibold : .medium))

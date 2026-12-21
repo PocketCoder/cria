@@ -114,7 +114,7 @@ private struct MacSearchPlaceRow<Mark: View>: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 34)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(hovering ? MacTheme.fill : .clear))
+        .background(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(hovering ? MacTheme.fill : .clear))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
     }
@@ -141,7 +141,7 @@ struct MacEmptyState: View {
                 .font(.system(size: 26))
                 .foregroundStyle(Color(.primary))
                 .frame(width: 56, height: 56)
-                .background(MacTheme.selection, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(MacTheme.selection, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                 .padding(.bottom, 14)
                 .accessibilityHidden(true)
             Text(title)

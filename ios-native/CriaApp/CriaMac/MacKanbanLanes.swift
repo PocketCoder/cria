@@ -71,12 +71,12 @@ struct MacKanbanLanes: View {
                     .buttonStyle(.plain)
                     .macPointer()
                     if let progress = subtaskInfo.progress[parent.localId] {
-                        MacSignal.subtasks(done: progress.done, total: progress.total).font(.system(size: 11))
+                        MacSignal.subtasks(done: progress.done, total: progress.total).font(.system(size: 12))
                     }
                 }
                 if let home = columns.first(where: { $0.bucket.localId == lane.parentColumn }) {
                     Text("In \(home.bucket.title)")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(MacTheme.label2)
                         .padding(.leading, 16 + Theme.checkGap)
                 }
@@ -97,7 +97,7 @@ struct MacKanbanLanes: View {
         .padding(8)
         .frame(width: Self.columnWidth, alignment: .top)
         .frame(minHeight: 44, alignment: .top)
-        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         .modifier(KanbanDropTarget(enabled: !readOnly) { taskId in
             guard !column.tasks.contains(where: { $0.localId == taskId }) else { return false }
             onMove(taskId, column)
