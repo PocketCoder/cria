@@ -30,7 +30,7 @@ final class TimeTracker {
     func refresh(_ services: AppServices) async {
         if LinkShareSessionFlag.isActive() {
             isAvailable = false
-            running = nil
+            setRunning(nil, services: services)
             return
         }
         // `/info` again every ten minutes at most: a licence rarely changes.
@@ -39,7 +39,7 @@ final class TimeTracker {
             checkedAvailability = Date()
         }
         guard isAvailable else {
-            running = nil
+            setRunning(nil, services: services)
             return
         }
         if userId == nil { userId = try? await services.api.currentUser().id }
@@ -73,6 +73,7 @@ final class TimeTracker {
             running = entry
             runningTaskLocalId = task.localId
             revision += 1
+            TimerLiveActivity.sync(entry, title: task.title, taskLocalId: task.localId)
             Haptics.success()
         } catch {
             failure = ErrorMessage.text(for: error)
@@ -85,6 +86,7 @@ final class TimeTracker {
             running = nil
             runningTaskLocalId = nil
             revision += 1
+            TimerLiveActivity.sync(nil, title: "", taskLocalId: nil)
         } catch {
             failure = ErrorMessage.text(for: error)
         }
@@ -102,6 +104,7 @@ final class TimeTracker {
         running = entry
         runningTaskLocalId = entry?.taskId.flatMap { try? services.store.taskLocalId(serverId: $0) }
         revision += 1
+        TimerLiveActivity.sync(entry, title: runningTitle(services), taskLocalId: runningTaskLocalId)
     }
 }
 

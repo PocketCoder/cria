@@ -157,6 +157,8 @@ struct ShellView: View {
             navigation.state.setPath([], for: tab)
         case .quickAdd(let title):
             addRequest = QuickAddRequest(title: title ?? "")
+        case .stopTimer:
+            Task { await TimeTracker.shared.stop(services) }
         }
     }
 

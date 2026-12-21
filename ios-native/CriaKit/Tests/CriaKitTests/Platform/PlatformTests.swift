@@ -149,6 +149,13 @@ final class PlatformTests: XCTestCase {
         XCTAssertEqual(DeepLink(url: url), .add(title: nil))
     }
 
+    func testStopTimerLink() throws {
+        let url = try XCTUnwrap(DeepLink.stopTimerURL)
+        XCTAssertEqual(DeepLink(url: url), .stopTimer)
+        XCTAssertEqual(try DeepLink.stopTimer.destination(in: makeStore()), .stopTimer)
+        XCTAssertEqual(DeepLink(url: try XCTUnwrap(URL(string: "cria://timer"))), .today)
+    }
+
     func testPathsAreUnderTheRoot() {
         let root = URL(fileURLWithPath: "/tmp/cria-root")
         XCTAssertEqual(CriaPaths.databaseURL(root: root).path, "/tmp/cria-root/cria.sqlite")

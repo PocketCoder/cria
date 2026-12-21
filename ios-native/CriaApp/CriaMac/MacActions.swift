@@ -81,6 +81,8 @@ final class MacActions {
         switch destination {
         case .quickAdd(let title):
             addRequest = QuickAddRequest(title: title ?? "")
+        case .stopTimer:
+            Task { await TimeTracker.shared.stop(services) }
         case .open(let tab, let route):
             switch (tab, route) {
             case (_, .task(let id)?):

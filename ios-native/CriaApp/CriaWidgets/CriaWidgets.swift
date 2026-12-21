@@ -51,6 +51,9 @@ struct CriaWidgetBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         ListWidget()
+        #if os(iOS)
+        TimerLiveActivityWidget()
+        #endif
         if #available(iOS 18.0, macOS 26.0, *) {
             AddTaskControl()
         }

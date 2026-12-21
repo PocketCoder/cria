@@ -31,6 +31,8 @@ targets:
         # Ramble's on-device model run continues in the background as a BGContinuedProcessingTask on iOS 26
         # (BackgroundRun.swift). Its identifiers are "<bundle id>.ai.<uuid>". No background mode is needed.
         BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).ai.*"]
+        # The running timer's Live Activity (TimerLiveActivity, drawn by CriaWidgets).
+        NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: io.cria.app.swift
             CFBundleURLSchemes: [cria]
