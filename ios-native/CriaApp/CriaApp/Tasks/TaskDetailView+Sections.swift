@@ -49,6 +49,8 @@ extension TaskDetailView {
             )
         case .comments:
             CommentsSection(services: services, task: task, comments: feeds.comments.value, state: sheets)
+            // Time tracking (pro, API v2): hidden on servers without it.
+            TimeEntriesSection(services: services, task: task)
         }
     }
 

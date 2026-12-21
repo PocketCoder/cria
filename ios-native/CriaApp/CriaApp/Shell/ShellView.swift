@@ -61,6 +61,11 @@ struct ShellView: View {
                 openPendingURL()
             }
             .task { await counts.run() }
+            // The timer lives on the server: re-read each minute while the app is in front.
+            .task(id: scenePhase) {
+                if scenePhase == .active { await TimeTracker.shared.run(services) }
+            }
+            .modifier(TimerFailureAlert())
             .task { await firstSync.run(services) }
             .onChange(of: custom.barTabs) { _, tabs in
                 if !tabs.contains(navigation.state.selected) { navigation.state.selected = custom.launchTab }
@@ -191,6 +196,12 @@ struct ShellView: View {
                 .navigationDestination(for: Route.self) { route in
                     RouteDestination(route: route, services: services)
                 }
+        }
+        // The running timer, always in view just above the tab bar.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            RunningTimerBar(services: services) { navigation.state.push(.task($0), on: tab) }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 6)
         }
     }
 }

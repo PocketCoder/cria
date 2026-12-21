@@ -10,12 +10,10 @@ The native iOS and Mac apps are at parity with the archived Tauri app (`archive/
 
 - OpenID Connect / SSO sign-in (blocks SSO-only servers), registration and password reset.
 - Import / migration UI (Todoist, Trello, MS To-Do, TickTick, WeKan, Planka, Vikunja export, CSV with column mapping, import progress).
-- Time tracking (Vikunja 2.4+; may need a pro licence).
 - Project and user webhooks.
-- Comment reply with quote and "jump to original", emoji autocomplete, image alt text.
-- Task read/unread status (v2 `task_unread_status`).
-- `created_by` filter field; audit the rest of `FilterCompiler` against Vikunja's filter fields (saved filters run on device, so a missing field gives different results from Vikunja-web).
-- Bot users, MCP tokens/endpoint (2.7), Atom feed for notifications, admin panel.
+- Emoji autocomplete, image alt text.
+- Audit the rest of `FilterCompiler` against Vikunja's filter fields (saved filters run on device, so a missing field gives different results from Vikunja-web).
+- Atom feed for notifications, admin panel.
 - Pending email change: resend or cancel.
 - Clear stored notifications: Vikunja has no endpoint (only mark read).
 - Live sync: the upstream WebSocket only pushes notifications and timers.
@@ -45,10 +43,16 @@ edits dates (repeat is in the Deadline sheet), star, priority, reminders (preset
 labels and assignees in place, shows file and comment counts, and takes a quick comment. Progress pies show in the Mac sidebar and iOS
 Browse.
 
-## Designs waiting for a choice
-
-Options round 2 on the mockups canvas: time tracking (pro licence, v2 only), replying to a comment with a quote, and
-read and unread tasks. Nothing is built until one is chosen.
+Options round 2, all option A (December 2026), compiled only in CI:
+- Time tracking (pro licence, API v2 only; hidden elsewhere): a timer button on the task card, the running timer above
+  the iOS tab bar and in the Mac toolbar and menu bar, today and total on the card, entries in All details (delete
+  only). Not built: adding or editing an entry by hand, entries without a task, the timer in widgets or a Live
+  Activity, and reports.
+- Quote reply: Reply quotes the whole comment (mentions flattened to plain `@name`); quotes show their author and a
+  jump to the original, or "Deleted comment".
+- Read and unread: a dot and a semibold title on rows, an Unread list (Browse, Mac sidebar), read on open. A comment
+  does not change a task's `updated`, so a dot for a task nobody edited arrives with the full task read (about every
+  five minutes). Vikunja has no "mark unread".
 
 ## Release / platform
 

@@ -48,6 +48,8 @@ struct MacShellView: View {
             }
         }
         .onChange(of: actions.searchRequest) { searchFocused = true }
+        .task { await TimeTracker.shared.run(services) }
+        .modifier(TimerFailureAlert())
         .background(HostWindowReader { keys.window = $0 })
         .onAppear { keys.install(actions: actions, services: services) }
         .onDisappear { keys.remove() }

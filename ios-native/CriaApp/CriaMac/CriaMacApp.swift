@@ -27,14 +27,13 @@ struct CriaMacApp: App {
         }
         .defaultSize(width: 1100, height: 720)
         .commands { MacCommands() }
-        MenuBarExtra(
-            "Cria", systemImage: "checkmark.circle",
-            isInserted: .distinct(get: { showMenuBar }, set: { showMenuBar = $0 })
-        ) {
+        MenuBarExtra(isInserted: .distinct(get: { showMenuBar }, set: { showMenuBar = $0 })) {
             MacMenuBarContent(model: model)
                 .tint(Color(.primary))
                 // The completion sound and its tone, as in the window.
                 .modifier(MacPreferenceEnvironment())
+        } label: {
+            MacMenuBarLabel()
         }
         .menuBarExtraStyle(.window)
         Settings {

@@ -71,6 +71,7 @@ struct InlineTaskCard: View {
                     .padding(.leading, Self.contentInset)
             }
             chips.padding(.leading, Self.contentInset)
+            TaskTimeTotals(services: services, task: task).padding(.leading, Self.contentInset)
             InlineActivityRow(services: services, taskLocalId: task.localId, onAllDetails: onAllDetails) { failure = $0 }
                 .padding(.leading, Self.contentInset)
             fieldBar.padding(.leading, Self.contentInset)
@@ -153,6 +154,7 @@ struct InlineTaskCard: View {
             InlineReminderMenu(services: services, task: task, size: Self.iconTarget) { failure = $0 }
             fieldButton("Labels", systemImage: "tag") { cellEdit = .labels(task.localId) }
             fieldButton("Assignees", systemImage: "person.crop.circle.badge.plus") { cellEdit = .assignees(task.localId) }
+            TaskTimerButton(services: services, task: task, size: Self.iconTarget)
             Spacer(minLength: 0)
             Button(action: onAllDetails) {
                 Label("All details", systemImage: "ellipsis.circle").labelStyle(.titleAndIcon)
