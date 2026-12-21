@@ -19,7 +19,13 @@ enum TimerLiveActivity {
         if let match = current.first(where: { $0.attributes.entryId == entry.id }) {
             end(current.filter { $0.id != match.id })
             if match.content.state != content.state {
-                Task { await match.update(content) }
+                let matchId = match.id
+                // Looked up again inside the task: an Activity is not Sendable, so it cannot be passed in.
+                Task {
+                    for activity in Activity<TimerActivityAttributes>.activities where activity.id == matchId {
+                        await activity.update(content)
+                    }
+                }
             }
             return
         }
@@ -32,8 +38,12 @@ enum TimerLiveActivity {
 
     #if canImport(ActivityKit) && os(iOS)
     private static func end(_ activities: [Activity<TimerActivityAttributes>]) {
-        for activity in activities {
-            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        let ids = Set(activities.map(\.id))
+        guard !ids.isEmpty else { return }
+        Task {
+            for activity in Activity<TimerActivityAttributes>.activities where ids.contains(activity.id) {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
         }
     }
     #endif
