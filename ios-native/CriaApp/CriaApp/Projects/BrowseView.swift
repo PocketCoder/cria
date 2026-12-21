@@ -4,6 +4,8 @@ import SwiftUI
 struct BrowseData: Equatable, Sendable {
     var projects: [ProjectRecord] = []
     var openCounts: [String: Int] = [:]
+    /// Each project's share of tasks done, for the progress pie in its dot.
+    var progress: [String: Double] = [:]
     var favouriteCount = 0
     var savedFilters: [SavedFilterRecord] = []
     var labels: [LabelRecord] = []
@@ -45,6 +47,7 @@ struct BrowseView: View {
                 BrowseData(
                     projects: ProjectTree.visible(try reading.projects()),
                     openCounts: try reading.openTaskCounts(),
+                    progress: try reading.taskCountsByProject().compactMapValues(\.fractionDone),
                     favouriteCount: try reading.favouriteTaskCount(),
                     savedFilters: try reading.savedFilters(),
                     labels: try reading.labels(),
@@ -204,6 +207,7 @@ extension BrowseView {
                 ProjectRowView(
                     row: row,
                     openCount: live.value.openCounts[row.project.localId] ?? 0,
+                    progress: live.value.progress[row.project.localId],
                     onToggle: { toggle(row.project.localId) }
                 )
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {

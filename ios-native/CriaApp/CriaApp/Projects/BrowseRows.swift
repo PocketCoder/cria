@@ -21,12 +21,14 @@ struct FilterEditorTarget: Identifiable {
     var id: Int { record?.serverId ?? 0 }
 }
 
-/// A project in the tree. The colour dot (or the project's custom icon, chosen on the Mac and synced with the
-/// account) sits in the label's icon column, so a root project lines up with Inbox and Favourites; children indent by
-/// depth only. The expand chevron sits at the trailing end.
+/// A project in the tree. The colour ring with its progress pie (or the project's custom icon, chosen on the Mac and
+/// synced with the account) sits in the label's icon column, so a root project lines up with Inbox and Favourites;
+/// children indent by depth only. The expand chevron sits at the trailing end.
 struct ProjectRowView: View {
     let row: ProjectTreeRow
     let openCount: Int
+    /// Design system v2: the share of tasks done, drawn as a pie inside a ring in place of the plain dot.
+    var progress: Double?
     let onToggle: () -> Void
     @Environment(\.preferences) private var preferences
 
@@ -58,7 +60,13 @@ struct ProjectRowView: View {
         if let symbol = preferences.custom.projectIcon(serverId: row.project.serverId, localId: row.project.localId) {
             Image(systemName: symbol).foregroundStyle(colour)
         } else {
-            Circle().fill(colour).frame(width: 12, height: 12)
+            Circle()
+                .strokeBorder(colour, lineWidth: 2)
+                .overlay {
+                    if let progress, progress > 0 { ProgressPieSlice(fraction: progress).fill(colour).padding(3) }
+                }
+                .frame(width: 14, height: 14)
+                .accessibilityHidden(true)
         }
     }
 

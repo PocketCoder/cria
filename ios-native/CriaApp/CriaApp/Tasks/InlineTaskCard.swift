@@ -45,6 +45,8 @@ struct InlineTaskCard: View {
     @Environment(\.dateDisplay) private var dateDisplay
     @State private var editing: DateField?
     @State private var failure: String?
+    /// The labels or people editor, the same one the table's cells open.
+    @State private var cellEdit: TableCellEdit?
 
     private enum DateField: String, Identifiable {
         case when, deadline
@@ -124,7 +126,8 @@ struct InlineTaskCard: View {
         .buttonStyle(.plain)
     }
 
-    /// Star and priority in place; everything else (reminders, repeat, assignees, files, comments) in All details.
+    /// Star, priority, reminder, labels and people in place (repeat is in the Deadline sheet); files, comments and
+    /// everything else in All details.
     private var fieldBar: some View {
         HStack(spacing: 4) {
             fieldButton(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star") {
@@ -143,6 +146,9 @@ struct InlineTaskCard: View {
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
             .accessibilityLabel("Priority")
+            InlineReminderMenu(services: services, task: task, size: Self.iconTarget) { failure = $0 }
+            fieldButton("Labels", systemImage: "tag") { cellEdit = .labels(task.localId) }
+            fieldButton("Assignees", systemImage: "person.crop.circle.badge.plus") { cellEdit = .assignees(task.localId) }
             Spacer(minLength: 0)
             Button(action: onAllDetails) {
                 Label("All details", systemImage: "ellipsis.circle").labelStyle(.titleAndIcon)
@@ -152,6 +158,9 @@ struct InlineTaskCard: View {
             .keyboardShortcut("i", modifiers: .command)
         }
         .foregroundStyle(Color(.mutedForeground))
+        .popover(item: $cellEdit) { edit in
+            TableCellEditSheet(services: services, edit: edit) { failure = $0 }
+        }
     }
 
     #if os(macOS)

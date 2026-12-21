@@ -40,9 +40,10 @@ Coded: Newsreader reading face in the note editor, 12pt minimum text, three radi
 Chosen and coded (options board, December 2026): a task opens in place as a card on iPhone and the Mac
 (`InlineTaskCard`; All details, ⌘I, opens the full task: the floating inspector on the Mac, the pushed screen on iOS),
 a Liquid Glass plus on iOS 26, flat hairline board cards, sidebar progress pies (Mac), When chips for start dates in
-rows, and Cria colours in widgets. Kept: the Completed fold (no Logbook) and tap-only add (no drag to insert). Not built
-from the mockups: per-field popovers for reminders, repeat and assignees in the card (they are in All details), and
-progress pies in iOS Browse.
+rows, and Cria colours in widgets. Kept: the Completed fold (no Logbook) and tap-only add (no drag to insert). The card
+edits dates (repeat is in the Deadline sheet), star, priority, reminders (presets; custom times in All details),
+labels and assignees in place; files and comments are in All details. Progress pies show in the Mac sidebar and iOS
+Browse.
 
 ## Release / platform
 
