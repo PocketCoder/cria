@@ -16,6 +16,13 @@ final class ProjectInfoTests: XCTestCase {
 
         XCTAssertEqual(try store.taskCounts(forProject: project), ProjectTaskCounts(open: 2, done: 1))
         XCTAssertEqual(try store.taskCounts(forProject: "missing"), ProjectTaskCounts(open: 0, done: 0))
+
+        let all = try store.taskCountsByProject()
+        XCTAssertEqual(all[project], ProjectTaskCounts(open: 2, done: 1))
+        XCTAssertEqual(all[other], ProjectTaskCounts(open: 1, done: 0))
+        XCTAssertNil(all["missing"])
+        XCTAssertEqual(all[project]?.fractionDone ?? 0, 1.0 / 3.0, accuracy: 0.0001)
+        XCTAssertNil(ProjectTaskCounts(open: 0, done: 0).fractionDone)
     }
 
     func testAssigneesByTaskGroupsOnePerTask() throws {

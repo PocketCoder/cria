@@ -11,7 +11,8 @@ struct KanbanColumnView: View {
     private static let padding: CGFloat = 8
     private static let dropOpacity = 1.0
     private static let dropWidth: CGFloat = 1.5
-    private var columnFill: Color { isDropTarget ? Color(.foreground).opacity(0.10) : MacTheme.fill }
+    /// Design system v2: no tray behind the cards; the column only tints while a card is dragged over it.
+    private var columnFill: Color { isDropTarget ? Color(.foreground).opacity(0.10) : .clear }
     /// The 30pt header with the name in SF 13 Semibold and the count in `l3`, and the 30pt Add task row.
     static let headerHeight: CGFloat = 30
     private static let addRowHeight: CGFloat = 30
@@ -22,7 +23,8 @@ struct KanbanColumnView: View {
     private static let padding: CGFloat = 12
     private static let dropOpacity = 0.6
     private static let dropWidth: CGFloat = 2
-    private var columnFill: Color { Color(.foreground).opacity(isDropTarget ? 0.10 : 0.05) }
+    /// Design system v2: no tray behind the cards; the column only tints while a card is dragged over it.
+    private var columnFill: Color { isDropTarget ? Color(.foreground).opacity(0.10) : .clear }
     static let headerHeight: CGFloat = 32
     private static let addRowHeight: CGFloat = 40
     static let titleFont = Theme.rowSubtitle.weight(.semibold)

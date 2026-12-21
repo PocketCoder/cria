@@ -108,6 +108,9 @@ struct TaskRowView: View {
         #endif
         if let parent = tree.parentTitle { parts.append("subtask of \(parent)") }
         if task.isFavorite { parts.append("starred") }
+        if let start = whenDate {
+            parts.append("starts \(DueDates.label(start, now: Date(), display: dateDisplay))")
+        }
         if !task.done, let due = task.dueDate {
             let label = DueDates.label(due, now: Date(), display: dateDisplay)
             parts.append(DueDates.isOverdue(due, now: Date()) ? "overdue, due \(label)" : "due \(label)")
@@ -127,6 +130,13 @@ struct TaskRowView: View {
         if !task.done { parts += signalDetails }
         parts.append(task.done ? "done" : "not done")
         return parts.joined(separator: ", ")
+    }
+
+    /// Design system v2: the start date is the task's "When", shown (marigold, with a star) while it is today or
+    /// ahead; once it has passed the task is simply under way and the chip would be noise.
+    private var whenDate: String? {
+        guard !task.done, let start = task.startDate, !DueDates.isOverdue(start, now: Date()) else { return nil }
+        return start
     }
 
     /// The due chip shows the repeat glyph (and the spoken summary says "repeats") for an interval repeat.
@@ -161,12 +171,16 @@ struct TaskRowView: View {
         let due = task.done ? nil : task.dueDate
         let others = task.done ? 0 : item.labels.count + (showProject && item.projectTitle != nil ? 1 : 0)
         let signals = !task.done && TaskRowSignals.hasAny(item, repeatShownByDue: dueChipRepeats)
-        if others + (due == nil ? 0 : 1) > 0 || tree.progress != nil || signals {
+        let when = whenDate
+        if others + (due == nil ? 0 : 1) + (when == nil ? 0 : 1) > 0 || tree.progress != nil || signals {
             // Chips stack at accessibility sizes, where a row of them would truncate.
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
             layout {
                 if let progress = tree.progress { subtaskChip(progress) }
+                if let when {
+                    CriaChip(text: DueDates.label(when, now: Date(), display: dateDisplay), systemImage: "star", tint: Color(.warningText))
+                }
                 if let due {
                     // Design system v2: the due date is the deadline, flagged, and coral once it is today or past.
                     let pressing = DueDates.isDeadlinePressing(due, now: Date())
@@ -275,7 +289,8 @@ extension TaskRowView {
     }
 
     private var macHasMeta: Bool {
-        tree.progress != nil || macCommentCount > 0 || task.dueDate != nil || TaskRowSignals.percent(task) != nil
+        tree.progress != nil || macCommentCount > 0 || task.dueDate != nil || whenDate != nil
+            || TaskRowSignals.percent(task) != nil
             || task.repeatAfter > 0 || task.repeatMode != 0 || macHasDescription
             || item.hasAttachments || item.checklist.total > 0 || !item.labels.isEmpty
             || (showProject && item.projectTitle != nil)
@@ -291,10 +306,13 @@ extension TaskRowView {
     }
 
     private var macMeta: some View {
-        // The order every Mac row and card uses (`MacSignal`): subtasks, due, repeat, checklist, comments, notes, attachments,
+        // The order every Mac row and card uses (`MacSignal`): subtasks, when, due, repeat, checklist, comments, notes, attachments,
         // labels.
         HStack(spacing: 10) {
             if let progress = tree.progress { MacSignal.subtasks(done: progress.done, total: progress.total) }
+            if let start = whenDate {
+                MacSignal(systemImage: "star", text: DueDates.label(start, now: Date(), display: dateDisplay), tint: Color(.warningText))
+            }
             if let due = task.dueDate {
                 MacSignal(systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay), tint: macDueTint(due))
             }

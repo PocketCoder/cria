@@ -6,6 +6,12 @@ public struct ProjectTaskCounts: Equatable, Sendable {
     public let open: Int
     public let done: Int
 
+    /// The share done, 0 to 1; nil for a project with no tasks.
+    public var fractionDone: Double? {
+        let total = open + done
+        return total == 0 ? nil : Double(done) / Double(total)
+    }
+
     public init(open: Int, done: Int) {
         self.open = open
         self.done = done
@@ -64,6 +70,23 @@ extension CriaStore {
                  WHERE project_local_id = ? AND deleted = 0
                 """, arguments: [projectLocalId])
             return ProjectTaskCounts(open: row?["open"] ?? 0, done: row?["finished"] ?? 0)
+        }
+    }
+
+    /// Open and done counts for every project with a live task, by project local id: one read for the sidebar's
+    /// progress pies instead of one per row.
+    public func taskCountsByProject() throws -> [String: ProjectTaskCounts] {
+        try database.writer.read { connection in
+            let rows = try Row.fetchAll(connection, sql: """
+                SELECT project_local_id, COALESCE(SUM(done = 0), 0) AS open, COALESCE(SUM(done = 1), 0) AS finished
+                  FROM tasks WHERE deleted = 0 AND project_local_id IS NOT NULL GROUP BY project_local_id
+                """)
+            var counts: [String: ProjectTaskCounts] = [:]
+            for row in rows {
+                guard let id: String = row["project_local_id"] else { continue }
+                counts[id] = ProjectTaskCounts(open: row["open"] ?? 0, done: row["finished"] ?? 0)
+            }
+            return counts
         }
     }
 

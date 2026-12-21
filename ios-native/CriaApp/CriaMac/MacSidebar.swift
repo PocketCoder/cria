@@ -13,7 +13,7 @@ struct MacSidebarData: Equatable, Sendable {
 
 /// The sidebar from the macOS design: Inbox, Today and Upcoming, then collapsible Favourites, Projects, Filters and Labels,
 /// with sync status and Settings in the footer. Search is the toolbar's field, not a row. Icons are grey and take the
-/// accent colour only on the selected row; projects show a ring or their custom icon in their muted colour. Counts
+/// accent colour only on the selected row; projects show a progress pie or their custom icon in their muted colour. Counts
 /// show on the right when Settings > Customise > Show task count is on. The system draws the glass on macOS 26; no
 /// background.
 struct MacSidebar: View {
@@ -23,6 +23,8 @@ struct MacSidebar: View {
     @State private var live: LiveValue<MacSidebarData>
     /// The Inbox and Today counts, on task changes.
     @State private var counts: LiveValue<TabCounts>
+    /// Each project's share of tasks done, for the progress pies in its ring.
+    @State private var progress: LiveValue<[String: Double]>
     @Environment(\.preferences) private var preferences
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
     @AppStorage("mac.sidebar.favourites") private var showFavourites = true
@@ -67,6 +69,11 @@ struct MacSidebar: View {
                     try reading.tasks(matching: TaskQuery(projectLocalId: $0, includeDone: false)).count
                 } ?? 0
                 return TabCounts(today: today, inbox: inbox)
+            }
+        })
+        _progress = State(initialValue: LiveValue(initial: [:]) {
+            observeStore(store, kinds: [.tasks, .projects]) { (reading: CriaStore) throws -> [String: Double] in
+                try reading.taskCountsByProject().compactMapValues(\.fractionDone)
             }
         })
     }
@@ -124,6 +131,7 @@ struct MacSidebar: View {
             }
         }
         .tint(MacTheme.label2)
+        .environment(\.macProjectProgress, progress.value)
         .scrollContentBackground(.hidden)
         .background(MacTheme.sidebar)
         .environment(\.macSidebarSelection, actions.selection)
@@ -131,6 +139,7 @@ struct MacSidebar: View {
         .navigationSplitViewColumnWidth(min: 200, ideal: 244)
         .task { await live.run() }
         .task { await counts.run() }
+        .task { await progress.run() }
         .safeAreaInset(edge: .bottom, spacing: 0) { MacSidebarFooter(store: services.store) }
         .sheet(isPresented: $showingArchived) {
             NavigationStack {
@@ -239,12 +248,13 @@ struct MacProjectLabel: View {
     let sheets: MacSidebarActions
     /// Reads the project's list while the pointer rests on the row, so the click finds it ready.
     @State private var warming: Task<Void, Never>?
+    @Environment(\.macProjectProgress) private var progressByProject
 
     var body: some View {
         Label {
             Text(project.title)
         } icon: {
-            MacProjectGlyph(project: project)
+            MacProjectGlyph(project: project, progress: progressByProject[project.localId])
         }
         .macSidebarRow(.project(project.localId))
         .tag(MacSelection.project(project.localId))

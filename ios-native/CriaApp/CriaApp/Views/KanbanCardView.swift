@@ -79,23 +79,22 @@ struct KanbanCardView: View {
             #endif
         }
         #if os(macOS)
-        // The Mac card: white (or #212128) with a soft shadow and a hairline ring, and a 2pt primary ring when open.
-        // The shadow is drawn from the background shape alone: on the whole card it had to be worked out from every
-        // piece of text in it, on each scroll frame.
-        .background {
-            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .fill(MacTheme.card)
-                .shadow(color: Color(red: 30 / 255, green: 15 / 255, blue: 60 / 255).opacity(0.08), radius: 1, y: 1)
-        }
+        // Design system v2: a flat card, white (or #212128) with a hairline border and no shadow, and a 2pt primary
+        // ring when open.
+        .background(MacTheme.card, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .overlay {
             let selected = openTaskState?.id == task.localId
             RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .strokeBorder(selected ? Color(.primary) : Color.primary.opacity(0.08), lineWidth: selected ? 2 : 0.5)
+                .strokeBorder(selected ? Color(.primary) : Color(.border), lineWidth: selected ? 2 : 1)
         }
         // One hand cursor for the card, in place of one hover tracker per button in it.
         .macPointerArea()
         #else
+        // Design system v2: a flat card with a hairline border.
         .background(Color(.cell), in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(Color(.border), lineWidth: 1)
+        }
         #endif
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .contextMenu {

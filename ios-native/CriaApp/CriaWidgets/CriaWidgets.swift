@@ -38,7 +38,7 @@ struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKinds.today, provider: TodayProvider()) { entry in
             TaskListWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .containerBackground(WidgetTheme.background, for: .widget)
         }
         .configurationDisplayName("Today")
         .description("Tasks due today and overdue. Tick one off, or add a new task.")
