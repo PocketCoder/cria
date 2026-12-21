@@ -106,8 +106,9 @@ struct QuickAddSheet: View {
         // One fitted height only: with a taller detent available, iOS moves the sheet up to it as soon as the
         // keyboard opens, which left a screen of empty space above the keyboard.
         .presentationDetents([fittedDetent])
-        // Solid, so nothing behind the sheet (the + button's glow, list rows) shows through the glass.
-        .presentationBackground(Color(.background))
+        // Solid, so nothing behind the sheet (the + button's glow, list rows) shows through the glass. The card
+        // fill, as the open task card wears, so the sheet reads as a card lifted off the canvas.
+        .presentationBackground(Color(.cell))
         // Queued tasks would be lost to a swipe down; send adds them, Clear throws them away.
         .interactiveDismissDisabled(!queue.isEmpty)
         .task { await aiStatus.refresh() }
@@ -144,9 +145,10 @@ struct QuickAddSheet: View {
             if multiple && queue.isEmpty {
                 Text("Return adds it to the list; send adds them all.").font(Theme.caption).foregroundStyle(Color(.mutedForeground))
             }
-            TextField("Description", text: $note, axis: .vertical)
-                .font(Theme.rowSubtitle)
-                .foregroundStyle(Color(.mutedForeground))
+            // Notes in the reading face, as on the open task card.
+            TextField("Notes", text: $note, axis: .vertical)
+                .font(ReadingType.body)
+                .foregroundStyle(Color(.foreground).opacity(0.85))
                 .lineLimit(1...4)
                 .focused($focused, equals: .description)
             subtaskSection
@@ -161,7 +163,7 @@ struct QuickAddSheet: View {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(Color(.destructive)).font(Theme.caption)
             }
-            Divider().padding(.horizontal, -Self.sideMargin)
+            Rectangle().fill(Color(.border)).frame(height: 1).padding(.horizontal, -Self.sideMargin)
             bottomBar
         }
         .padding(.horizontal, Self.sideMargin)
@@ -283,13 +285,8 @@ extension QuickAddSheet {
                 }
             } label: {
                 let chip = resolveProjectChip(parsedProjectTitle: typedProjectTitle, projects: projects, projectLocalId: projectId)
-                HStack(spacing: 6) {
-                    Image(systemName: "tray").imageScale(.small)
-                    Text(chip.title ?? "Project").lineLimit(1)
-                    Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(Color(.mutedForeground))
-                }
-                .font(Theme.rowSubtitle.weight(.medium))
-                .foregroundStyle(Color(.foreground))
+                CriaChip(text: chip.title ?? "Project", systemImage: "tray", tint: Color(.foreground))
+                    .environment(\.criaChipSize, .large)
             }
             .macChipMenu()
             .accessibilityLabel("Project")
@@ -367,22 +364,25 @@ extension QuickAddSheet {
                     ForEach(0...5, id: \.self) { Text($0 == 0 ? "No priority" : "Priority \($0)").tag($0) }
                 }
             } label: {
+                // Quiet until set, like every v2 chip; set ones take the colour.
                 CriaChip(
                     text: priority == 0 ? (showsLabels ? "Priority" : "") : "P\(priority)",
-                    systemImage: "flag", tint: Color(.marigold700)
+                    systemImage: priority == 0 ? "exclamationmark" : "exclamationmark.2",
+                    tint: priority == 0 ? Color(.mutedForeground) : Color(.warningText)
                 )
             }
             .macChipMenu()
             .accessibilityLabel("Priority")
         case .reminders:
             QuickAddReminderMenu(
-                reminders: $reminders, hasDueDate: !dueISO.isEmpty, showsLabel: showsLabels, onCustom: { pickerSheet = .reminder }
+                reminders: $reminders, hasDueDate: !dueISO.isEmpty, showsLabel: showsLabels, onCustom: { pickerSheet = .reminder },
+                unsetTint: Color(.mutedForeground), setTint: Color(.primary)
             )
         case .labels:
             Button { pickerSheet = .labels } label: {
                 CriaChip(
                     text: labelTitles.isEmpty ? (showsLabels ? "Labels" : "") : labelTitles.joined(separator: ", "),
-                    systemImage: "tag", tint: Color(.meadow700)
+                    systemImage: "tag", tint: labelTitles.isEmpty ? Color(.mutedForeground) : Color(.info)
                 )
             }
             .buttonStyle(.plain)

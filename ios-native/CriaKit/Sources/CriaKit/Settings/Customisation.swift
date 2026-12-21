@@ -22,7 +22,7 @@ public enum QuickAddAction: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .date: return "Date"
+        case .date: return "Deadline"
         case .priority: return "Priority"
         case .reminders: return "Reminders"
         case .labels: return "Labels"

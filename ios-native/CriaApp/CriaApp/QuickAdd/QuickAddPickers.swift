@@ -22,14 +22,20 @@ struct QuickAddDateChip: View {
 
     var body: some View {
         Button(action: onTap) {
+            // Design v2: the due date is the Deadline (a flag), quiet until set and red once it is today or past.
             CriaChip(
-                text: dueISO.isEmpty ? (showsLabel ? "Date" : "") : DueDates.label(dueISO, now: Date(), display: dateDisplay),
-                systemImage: "calendar", tint: Color(.sky700)
+                text: dueISO.isEmpty ? (showsLabel ? "Deadline" : "") : DueDates.label(dueISO, now: Date(), display: dateDisplay),
+                systemImage: "flag", tint: tint
             )
         }
         .buttonStyle(.plain)
         .macPointer()
-        .accessibilityLabel("Date")
+        .accessibilityLabel(dueISO.isEmpty ? "Set deadline" : "Deadline, \(DueDates.label(dueISO, now: Date()))")
+    }
+
+    private var tint: Color {
+        if dueISO.isEmpty { return Color(.mutedForeground) }
+        return DueDates.isDeadlinePressing(dueISO, now: Date()) ? Color(.destructive) : Color(.foreground)
     }
 }
 
@@ -189,7 +195,7 @@ struct QuickAddPickerSheetView: View {
     var body: some View {
         switch which {
         case .date:
-            DateSheet(title: "Date", iso: dueISO.isEmpty ? nil : dueISO) { iso, _ in onDue(iso) }
+            DateSheet(title: "Deadline", iso: dueISO.isEmpty ? nil : dueISO) { iso, _ in onDue(iso) }
         case .labels:
             QuickAddLabelPicker(services: services, selected: $labelTitles)
         case .reminder:

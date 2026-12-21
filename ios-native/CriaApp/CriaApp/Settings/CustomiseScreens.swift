@@ -194,8 +194,8 @@ struct DatesAndTasksSettingsView: View {
 extension QuickAddAction {
     var symbol: String {
         switch self {
-        case .date: return "calendar"
-        case .priority: return "flag"
+        case .date: return "flag"
+        case .priority: return "exclamationmark.2"
         case .reminders: return "bell"
         case .labels: return "tag"
         }
@@ -203,10 +203,11 @@ extension QuickAddAction {
 
     var tint: Color {
         switch self {
-        case .date: return Color(.sky700)
-        case .priority: return Color(.marigold700)
-        case .reminders: return Color(.coral500)
-        case .labels: return Color(.meadow700)
+        // The colours quick add's chips take once set (design v2).
+        case .date: return Color(.foreground)
+        case .priority: return Color(.warningText)
+        case .reminders: return Color(.primary)
+        case .labels: return Color(.info)
         }
     }
 }
