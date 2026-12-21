@@ -12,7 +12,6 @@ The native iOS and Mac apps are at parity with the archived Tauri app (`archive/
 - Import / migration UI (Todoist, Trello, MS To-Do, TickTick, WeKan, Planka, Vikunja export, CSV with column mapping, import progress).
 - Project and user webhooks.
 - Emoji autocomplete, image alt text.
-- Audit the rest of `FilterCompiler` against Vikunja's filter fields (saved filters run on device, so a missing field gives different results from Vikunja-web).
 - Atom feed for notifications, admin panel.
 - Pending email change: resend or cancel.
 - Clear stored notifications: Vikunja has no endpoint (only mark read).
@@ -28,7 +27,7 @@ The native iOS and Mac apps are at parity with the archived Tauri app (`archive/
 - Share extension on the Mac (no App Group there). Mac widgets (Today and the configurable List widget) are built but
   unverified on a real Mac: they reach the database through sandbox exceptions, not an app group.
 - Mac Services menu ("Add to Cria"), Focus filters, Apple Watch app, task templates, tasks from PDFs or pasted text.
-- Live Activities (only the system one for AI background runs exists).
+- Live Activities beyond the running timer.
 - Siri acting on on-screen items.
 
 ## Design system v2 (December 2026)
@@ -45,14 +44,17 @@ Browse.
 
 Options round 2, all option A (December 2026), compiled only in CI:
 - Time tracking (pro licence, API v2 only; hidden elsewhere): a timer button on the task card, the running timer above
-  the iOS tab bar and in the Mac toolbar and menu bar, today and total on the card, entries in All details (delete
-  only). Not built: adding or editing an entry by hand, entries without a task, the timer in widgets or a Live
-  Activity, and reports.
+  the iOS tab bar and in the Mac toolbar and menu bar, a Live Activity on iOS (Lock Screen and Dynamic Island, with
+  Stop), today and total on the card, entries in All details (add by hand, edit start, end and note, delete). Not
+  built: entries without a task, the timer in widgets, and reports.
 - Quote reply: Reply quotes the whole comment (mentions flattened to plain `@name`); quotes show their author and a
   jump to the original, or "Deleted comment".
 - Read and unread: a dot and a semibold title on rows, an Unread list (Browse, Mac sidebar), read on open. A comment
-  does not change a task's `updated`, so a dot for a task nobody edited arrives with the full task read (about every
-  five minutes). Vikunja has no "mark unread".
+  does not change a task's `updated`, so the 30-second notification poll marks the task behind each new comment,
+  mention or assignment unread; other changes arrive with the full task read. Vikunja has no "mark unread".
+- Filters: both Vikunja's stored form (snake_case fields, label and project ids) and the typed form run on device,
+  with the API-only fields (id, title, description, index, hex_color, bucket_id and others). Saved and view filters
+  are converted to the stored form on save and back to titles on load.
 
 ## Release / platform
 
