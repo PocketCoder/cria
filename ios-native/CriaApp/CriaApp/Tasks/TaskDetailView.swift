@@ -89,7 +89,8 @@ struct TaskDetailView: View {
     }
 
     var body: some View {
-        Group {
+        // The header is its own function: chained onto the rest, it was too much for the iOS type checker.
+        chrome(Group {
             if let task = live.value.task {
                 // Grouped on the Mac too (its default Form style is a two-column label layout, not the iOS cards).
                 form(task).formStyle(.grouped)
@@ -99,26 +100,7 @@ struct TaskDetailView: View {
             } else {
                 ContentUnavailableView("Task not found", systemImage: "questionmark.circle")
             }
-        }
-        #if os(macOS)
-        // A header in the panel, not a `.toolbar`: that one lands in the window toolbar, which re-tiled per task switch.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            TaskPanelHeader(
-                project: live.value.currentProject, projects: live.value.projects, choices: moveChoices, onMove: moveTask
-            ) { headerButtons }
-        }
-        .modifier(InspectorEntrance())
-        #else
-        .navigationTitle(projectTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        // The project is the title's menu: pick another to move the task.
-        .toolbarTitleMenu {
-            Picker("Project", selection: Binding(get: { live.value.task?.projectLocalId ?? "" }, set: { moveTask($0) })) {
-                ForEach(moveChoices, id: \.localId) { Text($0.title).tag($0.localId) }
-            }
-        }
-        .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { headerButtons } }
-        #endif
+        })
         // The section feeds run here, not on a Form row, so they keep updating whichever rows are on screen.
         .task { await live.run() }
         .task { await feeds.comments.run() }
@@ -191,7 +173,6 @@ struct TaskDetailView: View {
         ))
     }
 
-    private var projectTitle: String { live.value.currentProject?.title ?? "Task" }
 
     /// A menu-bar or keyboard command from the Mac shell, for the task on screen.
     private func perform(_ command: TaskCommand) {
@@ -320,7 +301,7 @@ extension TaskDetailView {
         }
     }
 
-    private var headerButtons: some View {
+    var headerButtons: some View {
         let star = { if let task = live.value.task { _ = apply(TaskPatch(isFavorite: !task.isFavorite)) } }
         #if os(macOS)
         let menu = TaskDetailMacMenuActions(

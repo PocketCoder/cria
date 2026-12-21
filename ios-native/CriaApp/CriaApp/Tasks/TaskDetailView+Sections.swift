@@ -137,3 +137,34 @@ extension TaskDetailView {
         }
     }
 }
+
+extension TaskDetailView {
+    /// The Mac's panel header, or iOS's title (the project, whose menu moves the task) and toolbar buttons.
+    @ViewBuilder
+    func chrome<Content: View>(_ content: Content) -> some View {
+        #if os(macOS)
+        // A header in the panel, not a `.toolbar`: that one lands in the window toolbar, which re-tiled per task switch.
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                TaskPanelHeader(
+                    project: live.value.currentProject, projects: live.value.projects, choices: moveChoices, onMove: moveTask
+                ) { headerButtons }
+            }
+            .modifier(InspectorEntrance())
+        #else
+        content
+            .navigationTitle(live.value.currentProject?.title ?? "Task")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleMenu {
+                Picker("Project", selection: projectSelection) {
+                    ForEach(moveChoices, id: \.localId) { Text($0.title).tag($0.localId) }
+                }
+            }
+            .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { headerButtons } }
+        #endif
+    }
+
+    private var projectSelection: Binding<String> {
+        Binding(get: { live.value.task?.projectLocalId ?? "" }, set: { moveTask(to: $0) })
+    }
+}
