@@ -216,7 +216,7 @@ struct TableGridView: View {
     private static let rowPadding: CGFloat = 6
     private static let rowHeight: CGFloat? = 40
     private static let cellSide: CGFloat = 12
-    private static let emptyText = "—"
+    private static let emptyText = "\u{2013}"
     private static let emptyColour = MacTheme.label3
     private static let unknownColour = MacTheme.label3
     /// The task open in the inspector, whose row is tinted.
@@ -251,7 +251,7 @@ struct TableGridView: View {
                             #endif
                     }
                 }
-                Divider()
+                TableHairline(strong: true)
                 ForEach(rows, id: \.task.localId) { item in
                     GridRow {
                         ForEach(columns, id: \.self) { column in
@@ -269,12 +269,12 @@ struct TableGridView: View {
                                 #endif
                         }
                     }
-                    Divider()
+                    TableHairline(strong: false)
                 }
             }
+            // Design v2: no card behind the grid, it sits on the canvas with hairlines between rows.
             .padding(.horizontal, 16)
-            .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .padding(16)
+            .padding(.vertical, 8)
             .frame(minWidth: minSize.width, minHeight: minSize.height, alignment: .topLeading)
         }
     }
@@ -326,21 +326,25 @@ struct TableGridView: View {
         let task = item.task
         switch column {
         case .assignees:
-            let names = (assignees[task.localId] ?? []).map(AssigneesSection.name).joined(separator: ", ")
-            Text(names.isEmpty ? Self.emptyText : names).font(Theme.caption).lineLimit(1)
-                .foregroundStyle(names.isEmpty ? Self.emptyColour : Color(.foreground))
-                .accessibilityLabel(names.isEmpty ? "No assignees" : "Assignees: \(names)")
+            let people = assignees[task.localId] ?? []
+            let names = people.map(AssigneesSection.name).joined(separator: ", ")
+            Group {
+                if people.isEmpty { Text(Self.emptyText).font(Theme.caption).foregroundStyle(Self.emptyColour) }
+                else { KanbanAvatars(assignees: people) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(names.isEmpty ? "No assignees" : "Assignees: \(names)")
+        case .startDate, .dueDate, .priority, .done:
+            TableStyledCell(task: task, column: column, empty: Self.emptyText, emptyColour: Self.emptyColour)
         case .title:
             titleCell(task)
         case .labels:
-            Text(item.labels.isEmpty ? Self.emptyText : item.labels.map(\.title).joined(separator: ", "))
-                .font(Theme.caption).lineLimit(1)
-                .foregroundStyle(item.labels.isEmpty ? Self.emptyColour : Color(.foreground))
-                .accessibilityLabel(item.labels.isEmpty ? "No labels" : "Labels: " + item.labels.map(\.title).joined(separator: ", "))
-        case .done:
-            Image(systemName: task.done ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(task.done ? Color(.success) : Color(.mutedForeground))
-                .accessibilityLabel(task.done ? "Done" : "Not done")
+            Group {
+                if item.labels.isEmpty { Text(Self.emptyText).font(Theme.caption).foregroundStyle(Self.emptyColour) }
+                else { TableLabelChips(labels: item.labels) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(item.labels.isEmpty ? "No labels" : "Labels: " + item.labels.map(\.title).joined(separator: ", "))
         case .createdBy, .commentCount:
             // Unknown (not yet read from the server) shows a dash rather than a blank that reads as none.
             let text = TableCells.text(task, column, projectTitle: item.projectTitle, now: Date(), display: dateDisplay, extras: extras)

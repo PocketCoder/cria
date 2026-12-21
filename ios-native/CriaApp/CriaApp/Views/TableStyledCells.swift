@@ -1,0 +1,107 @@
+import CriaKit
+import SwiftUI
+
+/// Table cells drawn as the list draws them (design v2): When in marigold, Deadline with its flag (red once today or
+/// past), priority as a dot and its name, done as the list's ring.
+struct TableStyledCell: View {
+    let task: TaskRecord
+    let column: TableViewColumn
+    let empty: String
+    let emptyColour: Color
+    @Environment(\.dateDisplay) private var dateDisplay
+
+    var body: some View {
+        let now = Date()
+        switch column {
+        case .startDate:
+            if let start = task.startDate {
+                Label(DueDates.label(start, now: now, display: dateDisplay), systemImage: "star")
+                    .labelStyle(TableIconLabel())
+                    .foregroundStyle(Color(.warningText))
+                    .accessibilityLabel("When: \(DueDates.label(start, now: now))")
+            } else {
+                blank
+            }
+        case .dueDate:
+            if let due = task.dueDate {
+                let pressing = DueDates.isDeadlinePressing(due, now: now) && !task.done
+                Label(DueDates.label(due, now: now, display: dateDisplay), systemImage: task.repeatAfter > 0 ? "repeat" : "flag")
+                    .labelStyle(TableIconLabel())
+                    .foregroundStyle(pressing ? Color(.destructive) : Color(.mutedForeground))
+                    .accessibilityLabel("Deadline: \(DueDates.label(due, now: now))")
+            } else {
+                blank
+            }
+        case .done:
+            // The list's ring: the priority colour, filled with the accent once done.
+            let ring = ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground)
+            Circle()
+                .strokeBorder(task.done ? Color(.primary) : ring, lineWidth: 1.5)
+                .background(Circle().fill(task.done ? Color(.primary) : .clear))
+                .frame(width: 16, height: 16)
+                .accessibilityLabel(task.done ? "Done" : "Not done")
+        default:
+            if let name = TableCells.priorityName(task.priority), task.priority > 0 {
+                let colour = ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground)
+                HStack(spacing: 6) {
+                    Circle().fill(colour).frame(width: 7, height: 7)
+                    Text(name)
+                }
+                .font(Theme.caption)
+                .foregroundStyle(colour)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Priority: \(name)")
+            } else {
+                blank
+            }
+        }
+    }
+
+    private var blank: some View {
+        Text(empty).font(Theme.caption).foregroundStyle(emptyColour).accessibilityHidden(true)
+    }
+}
+
+/// Icon then text in the caption size, the icon a touch smaller.
+private struct TableIconLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 12))
+            configuration.title.font(Theme.caption)
+        }
+        .lineLimit(1)
+    }
+}
+
+/// Up to two labels as small chips with their colour dot, then a count.
+struct TableLabelChips: View {
+    let labels: [LabelRecord]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(labels.prefix(2), id: \.localId) { label in
+                HStack(spacing: 4) {
+                    Circle().fill(Color(hexString: label.hexColor) ?? Color(.info)).frame(width: 7, height: 7)
+                    Text(label.title).lineLimit(1)
+                }
+                .font(Theme.caption)
+                .foregroundStyle(Color(.foreground))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color(.muted), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            }
+            if labels.count > 2 {
+                Text("+\(labels.count - 2)").font(Theme.caption).foregroundStyle(Color(.mutedForeground))
+            }
+        }
+    }
+}
+
+/// The line under the header (`strong`) and between rows: the border colour, lighter between rows.
+struct TableHairline: View {
+    let strong: Bool
+
+    var body: some View {
+        Rectangle().fill(Color(.border).opacity(strong ? 1 : 0.6)).frame(height: 1)
+    }
+}

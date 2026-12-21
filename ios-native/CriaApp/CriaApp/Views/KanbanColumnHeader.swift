@@ -13,7 +13,7 @@ extension KanbanColumnView {
                     .font(Self.titleFont)
                     .foregroundStyle(Color(.foreground))
                     .lineLimit(2)
-                Text(countText)
+                Text(column.atLimit ? "\(countText) \u{00B7} full" : countText)
                     .font(Theme.caption)
                     .monospacedDigit()
                     .foregroundStyle(column.atLimit ? Color(.destructive) : Self.countColour)

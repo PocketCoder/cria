@@ -12,7 +12,7 @@ struct KanbanColumnView: View {
     private static let dropOpacity = 1.0
     private static let dropWidth: CGFloat = 1.5
     /// Design system v2: no tray behind the cards; the column only tints while a card is dragged over it.
-    private var columnFill: Color { isDropTarget ? Color(.foreground).opacity(0.10) : .clear }
+    private var columnFill: Color { .clear }
     /// The 30pt header with the name in SF 13 Semibold and the count in `l3`, and the 30pt Add task row.
     static let headerHeight: CGFloat = 30
     private static let addRowHeight: CGFloat = 30
@@ -24,7 +24,7 @@ struct KanbanColumnView: View {
     private static let dropOpacity = 0.6
     private static let dropWidth: CGFloat = 2
     /// Design system v2: no tray behind the cards; the column only tints while a card is dragged over it.
-    private var columnFill: Color { isDropTarget ? Color(.foreground).opacity(0.10) : .clear }
+    private var columnFill: Color { .clear }
     static let headerHeight: CGFloat = 32
     private static let addRowHeight: CGFloat = 40
     static let titleFont = Theme.rowSubtitle.weight(.semibold)
@@ -45,6 +45,8 @@ struct KanbanColumnView: View {
     let labels: [String: [LabelRecord]]
     /// Parent titles and subtask progress by task local id.
     var subtaskInfo = KanbanSubtaskInfo()
+    /// Assignees by task local id, for the cards' avatars.
+    var assignees: [String: [AssigneeRecord]] = [:]
     let readOnly: Bool
     /// A card is being dragged and has left its own column: this column shrinks to its header so every column is on
     /// screen at once to drop on. It opens again (not compact) while the card is over it. The cards stay in the view tree
@@ -121,8 +123,11 @@ struct KanbanColumnView: View {
                 // Lazy, so a long column builds only the cards on screen.
                 LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(cards) { plan in
+                        // Design v2: a dashed slot shows where the dragged card will land.
+                        if overCards.contains(plan.task.localId) { dropSlot }
                         card(plan, homes: homes)
                     }
+                    if overColumn && overCards.isEmpty { dropSlot }
                 }
                 .frame(height: compact ? 0 : nil)
                 .clipped()
@@ -132,14 +137,8 @@ struct KanbanColumnView: View {
             }
             .padding(Self.padding)
             .background(columnFill, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
-            // The column a dragged card would land in.
-            .overlay {
-                if isDropTarget {
-                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                        .strokeBorder(dropOutline.opacity(Self.dropOpacity), lineWidth: Self.dropWidth)
-                }
-            }
             .animation(.easeOut(duration: 0.12), value: isDropTarget)
+            .animation(.easeOut(duration: 0.12), value: overCards)
             .padding(.bottom, 12)
         }
         .onChange(of: isDropTarget) { _, over in onOver(over) }
@@ -176,6 +175,7 @@ struct KanbanColumnView: View {
         if readOnly {
             KanbanCardView(
                 services: services, task: task, labels: labels[task.localId] ?? [],
+                assignees: assignees[task.localId] ?? [],
                 subtasks: plan.subtasks,
                 parentTitle: plan.parentTitle ?? subtaskInfo.parentTitles[task.localId],
                 parentId: subtaskInfo.parentIds[task.localId], parentColumn: parentColumn(of: task.localId, homes: homes),
@@ -185,6 +185,7 @@ struct KanbanColumnView: View {
         } else {
             KanbanCardView(
                 services: services, task: task, labels: labels[task.localId] ?? [],
+                assignees: assignees[task.localId] ?? [],
                 moveTargets: columns.filter { $0.bucket.localId != column.bucket.localId },
                 onMove: { target in onMoveTo(task.localId, target) },
                 onDelete: { delete(task) },
@@ -194,10 +195,13 @@ struct KanbanColumnView: View {
                 progress: subtaskInfo.progress[task.localId],
                 subtaskPointers: pointers(for: plan, homes: homes), isExpanded: open
             )
-            // onDrag (not draggable) so the board hears the drag begin and can shrink the columns.
+            // onDrag (not draggable) so the board hears the drag begin and can shrink the columns. The preview is the
+            // card lifted with a slight tilt.
             .onDrag {
                 onDragStart()
                 return NSItemProvider(object: KanbanPayload.make(task.localId) as NSString)
+            } preview: {
+                KanbanDragPreview(title: task.title)
             }
             .modifier(KanbanDropTarget(enabled: true, onTargetChange: { over in
                 if over { overCards.insert(task.localId) } else { overCards.remove(task.localId) }
@@ -255,6 +259,15 @@ struct KanbanColumnView: View {
             .macPointer()
             .padding(.horizontal, 12)
         }
+    }
+
+    /// Where a dragged card will land: a dashed outline in the accent.
+    private var dropSlot: some View {
+        RoundedRectangle(cornerRadius: KanbanCardView.radius, style: .continuous)
+            .fill(Color(.primary).opacity(0.08))
+            .strokeBorder(Color(.primary), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            .frame(height: 46)
+            .accessibilityHidden(true)
     }
 
     /// The Mac marks an empty column as a place to put things: a dashed outline (dashes mean "add something") with

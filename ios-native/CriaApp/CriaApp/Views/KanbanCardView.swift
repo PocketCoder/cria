@@ -14,6 +14,8 @@ struct KanbanCardView: View {
     let services: AppServices
     let task: TaskRecord
     var labels: [LabelRecord] = []
+    /// Shown as initials in small circles at the end of the chips.
+    var assignees: [AssigneeRecord] = []
     /// Columns the card can be moved to without dragging (empty on a read-only board).
     var moveTargets: [KanbanColumn] = []
     var onMove: (KanbanColumn) -> Void = { _ in }
@@ -35,8 +37,8 @@ struct KanbanCardView: View {
     var isExpanded: Binding<Bool> = .constant(false)
 
     #if os(macOS)
-    /// Design system v2: Kanban cards take the control radius.
-    static let radius: CGFloat = Theme.controlRadius
+    /// Design v2 board: cards take the card radius.
+    static let radius: CGFloat = Theme.cardRadius
     // The Mac card: padding 10, a 16pt ring and an SF 13/17 title.
     private static let ringSize: CGFloat = 16
     private static let padding: CGFloat = 10
@@ -163,6 +165,7 @@ struct KanbanCardView: View {
             }
             .buttonStyle(.plain)
             #endif
+            if task.isUnread { UnreadDot().padding(.top, Self.padding + 5) }
         }
         .padding(.trailing, Self.padding)
         .accessibilityElement(children: .ignore)
@@ -193,7 +196,9 @@ struct KanbanCardView: View {
     /// Title, then the chips in reading order.
     private var spokenLabel: String {
         var parts = [task.title]
+        if task.isUnread { parts.append("unread") }
         if let parentTitle { parts.append("subtask of \(parentTitle)") }
+        if showsWhen, let start = task.startDate { parts.append("when \(DueDates.label(start, now: Date(), display: dateDisplay))") }
         if let progress = elsewhereProgress { parts.append("\(progress.done) of \(progress.total) subtasks done") }
         if showsDue, let due = task.dueDate {
             let label = DueDates.label(due, now: Date(), display: dateDisplay)
@@ -202,6 +207,7 @@ struct KanbanCardView: View {
         }
         if showsPriority, let name = TableCells.priorityName(task.priority) { parts.append("\(name) priority") }
         if !labels.isEmpty { parts.append("labels " + labels.map(\.title).joined(separator: ", ")) }
+        if !assignees.isEmpty { parts.append("assigned to " + assignees.map(AssigneesSection.name).joined(separator: ", ")) }
         return parts.joined(separator: ", ")
     }
 
@@ -218,7 +224,8 @@ struct KanbanCardView: View {
 
     private var showsPriority: Bool { task.priority >= 3 && !task.done }
     private var showsDue: Bool { task.dueDate != nil && !task.done }
-    private var hasChips: Bool { showsDue || showsPriority || !labels.isEmpty }
+    private var showsWhen: Bool { task.startDate != nil && !task.done }
+    private var hasChips: Bool { showsWhen || showsDue || showsPriority || !labels.isEmpty || !assignees.isEmpty }
     /// The iOS card's subtask count, shown only when some subtasks have their own card in another column (or are
     /// off the board): the in-card list already counts the rest. It covers every subtask, wherever it is.
     private var elsewhereProgress: SubtaskProgress? { subtaskPointers.isEmpty || Self.isMac ? nil : progress }
@@ -226,6 +233,9 @@ struct KanbanCardView: View {
     @ViewBuilder private var chips: some View {
         if let progress = elsewhereProgress {
             CriaChip(text: "\(progress.done)/\(progress.total)", systemImage: "checklist", tint: Color(.mutedForeground))
+        }
+        if showsWhen, let start = task.startDate {
+            CriaChip(text: DueDates.label(start, now: Date(), display: dateDisplay), systemImage: "star", tint: Color(.warningText))
         }
         if showsDue, let due = task.dueDate {
             CriaChip(
@@ -249,6 +259,7 @@ struct KanbanCardView: View {
         if labels.count > 2 {
             CriaChip(text: "+\(labels.count - 2)", tint: Color(.mutedForeground))
         }
+        if !assignees.isEmpty { KanbanAvatars(assignees: assignees) }
     }
 }
 
@@ -335,6 +346,9 @@ extension KanbanCardView {
                     .help(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks")
                 }
             }
+            if showsWhen, let start = task.startDate {
+                MacSignal(systemImage: "star", text: DueDates.label(start, now: Date(), display: dateDisplay), tint: MacTheme.marigold)
+            }
             if showsDue, let due = task.dueDate {
                 MacSignal(
                     systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay),
@@ -357,6 +371,7 @@ extension KanbanCardView {
             if hasNotes { MacSignal(systemImage: "text.alignleft", spoken: "Has notes") }
             ForEach(labels.prefix(2), id: \.localId) { label in MacLabelTag(label: label) }
             if labels.count > 2 { MacSignal(systemImage: "tag", text: "+\(labels.count - 2)") }
+            if !assignees.isEmpty { KanbanAvatars(assignees: assignees) }
         }
         .font(.system(size: 12))
     }

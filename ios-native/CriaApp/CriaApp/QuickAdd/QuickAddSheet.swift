@@ -127,6 +127,7 @@ struct QuickAddSheet: View {
 
     private var sheetForm: some View {
         VStack(alignment: .leading, spacing: Self.rowSpacing) {
+            sheetHeader
             if !queue.isEmpty { QuickAddQueueList(queue: $queue) }
             #if canImport(UIKit)
             QuickAddTitleField(

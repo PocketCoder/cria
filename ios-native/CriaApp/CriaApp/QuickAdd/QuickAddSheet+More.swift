@@ -51,7 +51,23 @@ extension QuickAddSheet {
     /// (Todoist mode reads "#project  @label  +person"). Nil while the magic is off.
     var syntaxHint: String? {
         guard let prefixes = mode.prefixes else { return nil }
-        let symbols = "\(prefixes.project)project  \(prefixes.label)label  \(prefixes.assignee)person  \(prefixes.priority)1–5"
-        return preferences.custom.detectDates ? symbols + "  ·  tomorrow 5pm" : symbols
+        let symbols = "\(prefixes.label)labels, \(prefixes.priority)priority, \(prefixes.project)project, \(prefixes.assignee)people"
+        return preferences.custom.detectDates ? "Dates, " + symbols : symbols.prefix(1).uppercased() + symbols.dropFirst()
+    }
+
+    /// "New task · Inbox": where the task will go, following a typed `+project` or the picker.
+    var sheetHeader: some View {
+        let target = projectId.isEmpty ? baseProjectId : projectId
+        let name = projects.first { $0.localId == target }?.title
+        return HStack(spacing: 6) {
+            Text("New task").fontWeight(.semibold).foregroundStyle(Color(.foreground))
+            if let name {
+                Text("\u{00B7}").foregroundStyle(Color(.mutedForeground))
+                Text(name).foregroundStyle(Color(.mutedForeground)).lineLimit(1)
+            }
+        }
+        .font(Theme.rowSubtitle)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

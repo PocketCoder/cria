@@ -9,7 +9,7 @@ struct KanbanBoardView: View {
     @State private var live: LiveValue<KanbanBoardData>
     @State private var editing: BucketEdit?
     @State private var newBucketTitle = ""
-    @State private var addingBucket = false
+    @State var addingBucket = false
     @State private var limitNotice = false
     @State private var failure: String?
     @State private var filtering = false
@@ -24,6 +24,8 @@ struct KanbanBoardView: View {
     @State private var sourceWasTargeted = false
     @State private var hoverColumn: String?
     @State private var expandedCards: Set<String> = []
+    /// iPhone: the column in view, which the tabs above the board follow and set.
+    @State private var shownColumn: String?
     #if os(macOS)
     /// Comment counts by task server id, read once from the server when the board opens (the cards' comment signal).
     @State private var commentCounts: [Int: Int] = [:]
@@ -62,7 +64,8 @@ struct KanbanBoardView: View {
                 return KanbanBoardData(
                     columns: columns, labels: labels, allLabels: try reading.labels(),
                     children: try reading.subtaskMap(projectLocalId: projectId),
-                    subtaskInfo: try KanbanSubtaskInfo.read(reading, tasks: columns.flatMap(\.tasks))
+                    subtaskInfo: try KanbanSubtaskInfo.read(reading, tasks: columns.flatMap(\.tasks)),
+                    assignees: try reading.assigneesByTask(projectLocalId: projectId)
                 )
             }
         })
@@ -171,6 +174,15 @@ struct KanbanBoardView: View {
 extension KanbanBoardView {
     /// The plain board: a horizontally paging scroll of bucket columns.
     private func columnsBoard(_ plan: KanbanBoardPlan) -> some View {
+        VStack(spacing: 0) {
+            #if os(iOS)
+            KanbanColumnTabs(columns: columns, shown: $shownColumn)
+            #endif
+            columnsScroller(plan)
+        }
+    }
+
+    private func columnsScroller(_ plan: KanbanBoardPlan) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 12) {
                 ForEach(columns, id: \.bucket.localId) { column in
@@ -183,6 +195,7 @@ extension KanbanBoardView {
                         expanded: $expandedCards,
                         labels: live.value.labels,
                         subtaskInfo: live.value.subtaskInfo,
+                        assignees: live.value.assignees,
                         readOnly: readOnly,
                         compact: collapsesColumns && (sortByDue || hoverColumn != column.bucket.localId),
                         collapsed: collapsedIds.contains(column.bucket.localId),
@@ -208,6 +221,7 @@ extension KanbanBoardView {
         }
         .contentMargins(.horizontal, 16, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $shownColumn, anchor: .leading)
         // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
         .scrollIndicators(Theme.horizontalScrollIndicators)
         .animation(.snappy(duration: 0.25), value: dragging)
@@ -236,39 +250,6 @@ extension KanbanBoardView {
         }
         .frame(maxWidth: .infinity)
         .background(Theme.canvas)
-    }
-
-    private var addBucketButton: some View {
-        #if os(macOS)
-        // The Mac design's dashed "New column" tile, 200×46.
-        Button { addingBucket = true } label: {
-            Label("New column", systemImage: "plus")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Color(.primary))
-                .frame(width: 200, height: 46)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                        .strokeBorder(Color(.primary).opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .macPointer()
-        #else
-        Button { addingBucket = true } label: {
-            Label("Add column", systemImage: "plus")
-                .font(Theme.rowSubtitle.weight(.medium))
-                .foregroundStyle(Color(.primary))
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                        .strokeBorder(Color(.primary).opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                )
-        }
-        .buttonStyle(.plain)
-        .macPointer()
-        #endif
     }
 
     private func addBucket() {
