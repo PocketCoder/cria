@@ -12,7 +12,7 @@ extension EnvironmentValues {
     }
 }
 
-private struct TaskCanvasRow: ViewModifier {
+struct TaskCanvasRow: ViewModifier {
     @Environment(\.onTaskCanvas) private var onCanvas
 
     func body(content: Content) -> some View {
