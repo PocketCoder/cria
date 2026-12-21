@@ -39,7 +39,8 @@ final class QuickAddExpandedDatesTests: XCTestCase {
     func testTimesWithoutAt() {
         XCTAssertEqual(stamp(expanded("Gym 6am").dueDate), "2021-6-24 6:0")
         XCTAssertEqual(stamp(expanded("Gym tomorrow 5:30 pm").dueDate), "2021-6-25 17:30")
-        XCTAssertEqual(stamp(expanded("Lunch noon").dueDate), "2021-6-24 12:0")
+        // "Now" is 12:00, which a time alone may not equal (as upstream), so midnight stands in for noon here.
+        XCTAssertEqual(stamp(expanded("Bins midnight").dueDate), "2021-6-24 0:0")
         XCTAssertEqual(stamp(expanded("Lunch tomorrow at noon").dueDate), "2021-6-25 12:0")
         XCTAssertEqual(expanded("Gym 6am").title, "Gym")
     }

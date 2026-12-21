@@ -95,7 +95,6 @@ extension TaskDetailSection {
         switch self {
         case .details: return "slider.horizontal.3"
         case .when: return "calendar"
-        case .schedule: return "calendar.badge.clock"
         case .subtasks: return "list.bullet.indent"
         case .labels: return "tag"
         case .assignees: return "person.2"
