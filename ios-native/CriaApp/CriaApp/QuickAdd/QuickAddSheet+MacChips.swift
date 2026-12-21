@@ -2,12 +2,13 @@ import CriaKit
 import SwiftUI
 
 #if os(macOS)
-/// The Mac panel's chips row: Project, Date, Priority, Labels and Reminder, 30pt high. Each opens a menu, and a chip
+/// The Mac panel's chips row: Project, When, Deadline, Priority, Labels and Reminder, 30pt high. Each opens a menu, and a chip
 /// is grey until it has a value, then turns the accent: one colour for "set", not one per chip.
 extension QuickAddSheet {
     var panelChips: some View {
         HStack(spacing: 6) {
             panelProjectMenu
+            panelWhenMenu
             panelDateMenu
             panelPriorityMenu
             panelLabelsMenu
@@ -38,6 +39,28 @@ extension QuickAddSheet {
         .macChipMenu()
         .frame(height: 30)
         .accessibilityLabel("Project")
+    }
+
+    /// When (design v2): the start date, a marigold star once set.
+    private var panelWhenMenu: some View {
+        Menu {
+            Button("Today") { whenISO = presetISO(for: Date()) }
+            Button("Tomorrow") { whenISO = presetISO(for: dayFromToday(1)) }
+            Button("Next Week") { whenISO = presetISO(for: dayFromToday(7)) }
+            Divider()
+            Button("Choose When…") { pickerSheet = .when }
+            if !whenISO.isEmpty {
+                Button("No When", role: .destructive) { whenISO = "" }
+            }
+        } label: {
+            CriaChip(
+                text: whenISO.isEmpty ? "When" : DueDates.label(whenISO, now: Date(), display: dateDisplay),
+                systemImage: "star", tint: whenISO.isEmpty ? Self.unsetTint : Color(.warningText)
+            )
+        }
+        .macChipMenu()
+        .frame(height: 30)
+        .accessibilityLabel("When")
     }
 
     private var panelDateMenu: some View {

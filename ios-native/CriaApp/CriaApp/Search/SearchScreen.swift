@@ -235,7 +235,7 @@ enum SearchHighlightStyle {
         switch kind {
         case .label: return Color(.info)
         case .priority: return Color(.warningText)
-        case .date: return Color(.sky700)
+        case .date: return Color(.foreground)
         }
     }
 }

@@ -32,7 +32,7 @@ enum QuickAddPreview {
     static func tint(for kind: QuickAddTokenKind) -> Color? {
         switch kind {
         case .text: return nil
-        case .date, .deadline, .duration: return Color(.sky700)
+        case .date, .deadline, .duration: return Color(.foreground)
         case .priority: return Color(.warningText)
         case .label: return Color(.info)
         case .assignee: return Color(.primary)

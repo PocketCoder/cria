@@ -77,7 +77,7 @@ extension QuickAddSheet {
         case .label: return Color(.info)
         case .project: return Color(.primary)
         case .priority: return Color(.warningText)
-        case .date, .deadline, .duration: return Color(.sky700)
+        case .date, .deadline, .duration: return Color(.foreground)
         default: return nil
         }
     }
