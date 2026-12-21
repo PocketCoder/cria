@@ -173,7 +173,6 @@ struct TaskDetailView: View {
         ))
     }
 
-
     /// A menu-bar or keyboard command from the Mac shell, for the task on screen.
     private func perform(_ command: TaskCommand) {
         guard let task = live.value.task else { return }
