@@ -131,15 +131,7 @@ struct TaskDetailSheets: ViewModifier {
                     state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html) }
                 }
             }
-            .sheet(item: $state.replyingTo) { parent in
-                CommentComposerSheet(
-                    services: services, taskLocalId: taskLocalId, title: "Reply", initialHTML: "",
-                    quote: CommentComposerQuote(author: parent.authorName ?? "You", html: parent.comment)
-                ) { html in
-                    let reply = CommentQuote.reply(quoting: parent.comment, commentId: parent.serverId, body: html)
-                    state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: reply) }
-                }
-            }
+            .sheet(item: $state.replyingTo) { replySheet($0) }
             .sheet(item: $state.editingComment) { comment in
                 CommentComposerSheet(
                     services: services, taskLocalId: taskLocalId, title: "Edit comment", initialHTML: comment.comment
@@ -175,6 +167,17 @@ struct TaskDetailSheets: ViewModifier {
                 .ignoresSafeArea()
             }
             .quickLookPreview($state.preview)
+    }
+
+    /// A reply: the composer with the parent quoted above it; the quote goes in front of the text on send.
+    private func replySheet(_ parent: CommentRecord) -> some View {
+        CommentComposerSheet(
+            services: services, taskLocalId: taskLocalId, title: "Reply", initialHTML: "",
+            quote: CommentComposerQuote(author: parent.authorName ?? "You", html: parent.comment)
+        ) { html in
+            let reply = CommentQuote.reply(quoting: parent.comment, commentId: parent.serverId, body: html)
+            state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: reply) }
+        }
     }
 
     /// After the sheet has gone, so a failure can show in the screen's alert.
