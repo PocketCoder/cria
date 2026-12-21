@@ -71,6 +71,8 @@ public struct Customisation: Equatable, Sendable {
     public var kanbanSortByDue = false
     /// When a day-based reminder ("1 day before") goes off, in minutes after midnight. 540 is 09:00.
     public var dayReminderMinute = 540
+    /// Where Today's This Evening group starts, as an hour (12 to 23); 0 turns the group off.
+    public var eveningHour = 18
     /// Reopen each project on the view last used in it on any of the account's devices. Stays on the device: each one
     /// chooses whether to take part.
     public var syncProjectViews = false
@@ -97,7 +99,8 @@ public struct Customisation: Equatable, Sendable {
             nextWeekWeekday: (1...7).contains(nextWeekDay) ? nextWeekDay : nil,
             weekendWeekday: weekendDay == 1 ? 1 : 7,
             resetsSubtasksOnRepeat: resetSubtasksOnRepeat,
-            dayReminderMinute: dayReminderMinute
+            dayReminderMinute: dayReminderMinute,
+            eveningHour: (12...23).contains(eveningHour) ? eveningHour : nil
         )
     }
 
@@ -105,7 +108,7 @@ public struct Customisation: Equatable, Sendable {
     static let syncedKeys = [
         "tabs", "showTaskCount", "swipeRight", "swipeLeft", "quickAddShowsLabels", "quickAddActions", "detectDates",
         "expandedQuickAdd", "nextWeekDay", "weekendDay", "resetSubtasksOnRepeat", "openLinksInApp", "completionTone", "kanbanSortByDue",
-        "dayReminderMinute", "projectIcons", "listSections"
+        "dayReminderMinute", "eveningHour", "projectIcons", "listSections"
     ]
     static let homeViewKey = "homeView"
 
@@ -140,6 +143,8 @@ public struct Customisation: Equatable, Sendable {
         completionTone = text("completionTone").flatMap(CompletionTone.init(rawValue:)) ?? base.completionTone
         kanbanSortByDue = flag("kanbanSortByDue", base.kanbanSortByDue)
         dayReminderMinute = number("dayReminderMinute", base.dayReminderMinute, in: 0...1439)
+        let evening = number("eveningHour", base.eveningHour, in: 0...23)
+        eveningHour = evening == 0 || (12...23).contains(evening) ? evening : base.eveningHour
         syncProjectViews = flag("syncProjectViews", base.syncProjectViews)
         if let raw = text("projectIcons") { projectIcons = Self.iconMap(raw) }
         if let raw = text("listSections") { listSections = Self.iconMap(raw) }
@@ -196,6 +201,7 @@ public struct Customisation: Equatable, Sendable {
             "completionTone": .string(completionTone.rawValue),
             "kanbanSortByDue": .bool(kanbanSortByDue),
             "dayReminderMinute": .number(Double(dayReminderMinute)),
+            "eveningHour": .number(Double(eveningHour)),
             "syncProjectViews": .bool(syncProjectViews),
             "projectIcons": .string(Self.iconText(projectIcons)),
             "listSections": .string(Self.iconText(listSections))
@@ -220,14 +226,20 @@ public struct CriaRules: Equatable, Sendable {
     public var resetsSubtasksOnRepeat: Bool
     /// When a day-based reminder goes off, in minutes after midnight.
     public var dayReminderMinute: Int
+    /// Where This Evening starts (an hour), or nil when Today has no evening group.
+    public var eveningHour: Int?
 
     public static let standard = CriaRules(nextWeekWeekday: nil, weekendWeekday: 7, resetsSubtasksOnRepeat: false)
 
-    public init(nextWeekWeekday: Int?, weekendWeekday: Int, resetsSubtasksOnRepeat: Bool, dayReminderMinute: Int = 540) {
+    public init(
+        nextWeekWeekday: Int?, weekendWeekday: Int, resetsSubtasksOnRepeat: Bool, dayReminderMinute: Int = 540,
+        eveningHour: Int? = DueDates.defaultEveningHour
+    ) {
         self.nextWeekWeekday = nextWeekWeekday
         self.weekendWeekday = weekendWeekday
         self.resetsSubtasksOnRepeat = resetsSubtasksOnRepeat
         self.dayReminderMinute = dayReminderMinute
+        self.eveningHour = eveningHour
     }
 
     private static let lock = NSLock()

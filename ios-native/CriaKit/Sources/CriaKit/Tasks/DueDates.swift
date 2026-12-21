@@ -74,15 +74,15 @@ public enum DueDates {
         isOverdue(iso, now: now, calendar: calendar) || isDueToday(iso, now: now, calendar: calendar)
     }
 
-    /// Evening (design system v2's This Evening on Today): a timed value at or after 18:00 on its day. All-day values
-    /// are never evening.
-    public static func isEvening(_ iso: String, calendar: Calendar = .cria) -> Bool {
-        guard hasTimeOfDay(iso), let date = parse(iso) else { return false }
-        return calendar.component(.hour, from: date) >= eveningHour
+    /// Evening (design system v2's This Evening on Today): a timed value at or after `startHour` (Settings > Dates &
+    /// tasks, 18:00 by default) on its day. All-day values are never evening, and nothing is with the group off (nil).
+    public static func isEvening(_ iso: String, calendar: Calendar = .cria, startHour: Int? = CriaRules.current.eveningHour) -> Bool {
+        guard let startHour, hasTimeOfDay(iso), let date = parse(iso) else { return false }
+        return calendar.component(.hour, from: date) >= startHour
     }
 
-    /// Where This Evening starts.
-    public static let eveningHour = 18
+    /// Where This Evening starts unless Settings changes it.
+    public static let defaultEveningHour = 18
 
     /// Compact row label: Today, Tomorrow, Yesterday, a weekday within the coming week, else "d MMM",
     /// with the time appended when one was set.

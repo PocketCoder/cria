@@ -71,6 +71,8 @@ struct InlineTaskCard: View {
                     .padding(.leading, Self.contentInset)
             }
             chips.padding(.leading, Self.contentInset)
+            InlineActivityRow(services: services, taskLocalId: task.localId, onAllDetails: onAllDetails) { failure = $0 }
+                .padding(.leading, Self.contentInset)
             fieldBar.padding(.leading, Self.contentInset)
         }
         .padding(.horizontal, Self.padding)
@@ -126,8 +128,8 @@ struct InlineTaskCard: View {
         .buttonStyle(.plain)
     }
 
-    /// Star, priority, reminder, labels and people in place (repeat is in the Deadline sheet); files, comments and
-    /// everything else in All details.
+    /// Star, priority, reminder, labels and people in place (repeat is in the Deadline sheet); everything else in All
+    /// details.
     private var fieldBar: some View {
         HStack(spacing: 4) {
             fieldButton(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star") {

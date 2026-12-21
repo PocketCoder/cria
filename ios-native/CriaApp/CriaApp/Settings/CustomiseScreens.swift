@@ -143,6 +143,16 @@ struct DatesAndTasksSettingsView: View {
                 Text("A “day before” reminder, or “remind 2 days before” typed in quick add, goes off at this time on that day.")
             }
             Section {
+                Picker("This Evening starts at", selection: $prefs.value.custom.eveningHour) {
+                    Text("Off").tag(0)
+                    ForEach(16...22, id: \.self) { hour in Text(String(format: "%02d:00", hour)).tag(hour) }
+                }
+            } header: {
+                Text("Today")
+            } footer: {
+                Text("Tasks due today at or after this time are grouped under This Evening.")
+            }
+            Section {
                 Toggle("Reset subtasks", isOn: $prefs.value.custom.resetSubtasksOnRepeat)
             } header: {
                 Text("Subtasks")

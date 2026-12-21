@@ -35,14 +35,14 @@ The native iOS and Mac apps are at parity with the archived Tauri app (`archive/
 
 ## Design system v2 (December 2026)
 
-Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a flag icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00, `DueDates.eveningHour`). Compiled only in CI.
+Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a flag icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00 by default; Settings > Dates & tasks moves or turns it off). Compiled only in CI.
 
 Chosen and coded (options board, December 2026): a task opens in place as a card on iPhone and the Mac
 (`InlineTaskCard`; All details, ⌘I, opens the full task: the floating inspector on the Mac, the pushed screen on iOS),
 a Liquid Glass plus on iOS 26, flat hairline board cards, sidebar progress pies (Mac), When chips for start dates in
 rows, and Cria colours in widgets. Kept: the Completed fold (no Logbook) and tap-only add (no drag to insert). The card
-edits dates (repeat is in the Deadline sheet), star, priority, reminders (presets; custom times in All details),
-labels and assignees in place; files and comments are in All details. Progress pies show in the Mac sidebar and iOS
+edits dates (repeat is in the Deadline sheet), star, priority, reminders (presets and a custom time),
+labels and assignees in place, shows file and comment counts, and takes a quick comment. Progress pies show in the Mac sidebar and iOS
 Browse.
 
 ## Release / platform
