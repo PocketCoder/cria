@@ -60,6 +60,8 @@ struct TableEditCell: View {
     let onEdit: (TableCellEdit) -> Void
     @Environment(\.dateDisplay) private var dateDisplay
     @Environment(\.colorScheme) private var colorScheme
+    /// Design v2: the cell under the pointer gets an accent outline, showing it edits in place.
+    @State private var hovering = false
 
     private var task: TaskRecord { item.task }
 
@@ -116,16 +118,31 @@ struct TableEditCell: View {
         }
     }
 
+    /// The wide grid's text: When in marigold, a pressing deadline in red, else the text colour.
+    private var wideColour: Color {
+        guard value != nil else { return Color(.mutedForeground) }
+        if column == .startDate { return Color(.warningText) }
+        return column == .dueDate && tint == Color(.destructive) ? tint : Color(.foreground)
+    }
+
     @ViewBuilder private var content: some View {
         if compact {
             CriaChip(text: value ?? placeholder, systemImage: icon, tint: tint)
         } else {
-            Text(value ?? "–")
+            Text(value ?? "\u{2013}")
                 .font(Theme.caption)
                 .lineLimit(1)
-                .foregroundStyle(value == nil ? Color(.mutedForeground) : Color(.foreground))
+                .foregroundStyle(wideColour)
+                .padding(.horizontal, 8)
                 .frame(minHeight: 28, alignment: .leading)
+                .overlay {
+                    RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                        .strokeBorder(Color(.primary), lineWidth: 1.5)
+                        .opacity(hovering ? 1 : 0)
+                }
+                .padding(.horizontal, -8)
                 .contentShape(Rectangle())
+                .onHover { hovering = $0 }
         }
     }
 }
