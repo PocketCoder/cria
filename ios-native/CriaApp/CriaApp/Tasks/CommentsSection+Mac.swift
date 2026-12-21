@@ -36,11 +36,15 @@ extension CommentsSection {
                 }
                 .accessibilityElement(children: .combine)
                 // A web view with its own stylesheet (RichTextView), so the body type is set there, not here.
-                RichTextView(html: comment.comment, services: services)
+                CommentBodyView(comment: comment, thread: comments, services: services, state: state)
                 reactionBar(comment)
             }
         }
+        .id(CommentAnchor.id(comment.serverId))
         .contextMenu {
+            if comment.serverId > 0 {
+                Button("Reply", systemImage: "arrowshape.turn.up.left") { state.replyingTo = comment }
+            }
             Button("Edit Comment", systemImage: "pencil") { state.editingComment = comment }
             if let url = services.commentWebURL(task: task, commentServerId: comment.serverId) {
                 Button("Copy Link to Comment", systemImage: "link") { state.copyLink(url, notice: "Comment link copied") }

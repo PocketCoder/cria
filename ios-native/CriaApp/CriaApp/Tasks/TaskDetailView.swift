@@ -93,7 +93,7 @@ struct TaskDetailView: View {
         chrome(Group {
             if let task = live.value.task {
                 // Grouped on the Mac too (its default Form style is a two-column label layout, not the iOS cards).
-                form(task).formStyle(.grouped)
+                scrollingForm(task)
                     #if os(macOS)
                     .buttonStyle(FormRowButtonStyle())
                     #endif
@@ -186,6 +186,18 @@ struct TaskDetailView: View {
         case .priority: choosingPriority = true
         case .move: choosingMove = true
         case .delete: deleteTask()
+        }
+    }
+
+    /// The form, able to scroll to a comment when a quote's jump arrow asks.
+    private func scrollingForm(_ task: TaskRecord) -> some View {
+        ScrollViewReader { proxy in
+            form(task).formStyle(.grouped)
+                .onChange(of: sheets.jumpToComment) { _, target in
+                    guard let target else { return }
+                    withAnimation { proxy.scrollTo(CommentAnchor.id(target), anchor: .top) }
+                    sheets.jumpToComment = nil
+                }
         }
     }
 

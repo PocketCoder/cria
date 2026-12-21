@@ -72,13 +72,23 @@ struct CommentsSection: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
-                RichTextView(html: comment.comment, services: services).frame(minHeight: 28)
+                CommentBodyView(comment: comment, thread: comments, services: services, state: state).frame(minHeight: 28)
                 reactionBar(comment)
             }
         }
+        .id(CommentAnchor.id(comment.serverId))
         .contextMenu {
+            if comment.serverId > 0 {
+                Button("Reply", systemImage: "arrowshape.turn.up.left") { state.replyingTo = comment }
+            }
             if let url = services.commentWebURL(task: task, commentServerId: comment.serverId) {
                 Button("Copy link to comment", systemImage: "link") { state.copyLink(url, notice: "Comment link copied") }
+            }
+        }
+        .swipeActions(edge: .leading) {
+            if comment.serverId > 0 {
+                Button("Reply", systemImage: "arrowshape.turn.up.left") { state.replyingTo = comment }
+                    .tint(Color(.primary))
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -120,6 +130,13 @@ struct CommentsSection: View {
                 }
             }
             .labelStyle(.iconOnly)
+            // Only a comment the server has can be quoted: the quote names its id.
+            if comment.serverId > 0 {
+                Button("Reply", systemImage: "arrowshape.turn.up.left") { state.replyingTo = comment }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Reply with a quote")
+            }
         }
     }
 

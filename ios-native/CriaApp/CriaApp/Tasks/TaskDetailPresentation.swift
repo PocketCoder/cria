@@ -15,6 +15,10 @@ import UniformTypeIdentifiers
 final class TaskDetailPresentation {
     var composingComment = false
     var editingComment: CommentRecord?
+    /// The comment a reply quotes, while its composer is open.
+    var replyingTo: CommentRecord?
+    /// The server id of a comment to scroll to (a quote's jump arrow). Cleared once scrolled.
+    var jumpToComment: Int?
     var deletingComment: CommentRecord?
     var choosingPhoto = false
     var photo: PhotosPickerItem?
@@ -125,6 +129,15 @@ struct TaskDetailSheets: ViewModifier {
                     services: services, taskLocalId: taskLocalId, title: "New comment", initialHTML: ""
                 ) { html in
                     state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html) }
+                }
+            }
+            .sheet(item: $state.replyingTo) { parent in
+                CommentComposerSheet(
+                    services: services, taskLocalId: taskLocalId, title: "Reply", initialHTML: "",
+                    quote: CommentComposerQuote(author: parent.authorName ?? "You", html: parent.comment)
+                ) { html in
+                    let reply = CommentQuote.reply(quoting: parent.comment, commentId: parent.serverId, body: html)
+                    state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: reply) }
                 }
             }
             .sheet(item: $state.editingComment) { comment in

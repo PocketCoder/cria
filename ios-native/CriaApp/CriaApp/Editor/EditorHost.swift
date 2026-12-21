@@ -233,6 +233,8 @@ struct CommentComposerSheet: View {
     let taskLocalId: String
     let title: String
     let initialHTML: String
+    /// A reply's quote, shown above the editor and added in front of the text on send (not editable).
+    var quote: CommentComposerQuote?
     let onSend: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var controller = EditorController()
@@ -240,7 +242,13 @@ struct CommentComposerSheet: View {
 
     var body: some View {
         NavigationStack {
-            EditorHost(services: services, taskLocalId: taskLocalId, initialHTML: initialHTML, controller: controller)
+            VStack(alignment: .leading, spacing: 0) {
+                if let quote {
+                    CommentQuoteCard(author: quote.author, html: quote.html, services: services)
+                        .padding([.horizontal, .top])
+                }
+                EditorHost(services: services, taskLocalId: taskLocalId, initialHTML: initialHTML, controller: controller)
+            }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
