@@ -39,6 +39,12 @@ struct TabCounts: Equatable, Sendable {
 }
 
 /// A quick-add request from a `cria://add` link. Identifiable so a sheet can bind to it.
+/// A sheet the iPad command palette opens from the shell.
+enum PaletteSheet: String, Identifiable {
+    case ramble, photo, settings
+    var id: String { rawValue }
+}
+
 struct QuickAddRequest: Identifiable {
     let id = UUID()
     let title: String

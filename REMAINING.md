@@ -55,14 +55,8 @@ Browse.
 - Mac quiet redesign (2026-11-20): project icons sync through `frontend_settings.cria` and show on the Mac and in iOS
   Browse only. Upcoming has no month groups (it is week-scoped). No font
   picker: the Mac UI sets SF sizes in place and only Onest Bold is bundled.
-- Default due time is not applied to a view's initial due date.
-- Mac time stepper for default due time saves on every step (no debounce).
-- A task whose cover attachment is deleted keeps a stale cover id until the next pull.
-- Quick add follows Vikunja's Quick Add Magic exactly, so the old extras are gone (`yesterday`, `tmrw`, part-of-day words, bare `5pm`, "in N minutes/years", "every monday", "every weekday"); they could return under the expanded-syntax setting.
+- Quick add's expanded syntax cannot read "every weekday" or "every mon, fri": Vikunja stores no set of weekdays.
 - Mac palette is not on the shared `PaletteModel` (grouping logic duplicated).
-- iPad palette has no Ramble, photo or settings commands; iPad ⌘1 to ⌘3 are fixed to Today, Upcoming and Inbox.
-- Mac menu items Teams and New Saved Filter are not hidden for link-share sessions.
-- No keyboard "move task up/down" on the Mac.
 
 ## Done in the native-parity work
 
@@ -72,7 +66,8 @@ Browse.
 - Kanban column collapse and ⌘-click, kanban cover images, nested kanban subtasks on Mac.
 - Upcoming month grid; filter suggestions in view fields.
 - Editor slash menu; Mac mention popover and inline image open (the Mac row hover preview was later dropped: it repeated the row).
-- iPad palette and shortcuts.
+- iPad palette and shortcuts: Ramble, photo and Settings in the palette; ⌘1 to ⌘9 follow the tab bar.
+- Mac ⌃⌘↑ and ⌃⌘↓ move a task in a manually ordered project list.
 - Server-synced default due time and default reminders.
 - Interactive and lock-screen widgets, plus Control Centre add.
 - Wider undo, with ⌘Z on Mac. Undo restores the original completion time, subtasks a repeating completion reset, and every card a Kanban drop renumbered; the relations-section done toggle is undoable.

@@ -13,6 +13,8 @@ final class QuickAddExpandedDatesTests: XCTestCase {
         XCTAssertEqual(stamp(expanded("Lorem tom").dueDate), "2021-6-25")
         XCTAssertEqual(stamp(expanded("Lorem tmrw").dueDate), "2021-6-25")
         XCTAssertEqual(expanded("Lorem tmrw").title, "Lorem")
+        XCTAssertEqual(stamp(expanded("Lorem Yesterday").dueDate), "2021-6-23")
+        XCTAssertEqual(expanded("Lorem yesterday").title, "Lorem")
     }
 
     func testShortWordsNeedLowerCaseAndAWholeWord() {

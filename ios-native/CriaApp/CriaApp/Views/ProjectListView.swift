@@ -172,6 +172,18 @@ struct ProjectListView: View {
         }
         #endif
         .publishesTaskOrder(openSections.flatMap { rows($0.items).map(\.id) } + rows(doneItems).map(\.id))
+        .onReceive(NotificationCenter.default.publisher(for: .criaMoveTaskInList)) { note in
+            guard isManual, let id = note.object as? String, let step = note.userInfo?["step"] as? Int else { return }
+            for section in openSections {
+                let shown = rows(section.items)
+                guard let index = shown.firstIndex(where: { $0.id == id && $0.depth == 0 }) else { continue }
+                let target = index + step
+                guard shown.indices.contains(target), shown[target].depth == 0 else { return }
+                // `move(fromOffsets:toOffset:)` counts the destination before the move, so a step down lands two on.
+                move(IndexSet(integer: index), step > 0 ? target + 1 : target, in: section.items)
+                return
+            }
+        }
         .criaTaskList()
         .environment(\.editMode, $editMode)
         .overlay { emptyState.allowsHitTesting(false) }
@@ -373,4 +385,9 @@ extension ProjectListView {
             failure = ErrorMessage.text(for: error)
         }
     }
+}
+
+extension Notification.Name {
+    /// Moves a task one place up (`step` -1) or down (1) in a manually ordered project list (the Mac's ⌃⌘↑ and ⌃⌘↓).
+    static let criaMoveTaskInList = Notification.Name("cria.moveTaskInList")
 }

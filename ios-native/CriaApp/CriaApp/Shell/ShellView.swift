@@ -10,6 +10,8 @@ struct ShellView: View {
     @State private var navigation = NavigationModel()
     @State private var addRequest: QuickAddRequest?
     @State private var showingPalette = false
+    /// Ramble, photo or Settings, opened from the iPad command palette.
+    @State private var paletteSheet: PaletteSheet?
     @State private var conflictPrompt = ConflictPrompt()
     @State private var undoCenter = UndoCenter()
     @State private var inbox = NotificationInbox()
@@ -72,6 +74,7 @@ struct ShellView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .criaPendingUndo)) { _ in undoCenter.pickUpPending() }
             .modifier(IPadShortcuts(
+                tabs: custom.barTabs.filter { $0 != .search },
                 onPalette: { showingPalette = true }, onNewTask: { addRequest = QuickAddRequest(title: "") }, onGo: jump
             ))
             .sheet(isPresented: $showingPalette) {
@@ -79,6 +82,13 @@ struct ShellView: View {
             }
             .sheet(item: $addRequest) { request in
                 QuickAddSheet(services: services, contextProjectId: nil, initialLine: request.title)
+            }
+            .sheet(item: $paletteSheet) { sheet in
+                switch sheet {
+                case .ramble: RambleSheet(services: services)
+                case .photo: ShoppingPhotoSheet(services: services)
+                case .settings: SettingsView(services: services, onSignOut: onSignOut)
+                }
             }
             .sheet(
                 isPresented: $conflictPrompt.isPresented,
@@ -169,6 +179,9 @@ struct ShellView: View {
         case .savedFilter(let serverId): navigation.state.open(.savedFilter(serverId), on: .browse)
         case .task(let localId): navigation.state.push(.task(localId))
         case .newTask: addRequest = QuickAddRequest(title: "")
+        case .ramble: paletteSheet = .ramble
+        case .photo: paletteSheet = .photo
+        case .settings: paletteSheet = .settings
         }
     }
 

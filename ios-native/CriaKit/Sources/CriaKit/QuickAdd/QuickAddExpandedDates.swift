@@ -3,7 +3,7 @@ import Foundation
 // Todoist-style date and repeat words, read only with the expanded syntax on (see `QuickAddExpanded.swift`), so the
 // default parse stays word for word with Vikunja-web's Quick Add Magic:
 //
-// - `tod`, `tom`, `tmrw` (whole words, lower case only, so "Call Tom" stays a title) and `next weekend`.
+// - `tod`, `tom`, `tmrw` (whole words, lower case only, so "Call Tom" stays a title), `yesterday` and `next weekend`.
 // - `in 30 minutes`, `in 2 years` ("+3 days" is not read: `+` is the project or assignee prefix).
 // - A time without "at": `5pm`, `5:30 pm`, `noon`, `midnight` (a bare `17:30` stays text, it is too often a number).
 // - A part of the day right after a date: `tomorrow morning` (09:00), `friday in the evening` (18:00); afternoon is
@@ -17,13 +17,13 @@ private let unitWords = "(minutes?|mins?|hours?|days?|weeks?|months?|years?)"
 private let partOfDayHours = ["morning": 9, "afternoon": 14, "evening": 18, "night": 21]
 private let weekdayWords = "(?:monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat|sunday|sun)"
 
-/// `tod`, `tom`, `tmrw` and `next weekend`.
+/// `tod`, `tom`, `tmrw`, `yesterday` and `next weekend`.
 func expandedKeywordDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: QuickAddFoundDate, range: NSRange)? {
     let weekend = context.rules.weekendOffset(from: context.today, calendar: context.calendar)
-    let words: [(String, Int)] = [("tod", 0), ("tom", 1), ("tmrw", 1), ("next weekend", weekend + 7)]
+    let words: [(String, Int)] = [("tod", 0), ("tom", 1), ("tmrw", 1), ("yesterday", -1), ("next weekend", weekend + 7)]
     for (word, offset) in words {
         let pattern = "(^| )(" + word + ")(?=$| )"
-        if let match = quickAddFirstMatch(pattern, in: text, caseInsensitive: word.contains(" ")) {
+        if let match = quickAddFirstMatch(pattern, in: text, caseInsensitive: word.count > 4) {
             return (QuickAddFoundDate(date: context.day(offset: offset)), match.range(at: 2))
         }
     }

@@ -1,4 +1,5 @@
 import AppKit
+import CriaKit
 import SwiftUI
 
 /// Edit > Undo (⌘Z): a focused text view keeps its own undo; otherwise the last task action is taken back.
@@ -18,6 +19,8 @@ enum MacUndoRouting {
 /// Window are the system's.
 struct MacCommands: Commands {
     @FocusedValue(\.macActions) private var actions
+    /// A link-share session cannot make saved filters or see teams, so those items are left out.
+    @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
@@ -38,8 +41,10 @@ struct MacCommands: Commands {
             Button("New Project") { actions?.creatingProject = true }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(actions == nil)
-            Button("New Saved Filter…") { actions?.sidebar.newFilter() }
-                .disabled(actions == nil)
+            if !isLinkShare {
+                Button("New Saved Filter…") { actions?.sidebar.newFilter() }
+                    .disabled(actions == nil)
+            }
             Divider()
             Button("Ramble to Tasks…") { actions?.showingRamble = true }
                 .disabled(actions == nil || !AIStatus.shared.isOfferable)
@@ -68,7 +73,9 @@ struct MacCommands: Commands {
             Button("Search") { actions?.go(.search) }.keyboardShortcut("f").disabled(actions == nil)
             Divider()
             Button("Labels…") { actions?.sidebar.showingLabels = true }.disabled(actions == nil)
-            Button("Teams…") { actions?.sidebar.showingTeams = true }.disabled(actions == nil)
+            if !isLinkShare {
+                Button("Teams…") { actions?.sidebar.showingTeams = true }.disabled(actions == nil)
+            }
             Divider()
             Button("Command Palette…") { actions?.showingPalette = true }.keyboardShortcut("k").disabled(actions == nil)
             // Not in the design's menu, kept so a manual sync still has a home and a key.
@@ -98,6 +105,12 @@ struct MacCommands: Commands {
             .disabled(project == nil)
     }
 
+    /// Moves the target task one place in a manually ordered project list; other lists ignore it.
+    private func postMove(_ step: Int) {
+        guard let id = actions?.commandTarget else { return }
+        NotificationCenter.default.post(name: .criaMoveTaskInList, object: id, userInfo: ["step": step])
+    }
+
     /// The task's commands, as its context menu.
     @ViewBuilder private var taskItems: some View {
         Group {
@@ -108,6 +121,8 @@ struct MacCommands: Commands {
             Button("Priority…") { actions?.task(.priority) }
             Button("Labels…") { actions?.task(.labels) }
             Button("Move to…") { actions?.task(.move) }
+            Button("Move Up") { postMove(-1) }.keyboardShortcut(.upArrow, modifiers: [.command, .control])
+            Button("Move Down") { postMove(1) }.keyboardShortcut(.downArrow, modifiers: [.command, .control])
             Divider()
             Button("Add to Favourites") { actions?.task(.favourite) }
             Button("Copy Link") { actions?.task(.copyLink) }.keyboardShortcut(".")

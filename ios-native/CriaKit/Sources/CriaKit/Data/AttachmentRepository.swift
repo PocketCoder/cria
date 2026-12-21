@@ -243,6 +243,11 @@ extension CriaStore {
                 sql: "DELETE FROM task_attachments WHERE task_local_id = ? AND server_id = ?",
                 arguments: [taskLocalId, attachmentServerId]
             )
+            // The server drops a deleted attachment as the cover itself, so this mirrors it without queueing a write.
+            try connection.execute(
+                sql: "UPDATE tasks SET cover_image_id = NULL WHERE local_id = ? AND cover_image_id = ?",
+                arguments: [taskLocalId, attachmentServerId]
+            )
         }
     }
 

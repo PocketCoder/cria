@@ -239,7 +239,10 @@ struct QuickAddSheet: View {
         }
         projectId = baseProjectId
         if line.isEmpty { line = initialLine }
-        if dueISO.isEmpty, let initialDueDate { dueISO = DueDates.allDayISO(for: initialDueDate) }
+        if dueISO.isEmpty, let initialDueDate {
+            let day = DueDates.allDayISO(for: initialDueDate)
+            dueISO = defaultDueTime?.applying(to: day) ?? day
+        }
         focusTitle()
     }
 

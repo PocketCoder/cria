@@ -110,8 +110,10 @@ final class AttachmentRepositoryTests: XCTestCase {
         try seedAttachmentTasks(store)
         try insertMirrorAttachment(store, "k", serverId: 1, name: "keep.txt")
         try insertMirrorAttachment(store, "r", serverId: 2, name: "remove.txt")
+        try store.database.writer.write { try $0.execute(sql: "UPDATE tasks SET cover_image_id = 2 WHERE local_id = 'task1'") }
         try store.deleteAttachmentLocal(taskLocalId: "task1", attachmentServerId: 2)
         XCTAssertEqual(try store.attachments(forTask: "task1").map(\.fileName), ["keep.txt"])
+        XCTAssertNil(try store.task(localId: "task1")?.coverImageAttachmentId, "the deleted cover is cleared")
     }
 
     func testTaskLocalIdsWithAttachmentsAreDeduplicatedAndCountPendingUploads() throws {

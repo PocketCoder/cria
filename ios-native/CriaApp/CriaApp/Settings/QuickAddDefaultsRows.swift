@@ -10,6 +10,10 @@ struct QuickAddDefaultsRows: View {
     let canSave: Bool
     /// The iPhone rows carry a coloured icon; the Mac rows are plain.
     var icons = true
+    /// The time shown while a change waits to be saved: the Mac stepper changes it a minute per click, so a save
+    /// goes out only once the clicks stop.
+    @State private var draftTime: Date?
+    @State private var pendingSave: Task<Void, Never>?
 
     private var defaults: QuickAddDefaults { model.general.quickAddDefaults }
 
@@ -51,11 +55,18 @@ struct QuickAddDefaultsRows: View {
 
     private var dueTimeDate: Binding<Date> {
         Binding(
-            get: { (defaults.dueTime ?? DefaultDueTime(hour: 9, minute: 0))?.date() ?? Date() },
+            get: { draftTime ?? (defaults.dueTime ?? DefaultDueTime(hour: 9, minute: 0))?.date() ?? Date() },
             set: { date in
                 let parts = Calendar.cria.dateComponents([.hour, .minute], from: date)
                 guard let time = DefaultDueTime(hour: parts.hour ?? 9, minute: parts.minute ?? 0) else { return }
-                Task { await model.setDefaultDueTime(time) }
+                draftTime = date
+                pendingSave?.cancel()
+                pendingSave = Task {
+                    try? await Task.sleep(for: .milliseconds(800))
+                    guard !Task.isCancelled else { return }
+                    await model.setDefaultDueTime(time)
+                    draftTime = nil
+                }
             }
         )
     }
