@@ -14,7 +14,7 @@ public enum ApiRoutes {
     static let v1OnlyPrefixes = ["/user/settings/totp", "/user/settings/avatar/upload", "/migration/microsoft-todo"]
 
     /// Routes that exist only on v2.
-    static let v2OnlyPrefixes = ["/user/sessions"]
+    static let v2OnlyPrefixes = ["/user/sessions", "/mcp"]
 
     static func isV1Only(_ path: String) -> Bool {
         v1OnlyPrefixes.contains { path == $0 || path.hasPrefix($0 + "/") }
@@ -38,7 +38,8 @@ public enum ApiRoutes {
         ["projects", "*", "shares"], ["projects", "*", "users"], ["projects", "*", "teams"],
         ["projects", "*", "duplicate"], ["tasks", "*", "duplicate"],
         ["tasks", "*", "assignees"], ["tasks", "*", "labels"], ["tasks", "*", "comments"], ["tasks", "*", "relations"],
-        ["tasks", "*", "attachments"], ["teams", "*", "members"], ["*", "*", "reactions"], ["subscriptions", "*", "*"]
+        ["tasks", "*", "attachments"], ["teams", "*", "members"], ["*", "*", "reactions"], ["subscriptions", "*", "*"],
+        ["user", "bots"]
     ]
 
     /// v1 `POST` (update) routes that are `PUT` on v2 (a full replace: callers send whole bodies).
@@ -47,7 +48,7 @@ public enum ApiRoutes {
         ["projects", "*", "views", "*"], ["tasks", "*", "comments", "*"], ["projects", "*", "views", "*", "buckets", "*"],
         ["projects", "*", "users", "*"], ["projects", "*", "teams", "*"], ["notifications", "*"],
         ["tasks", "*", "position"], ["user", "settings", "email"], ["projects", "*", "backgrounds", "unsplash"],
-        ["projects", "*", "views", "*", "buckets", "*", "tasks"]
+        ["projects", "*", "views", "*", "buckets", "*", "tasks"], ["user", "bots", "*"]
     ]
 
     private static func matches(_ pattern: [String], _ segments: [String]) -> Bool {

@@ -4,9 +4,12 @@ import SwiftUI
 import UIKit
 #endif
 
-/// API tokens: list, create with chosen permissions (the secret is shown once), delete.
+/// API tokens: list, create with chosen permissions (the secret is shown once), delete. With `ownerId`, a bot's
+/// tokens (`BotUsersView`).
 struct ApiTokensView: View {
     let services: AppServices
+    var ownerId: Int?
+    var title = "API tokens"
     @State private var tokens: [ApiToken] = []
     @State private var errorMessage: String?
     @State private var creating = false
@@ -31,7 +34,10 @@ struct ApiTokensView: View {
             }
             ForEach(tokens) { token in
                 VStack(alignment: .leading) {
-                    Text(token.title).font(Theme.rowTitle)
+                    HStack(spacing: 6) {
+                        Text(token.title).font(Theme.rowTitle)
+                        if token.isMCP { CriaChip(text: "MCP", tint: Color(.info)) }
+                    }
                     Text(token.expiresAt.map { "Expires \(SettingsDate.label($0, display: dateDisplay))" } ?? "No expiry")
                         .font(Theme.caption).foregroundStyle(Color(.mutedForeground))
                 }
@@ -41,10 +47,10 @@ struct ApiTokensView: View {
             }
         }
         .criaSurface()
-        .navigationTitle("API tokens")
+        .navigationTitle(title)
         .toolbar { Button("New", systemImage: "plus") { creating = true } }
         .sheet(isPresented: $creating) {
-            NewApiTokenSheet(services: services) { created in
+            NewApiTokenSheet(services: services, ownerId: ownerId) { created in
                 secret = created?.token
                 copied = false
                 Task { await load() }
@@ -65,7 +71,7 @@ struct ApiTokensView: View {
 
     private func load() async {
         do {
-            tokens = try await services.api.apiTokens()
+            tokens = try await services.api.apiTokens(ownerId: ownerId)
             errorMessage = nil
         } catch {
             errorMessage = ErrorMessage.text(for: error)
@@ -82,8 +88,9 @@ struct ApiTokensView: View {
     }
 }
 
-private struct NewApiTokenSheet: View {
+struct NewApiTokenSheet: View {
     let services: AppServices
+    var ownerId: Int?
     let onCreated: (ApiToken?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
@@ -164,7 +171,9 @@ private struct NewApiTokenSheet: View {
         let permissions = ApiTokenPermissions.permissions(fromSelection: Array(selected))
         let stamp = expiry.formatted(.iso8601)
         do {
-            let created = try await services.api.createApiToken(title: title, expiresAt: stamp, permissions: permissions)
+            let created = try await services.api.createApiToken(
+                title: title, expiresAt: stamp, permissions: permissions, ownerId: ownerId
+            )
             onCreated(created)
             dismiss()
         } catch {

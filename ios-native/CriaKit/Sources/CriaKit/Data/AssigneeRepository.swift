@@ -42,6 +42,12 @@ public final class UserNameDirectory: @unchecked Sendable {
         lock.withLock { usernames[userId] }
     }
 
+    /// The ids of the people with these usernames (any case), as far as Cria has seen them.
+    public func userIds(forUsernames wanted: [String]) -> [Int] {
+        let keys = Set(wanted.map { $0.lowercased() })
+        return lock.withLock { usernames.filter { keys.contains($0.value.lowercased()) }.map(\.key) }.sorted()
+    }
+
     /// Drops every name, here and on disk (signing out with "delete data").
     func forget() {
         lock.withLock {

@@ -45,6 +45,11 @@ edits dates (repeat is in the Deadline sheet), star, priority, reminders (preset
 labels and assignees in place, shows file and comment counts, and takes a quick comment. Progress pies show in the Mac sidebar and iOS
 Browse.
 
+## Designs waiting for a choice
+
+Options round 2 on the mockups canvas: time tracking (pro licence, v2 only), replying to a comment with a quote, and
+read and unread tasks. Nothing is built until one is chosen.
+
 ## Release / platform
 
 - Mac stable release: the channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`). Still open: notarisation and a parity audit on a real Mac. Moving Tauri users across is not planned (there are none).
@@ -68,6 +73,10 @@ Browse.
 - Editor slash menu; Mac mention popover and inline image open (the Mac row hover preview was later dropped: it repeated the row).
 - iPad palette and shortcuts: Ramble, photo and Settings in the palette; ⌘1 to ⌘9 follow the tab bar.
 - Mac ⌃⌘↑ and ⌃⌘↓ move a task in a manually ordered project list.
+- `created_by` in filters (usernames, matched through the creator ids Cria has seen and assignee rows).
+- Bots (Vikunja 2.4+): list, create, turn off and on, delete, and each bot's own API tokens (Settings > Bots).
+- AI assistants (MCP, Vikunja 2.7+): the server's endpoint and tokens made from its presets (Settings > AI assistants).
+  Token permissions now use the names `/routes` lists, so `mcp` `access` can be granted by hand too.
 - Server-synced default due time and default reminders.
 - Interactive and lock-screen widgets, plus Control Centre add.
 - Wider undo, with ⌘Z on Mac. Undo restores the original completion time, subtasks a repeating completion reset, and every card a Kanban drop renumbered; the relations-section done toggle is undoable.

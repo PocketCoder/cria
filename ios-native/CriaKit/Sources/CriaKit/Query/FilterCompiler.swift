@@ -97,6 +97,8 @@ private func compileClause(_ clause: FilterClause, includeNulls: Bool, into sql:
         compileMembership(clause, subquery: labelsSubquery, into: &sql)
     case "project":
         compileProject(clause, into: &sql)
+    case "created_by", "createdBy":
+        compileCreatedBy(clause, into: &sql)
     default:
         throw FilterCompileError.unknownField(clause.field)
     }
@@ -230,4 +232,35 @@ private func compileProject(_ clause: FilterClause, into sql: inout FilterSQL) {
     default:
         return
     }
+}
+
+/// `created_by = alice`, `created_by in 'alice, bob'`: Vikunja matches the creator's username. Tasks keep only the
+/// creator's id, so the usernames become ids through the names Cria has seen (`UserNameDirectory`) and assignee rows.
+/// `like` is ignored, as on the server.
+private func compileCreatedBy(_ clause: FilterClause, into sql: inout FilterSQL) {
+    // A quoted list ('alice, bob') arrives as one string.
+    let usernames = sqlParams(clause.value).flatMap { param -> [String] in
+        if case .text(let text) = param { return text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } }
+        if case .integer(let number) = param { return [String(number)] }
+        return []
+    }.filter { !$0.isEmpty }
+    guard !usernames.isEmpty else { return }
+    let ids = UserNameDirectory.shared.userIds(forUsernames: usernames)
+    var parts = ["t.created_by_id IN (SELECT ta.user_server_id FROM task_assignees ta WHERE ta.username IN "
+        + "(\(placeholders(usernames.count))))"]
+    var params = usernames.map(FilterParam.text)
+    if !ids.isEmpty {
+        parts.insert("t.created_by_id IN (\(placeholders(ids.count)))", at: 0)
+        params = ids.map(FilterParam.integer) + params
+    }
+    let matches = "(" + parts.joined(separator: " OR ") + ")"
+    switch clause.comparison {
+    case .equal, .inList:
+        sql.clauses.append(matches)
+    case .notEqual, .notInList:
+        sql.clauses.append("(t.created_by_id IS NULL OR NOT \(matches))")
+    default:
+        return
+    }
+    sql.params += params
 }

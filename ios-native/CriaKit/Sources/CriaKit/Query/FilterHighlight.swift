@@ -13,7 +13,7 @@ public struct HighlightSpan: Equatable, Sendable {
 
 public let filterFields: [String] = [
     "done", "priority", "percentDone", "dueDate", "startDate", "endDate", "doneAt", "created", "updated",
-    "labels", "assignees", "project", "reminders"
+    "labels", "assignees", "project", "reminders", "created_by"
 ]
 
 private let wordOperators: Set<String> = ["in", "like", "not"]
@@ -120,7 +120,9 @@ public struct AutocompleteContext: Equatable, Sendable {
     public let replaceStart: Int
 }
 
-private let entityFields: [String: AutocompleteKind] = ["labels": .label, "project": .project, "assignees": .assignee]
+private let entityFields: [String: AutocompleteKind] = [
+    "labels": .label, "project": .project, "assignees": .assignee, "created_by": .assignee
+]
 
 private func firstCapture(_ pattern: String, in text: String, options: NSRegularExpression.Options = []) -> [String]? {
     guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { return nil }

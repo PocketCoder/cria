@@ -104,6 +104,12 @@ struct SettingsView: View {
             NavigationLink { ApiTokensView(services: services) } label: {
                 SettingsLabel("API tokens", symbol: "key", token: .fleece500)
             }
+            NavigationLink { McpConnectView(services: services) } label: {
+                SettingsLabel("AI assistants (MCP)", symbol: "sparkles", token: .llama500)
+            }
+            NavigationLink { BotUsersView(services: services) } label: {
+                SettingsLabel("Bots", symbol: "gearshape.2", token: .sky700)
+            }
             NavigationLink { CaldavTokensView(services: services, username: model.username) } label: {
                 SettingsLabel("CalDAV", symbol: "calendar.badge.plus", token: .meadow500)
             }

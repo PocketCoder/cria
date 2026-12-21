@@ -3,8 +3,8 @@ import CriaKit
 import SwiftUI
 
 /// Hardware-keyboard shortcuts for the iPad shell, as on the Mac: ⌘K opens the command palette, ⌘N a new task, ⌘F
-/// Search, ⌘1 to ⌘9 the tab bar's tabs in order (Settings > Customise > Navigation). The iPhone gets none of them. The buttons are invisible and carry
-/// the key equivalents, which also lists them in the overlay iPadOS shows when ⌘ is held.
+/// Search, ⌘1 to ⌘9 the tab bar's tabs in order (Settings > Customise > Navigation). The iPhone gets none of them. The
+/// buttons are invisible and carry the key equivalents, which also lists them in the overlay iPadOS shows when ⌘ is held.
 struct IPadShortcuts: ViewModifier {
     /// The tab bar's tabs, in order; the first nine get ⌘1 to ⌘9.
     let tabs: [AppTab]

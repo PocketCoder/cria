@@ -28,8 +28,30 @@ public enum ApiTokenPermissions {
             }
         }
         return keys.sorted { $0.localizedCompare($1) == .orderedAscending }.map { key in
-            PermissionGroup(group: key, permissions: standard.map { PermissionOption(id: "\(key):\($0.id)", label: $0.label) })
+            // The server lists each group's real permissions (`mcp` has only `access`); an empty group gets the
+            // standard four.
+            let named = entries.flatMap { ($0[key]?.objectValue ?? [:]).keys }
+            let ids = named.isEmpty ? standard.map(\.id) : ordered(Set(named))
+            return PermissionGroup(group: key, permissions: ids.map { PermissionOption(id: "\(key):\($0)", label: label(for: $0)) })
         }
+    }
+
+    /// Read all, read one, create, update, delete, then anything else alphabetically.
+    private static func ordered(_ names: Set<String>) -> [String] {
+        let known = ["read_all", "read_one", "create", "update", "delete"]
+        return known.filter(names.contains) + names.subtracting(known).sorted()
+    }
+
+    /// `read_all` reads "Read all".
+    static func label(for permission: String) -> String {
+        if let known = standard.first(where: { $0.id == permission }) { return known.label }
+        let words = permission.replacingOccurrences(of: "_", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
+    /// Every permission the routes list, as a token body: what MCP's Full preset grants.
+    public static func everything(fromRoutes routes: JSONValue) -> [String: [String]] {
+        permissions(fromSelection: groups(fromRoutes: routes).flatMap { $0.permissions.map(\.id) })
     }
 
     /// `["tasks:read_all", "tasks:create"]` becomes `["tasks": ["read_all", "create"]]`. Ids without a colon are dropped.
@@ -52,6 +74,11 @@ public struct ApiToken: Equatable, Sendable, Identifiable {
     public let token: String?
     public let created: String?
     public let expiresAt: String?
+    /// Group to permission names, as granted.
+    public let permissions: [String: [String]]
+
+    /// A token an MCP client uses: Vikunja lets a token reach `/api/v2/mcp` only with `mcp` `access`.
+    public var isMCP: Bool { permissions["mcp"]?.contains("access") == true }
 
     init?(_ row: JSONValue) {
         guard let id = row["id"]?.intValue else { return nil }
@@ -60,22 +87,28 @@ public struct ApiToken: Equatable, Sendable, Identifiable {
         token = row["token"]?.stringValue
         created = row["created"]?.stringValue
         expiresAt = normaliseDate(row["expires_at"]?.stringValue)
+        permissions = (row["permissions"]?.objectValue ?? [:]).mapValues { ($0.arrayValue ?? []).compactMap(\.stringValue) }
     }
 }
 
 public extension ApiClient {
-    func apiTokens() async throws -> [ApiToken] {
-        let rows: [JSONValue]? = try await get("/tokens")
+    /// The signed-in user's tokens, or with `ownerId` those of one of their bots.
+    func apiTokens(ownerId: Int? = nil) async throws -> [ApiToken] {
+        let rows: [JSONValue]? = try await get("/tokens", query: ownerId.map { ["owner_id": String($0)] } ?? [:])
         return (rows ?? []).compactMap(ApiToken.init)
     }
 
     /// `expiresAt` is an ISO 8601 string. `permissions` come from `ApiTokenPermissions.permissions(fromSelection:)`.
-    func createApiToken(title: String, expiresAt: String, permissions: [String: [String]]) async throws -> ApiToken? {
-        let body: JSONBody = [
+    /// With `ownerId` the token belongs to that bot (one of the user's own).
+    func createApiToken(
+        title: String, expiresAt: String, permissions: [String: [String]], ownerId: Int? = nil
+    ) async throws -> ApiToken? {
+        var body: JSONBody = [
             "title": .string(title),
             "expires_at": .string(expiresAt),
             "permissions": .object(permissions.mapValues { JSONValue.array($0.map { JSONValue.string($0) }) })
         ]
+        if let ownerId { body["owner_id"] = .number(Double(ownerId)) }
         let row: JSONValue = try await put("/tokens", body: body)
         return ApiToken(row)
     }

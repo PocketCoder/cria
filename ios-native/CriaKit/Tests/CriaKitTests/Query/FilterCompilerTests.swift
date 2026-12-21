@@ -108,6 +108,19 @@ final class FilterCompilerTests: XCTestCase {
             """)
     }
 
+    func testCreatedByMatchesUsernamesThroughKnownIds() throws {
+        let store = try seededStore()
+        try store.database.writer.write { connection in
+            try connection.execute(sql: "UPDATE tasks SET created_by_id = 90771 WHERE local_id = 't1'")
+            try connection.execute(sql: "UPDATE tasks SET created_by_id = 90772 WHERE local_id = 't2'")
+        }
+        UserNameDirectory.shared.remember([], usernames: [(90771, "filter_alice"), (90772, "filter_bob")])
+        XCTAssertEqual(try run(store, "created_by = filter_alice"), ["Work task"])
+        XCTAssertEqual(try run(store, "created_by in 'filter_alice, filter_bob'"), ["Home task", "Work task"])
+        XCTAssertEqual(try run(store, "created_by != filter_alice"), ["Home task"])
+        XCTAssertEqual(try run(store, "created_by = nobody_known"), [])
+    }
+
     func testUnknownFieldThrows() throws {
         XCTAssertThrowsError(try compile("colour = red")) { error in
             XCTAssertEqual(error as? FilterCompileError, .unknownField("colour"))
