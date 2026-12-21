@@ -146,43 +146,72 @@ struct GanttTray: View {
     @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("No dates · tap to open, or drag onto the timeline")
-                    .font(Theme.caption)
-                    .foregroundStyle(Color(.mutedForeground))
-                Spacer()
-                Button("Date \(nodes.count == 1 ? "it" : "all \(nodes.count)")", action: onTriage)
-                    .font(Theme.chip)
-                    .buttonStyle(.borderless)
-                    .macPointer()
-            }
+        #if os(macOS)
+        // A floating card of chips: drag one onto a day, or click it to open the task.
+        HStack(spacing: 8) {
+            Text("No dates \u{00B7} \(nodes.count)")
+                .font(Theme.chip.weight(.semibold))
+                .foregroundStyle(Color(.mutedForeground))
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(nodes, id: \.taskLocalId) { node in chip(node) }
                 }
             }
-            // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
-            .scrollIndicators(Theme.horizontalScrollIndicators)
-            .scrollClipDisabled()
+            .scrollIndicators(.hidden)
+            Text("Drag onto a day to schedule")
+                .font(Theme.caption)
+                .foregroundStyle(Color(.mutedForeground))
+                .fixedSize()
+            Button("Date \(nodes.count == 1 ? "It" : "All")", action: onTriage)
+                .font(Theme.chip)
+                .buttonStyle(.borderless)
+                .macPointer()
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(MacTheme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border)) }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.canvas)
-        .overlay(alignment: .top) { Divider() }
+        .padding(.bottom, 16)
+        #else
+        // A pill that opens the "No dates" mode, where each task gets its dates in turn.
+        Button(action: onTriage) {
+            HStack(spacing: 10) {
+                Text("\(nodes.count) without dates")
+                    .font(Theme.rowTitle.weight(.semibold))
+                    .foregroundStyle(Color(.foreground))
+                Text(nodes.prefix(3).map(\.title).joined(separator: ", "))
+                    .font(Theme.caption)
+                    .foregroundStyle(Color(.mutedForeground))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(Theme.caption)
+                    .foregroundStyle(Color(.mutedForeground))
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+            .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border)) }
+            .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Gives each task without dates its start and end in turn")
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+        #endif
     }
 
     private func chip(_ node: GanttNode) -> some View {
         NavigationLink(value: Route.task(node.taskLocalId)) {
-            Label(node.title, systemImage: "calendar.badge.plus")
-                .font(Theme.rowSubtitle)
+            Text(node.title)
+                .font(Theme.chip)
                 .lineLimit(1)
                 .foregroundStyle(Color(.foreground))
-                .padding(.horizontal, 12)
-                .frame(minHeight: 36)
-                .background(Color(.cell), in: Capsule())
-                .contentShape(Capsule())
+                .padding(.horizontal, 10)
+                .frame(minHeight: 28)
+                .background(Color(.muted), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .macPointer()
@@ -199,191 +228,5 @@ struct GanttTray: View {
         _ = try? undo.setGanttDates(
             services, taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
         )
-    }
-}
-
-/// One task bar. Dragging the body moves it; the end handles resize. A plain tap opens the task.
-struct GanttBar: View {
-    /// Handles are 16pt each, so a bar narrower than this has no room for them beside its body.
-    private static let minimumWidthForHandles: Double = 48
-
-    let place: GanttPlacement
-    let node: GanttNode
-    let dayWidth: Double
-    @Binding var drag: GanttDrag?
-    /// The bar's height, from the chart's layout.
-    let height: Double
-    /// The project's colour, used when the task has none.
-    var fallbackColour: String?
-    var reordering = false
-    var onReorder: (Int) -> Void = { _ in }
-    let onOpen: () -> Void
-    let onCommit: (Int, Int) -> Void
-    /// When a gesture last moved the bar. A tap within `tapSuppression` of it is the lift of that drag, not a tap.
-    /// A time stamp rather than a flag, so a gesture that is cancelled (no `onEnded`) cannot block taps for good.
-    @State private var lastDragAt: Date?
-    /// Counts drags that changed the dates, for the drop haptic.
-    @State private var commits = 0
-    /// The vertical drag of this bar's row while reordering, in points.
-    @State private var rowDrag: Double = 0
-    private static let tapSuppression: TimeInterval = 0.5
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            barShape
-            Text(node.title)
-                .font(Theme.caption)
-                .foregroundStyle(textColor)
-                .lineLimit(1)
-                .padding(.horizontal, 10)
-                // Rows are a fixed height, so very large text would spill out of the bar; the label caps instead.
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        }
-        .frame(width: place.width, height: height)
-        .contentShape(Rectangle())
-        .macPointer()
-        .onTapGesture {
-            if let lastDragAt, Date().timeIntervalSince(lastDragAt) < Self.tapSuppression { return }
-            onOpen()
-        }
-        // A long press first, so a scroll that starts on a bar scrolls instead of moving it and changing its dates.
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.25)
-                .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
-                .onChanged { value in
-                    if case .second(true, let moving?) = value { update(.move, translation: moving.translation.width) }
-                }
-                .onEnded { _ in finish() },
-            including: canReorder ? .none : .all
-        )
-        .simultaneousGesture(reorderGesture, including: canReorder ? .all : .none)
-        .offset(y: rowDrag)
-        .zIndex(rowDrag == 0 ? 0 : 1)
-        .overlay(alignment: .leading) { if !reordering { handle(.resizeStart) } }
-        .overlay(alignment: .trailing) { if !reordering { handle(.resizeEnd) } }
-        // A tick as this bar's dates move by a whole day while it is dragged, a light impact when it is let go.
-        .sensoryFeedback(trigger: movingDays) { old, new in old != nil && new != nil ? SensoryFeedback.selection : nil }
-        .sensoryFeedback(.impact(weight: .light), trigger: commits)
-        .ganttKeyNudge { direction, edge in
-            if let next = GanttGeometry.nudge(place.resolved, direction: direction, edge: edge) {
-                onCommit(next.start, next.end)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spokenLabel)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { onOpen() }
-        // Dragging is not available to VoiceOver, so moving by a day is an action on the bar.
-        .accessibilityActions {
-            Button("Move row up") { onReorder(-1) }
-            Button("Move row down") { onReorder(1) }
-            if !place.resolved.dateless {
-                Button("Move a day earlier") { shift(-1) }
-                Button("Move a day later") { shift(1) }
-            }
-        }
-    }
-
-    /// Any row reorders among its siblings; a parent's subtasks ride along with it.
-    private var canReorder: Bool { reordering }
-
-    /// Long press, then drag up or down: the row lands where it is let go (see `GanttTree.siblingOrder`).
-    private var reorderGesture: some Gesture {
-        LongPressGesture(minimumDuration: 0.25)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
-            .onChanged { value in
-                if case .second(true, let moving?) = value {
-                    lastDragAt = Date()
-                    rowDrag = moving.translation.height
-                }
-            }
-            .onEnded { _ in
-                let rows = Int((rowDrag / GanttChart.Layout.row).rounded())
-                lastDragAt = Date()
-                rowDrag = 0
-                if rows != 0 {
-                    commits += 1
-                    onReorder(rows)
-                }
-            }
-    }
-
-    /// How many days this bar is dragged by, nil when it is not the one being dragged.
-    private var movingDays: Int? {
-        drag?.taskLocalId == place.taskLocalId ? drag?.deltaDays : nil
-    }
-
-    /// "Task, 3 to 7 June", noting derived or missing dates and a finished task.
-    private var spokenLabel: String {
-        var parts = [node.title, SpokenText.dayRange(start: place.resolved.start, end: place.resolved.end)]
-        if place.isPlaceholder { parts.append(place.resolved.dateless ? "no dates set" : "estimated dates") }
-        if node.done { parts.append("done") }
-        return parts.joined(separator: ", ")
-    }
-
-    /// The Mac design: radius 7, the task's (else the project's) colour at 26% with a 1pt ring at 55%. iOS: a solid bar.
-    @ViewBuilder private var barShape: some View {
-        #if os(macOS)
-        // The muted project colour, as the sidebar shows it; the accent only for a task and project with none.
-        let hex = place.color ?? fallbackColour
-        let tint = hex == nil ? Color(.primary) : MacTheme.projectColour(hex: hex)
-        RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-            .fill(tint.opacity(place.isPlaceholder ? 0.12 : 0.26))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).strokeBorder(tint.opacity(0.55), lineWidth: 1)
-            }
-        #else
-        RoundedRectangle(cornerRadius: Theme.controlRadius)
-            .fill((Color(hexString: place.color) ?? Color(.primary)).opacity(place.isPlaceholder ? 0.35 : 0.9))
-        #endif
-    }
-
-    /// White or black, whichever reads on the bar. A placeholder bar is a pale wash, so it takes the text colour, as
-    /// does every Mac bar (a 26% tint).
-    private var textColor: Color {
-        #if os(macOS)
-        return Color(.foreground)
-        #else
-        if place.isPlaceholder { return Color(.foreground) }
-        return place.color == nil ? Color(.primaryForeground) : LegibleTint.onFill(place.color)
-        #endif
-    }
-
-    private func shift(_ days: Int) {
-        onCommit(place.resolved.start + days, place.resolved.end + days)
-    }
-
-    /// The resize handle, shown only when the bar is wide enough that it does not cover the whole bar.
-    @ViewBuilder private func handle(_ mode: GanttDragMode) -> some View {
-        if place.width > Self.minimumWidthForHandles {
-            Color.clear.frame(width: 16, height: height).contentShape(Rectangle()).gesture(dragGesture(mode))
-        }
-    }
-
-    /// Global space: the bar follows the finger, so a gesture measured in the bar's own space would see its
-    /// translation shrink as the bar moves and jitter.
-    private func dragGesture(_ mode: GanttDragMode) -> some Gesture {
-        DragGesture(minimumDistance: GanttMetrics.dragThreshold, coordinateSpace: .global)
-            .onChanged { value in update(mode, translation: value.translation.width) }
-            .onEnded { _ in finish() }
-    }
-
-    private func update(_ mode: GanttDragMode, translation: Double) {
-        lastDragAt = Date()
-        drag = GanttDrag(
-            taskLocalId: place.taskLocalId, mode: mode, originalStart: place.resolved.start,
-            originalEnd: place.resolved.end, deltaDays: Int((translation / dayWidth).rounded())
-        )
-    }
-
-    private func finish() {
-        defer { drag = nil }
-        guard let finished = drag else { return }
-        lastDragAt = Date()
-        let days = GanttGeometry.apply(finished)
-        if days.start != finished.originalStart || days.end != finished.originalEnd {
-            commits += 1
-            onCommit(days.start, days.end)
-        }
     }
 }

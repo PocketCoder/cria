@@ -33,6 +33,28 @@ final class GanttTreeTests: XCTestCase {
 
     private func day(_ iso: String) -> Int? { GanttTree.day(fromISO: iso) }
 
+    func testDragReadoutNamesBothDaysAndTheSpan() throws {
+        let start = try XCTUnwrap(day("2026-12-31T00:00:00Z"))
+        let british = Locale(identifier: "en_GB")
+        // The weekday and date order follow the locale (some put a comma after the weekday).
+        let span = GanttGeometry.readout(start: start, end: start + 5, locale: british)
+        XCTAssertTrue(span.hasPrefix("Thu") && span.contains("31 Dec \u{2013} Tue") && span.hasSuffix("5 Jan \u{00B7} 6 days"), span)
+        let one = GanttGeometry.readout(start: start, end: start, locale: british)
+        XCTAssertTrue(one.hasSuffix("31 Dec \u{00B7} 1 day") && !one.contains("\u{2013}"), one)
+    }
+
+    func testDeadlineOnlyTaskIsAMilestoneAndCarriesItsDeadline() throws {
+        let seeded = try seed([
+            Fixture(id: 1, due: "2024-03-10T00:00:00Z"),
+            Fixture(id: 2, start: "2024-03-01T00:00:00Z", due: "2024-03-05T00:00:00Z"),
+            Fixture(id: 3)
+        ])
+        let nodes = GanttTree.build(tasks: seeded.tasks, childMap: [:])
+        XCTAssertEqual(nodes.map(\.isMilestone), [true, false, false])
+        XCTAssertEqual(nodes[1].dueDate, "2024-03-05T00:00:00Z")
+        XCTAssertNil(nodes[2].dueDate)
+    }
+
     func testFlatOrderReadsOwnDatesAndFallsBackToDue() throws {
         let seeded = try seed([
             Fixture(id: 1, start: "2024-03-01T00:00:00Z", end: "2024-03-05T00:00:00Z"),

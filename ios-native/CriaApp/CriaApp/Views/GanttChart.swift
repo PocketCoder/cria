@@ -19,23 +19,23 @@ struct GanttChart: View {
     @State private var dropTargeted = false
     /// Counts bars dropped in from the no-dates tray, for the drop haptic.
     @State private var trayDrops = 0
+    /// The part of the chart in view, for the labels of bars scrolled out of it.
+    @State private var viewport = CGRect.zero
     @Environment(NavigationModel.self) private var navigation
     @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     private static let todayId = "gantt-today"
 
-    /// Row and header sizes. The Mac design: a 200pt task column, a 40pt header, 36pt rows with hairlines and 20pt
-    /// bars. iOS keeps CriaKit's metrics (bars inset 8pt in 40pt rows).
+    /// Row and header sizes (design v2): a 52pt header of month names over day numbers, 26pt bars in 40pt rows on the
+    /// Mac (beside a 240pt task column) and 44pt rows on iOS. No row hairlines.
     enum Layout {
+        static let header = 52.0
+        static let bar = 26.0
         #if os(macOS)
-        static let header = 40.0
-        static let row = 36.0
-        static let bar = 20.0
-        static let taskColumn = 200.0
+        static let row = 40.0
+        static let taskColumn = 240.0
         #else
-        static let header = GanttMetrics.headerHeight
-        static let row = GanttMetrics.rowHeight
-        static let bar = GanttMetrics.rowHeight - 16
+        static let row = 44.0
         #endif
 
         static func barTop(_ index: Int) -> Double { Double(index) * row + (row - bar) / 2 }
@@ -84,13 +84,24 @@ struct GanttChart: View {
                 GanttTaskColumn(nodes: nodes, height: height, onOpen: open, onReorder: onReorder)
                 Divider()
                 ScrollView(.horizontal) { chart(height: height) }
+                    .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport = $1 })
+                    .overlay(alignment: .topLeading) { edgeLabels(followsRows: false) }
             }
         }
         #else
-        ScrollView([.horizontal, .vertical]) {
-            chart(height: height)
+        if #available(iOS 18, *) {
+            ScrollView([.horizontal, .vertical]) { chart(height: height) }
+                .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport = $1 })
+                .overlay(alignment: .topLeading) { edgeLabels(followsRows: true) }
+        } else {
+            ScrollView([.horizontal, .vertical]) { chart(height: height) }
         }
         #endif
+    }
+
+    @available(iOS 18, macOS 15, *)
+    private static func visibleRect(_ geometry: ScrollGeometry) -> CGRect {
+        CGRect(origin: geometry.contentOffset, size: geometry.containerSize)
     }
 
     private func open(_ taskLocalId: String) {
@@ -119,7 +130,10 @@ struct GanttChart: View {
                         _ = try? undo.setGanttDates(services, taskLocalId: place.taskLocalId, start: start, end: end)
                     }
                 )
-                .offset(x: place.left, y: Layout.header + Layout.barTop(index))
+                .offset(
+                    x: nodes[index].isMilestone ? place.left + place.width - dayWidth : place.left,
+                    y: Layout.header + Layout.barTop(index)
+                )
             }
         }
         .frame(width: chartWidth, height: height, alignment: .topLeading)
@@ -158,62 +172,96 @@ struct GanttChart: View {
         )
     }
 
-    /// Weekend shading at day zoom, a faint line per tick, and a stronger one at each month start.
+    /// Weekends barely tinted at day zoom, a hairline at each week (or, zoomed out, each tick) and month start.
     private func drawGrid(_ context: inout GraphicsContext, height: Double) {
-        let line = Color(.mutedForeground).opacity(0.12)
+        let line = Color(.mutedForeground).opacity(0.14)
+        let firstWeekday = Calendar.cria.firstWeekday
         for tick in ticks {
             if !weekZoom && tick.isWeekend {
-                context.fill(Path(CGRect(x: tick.left, y: 0, width: dayWidth, height: height)), with: .color(Color(.muted).opacity(0.6)))
+                let shade = Path(CGRect(x: tick.left, y: Layout.header, width: dayWidth, height: height))
+                context.fill(shade, with: .color(Color(.foreground).opacity(0.025)))
             }
-            context.fill(Path(CGRect(x: tick.left, y: Layout.header, width: 0.5, height: height)), with: .color(line))
+            if weekZoom || GanttGeometry.weekday(of: tick.day) == firstWeekday {
+                context.fill(Path(CGRect(x: tick.left, y: 22, width: 0.5, height: height)), with: .color(line))
+            }
         }
-        #if os(macOS)
-        // A hairline under each row.
-        for index in 1...max(nodes.count, 1) {
-            let rowY = Layout.header + Double(index) * Layout.row - 0.5
-            context.fill(Path(CGRect(x: 0, y: rowY, width: chartWidth, height: 0.5)), with: .color(line))
-        }
-        #endif
         for month in GanttGeometry.monthGroups(low: range.low, totalDays: range.totalDays, dayWidth: dayWidth) {
-            context.fill(Path(CGRect(x: month.left, y: 0, width: 1, height: height)), with: .color(Color(.mutedForeground).opacity(0.3)))
+            context.fill(Path(CGRect(x: month.left, y: 0, width: 1, height: height)), with: .color(line))
         }
+        let rule = Path(CGRect(x: 0, y: Layout.header - 0.5, width: chartWidth, height: 0.5))
+        context.fill(rule, with: .color(Color(.border)))
     }
 
-    /// Month names on the first line, day numbers (or week starts) on the second, a rule under both.
+    /// Month names on the first line; day numbers (or week starts) on the second, today in a filled accent pill.
     private func drawHeader(_ context: inout GraphicsContext) {
-        #if os(macOS)
-        if !weekZoom {
-            drawDayHeader(&context)
-            return
-        }
-        #endif
         for month in GanttGeometry.monthGroups(low: range.low, totalDays: range.totalDays, dayWidth: dayWidth) {
             let label = Text(month.label).font(Theme.caption.weight(.semibold)).foregroundStyle(Color(.foreground))
-            context.draw(label, at: CGPoint(x: month.left + 8, y: 14), anchor: .leading)
+            context.draw(label, at: CGPoint(x: month.left + 8, y: 12), anchor: .leading)
         }
         for tick in ticks {
             let isToday = tick.day == range.today
-            let label = Text(tick.label)
-                .font(isToday ? Theme.footnote.weight(.bold) : Theme.footnote)
-                .foregroundStyle(isToday ? Color(.primary) : Color(.mutedForeground))
             let centre = weekZoom ? tick.left + 4 : tick.left + dayWidth / 2
-            context.draw(label, at: CGPoint(x: centre, y: 38), anchor: weekZoom ? .leading : .center)
+            if isToday && !weekZoom {
+                let pill = CGRect(x: tick.left + 2, y: 26, width: dayWidth - 4, height: 20)
+                context.fill(Path(roundedRect: pill, cornerRadius: 6), with: .color(Color(.primary)))
+            }
+            let label = Text(tick.label)
+                .font(isToday ? Theme.caption.weight(.semibold) : Theme.caption)
+                .foregroundStyle(isToday ? (weekZoom ? Color(.primary) : Color(.primaryForeground))
+                    : tick.isWeekend && !weekZoom ? Color(.mutedForeground).opacity(0.7) : Color(.mutedForeground))
+            context.draw(label, at: CGPoint(x: centre, y: 36), anchor: weekZoom ? .leading : .center)
         }
-        let rule = Path(CGRect(x: 0, y: Layout.header - 0.5, width: chartWidth, height: 0.5))
-        context.fill(rule, with: .color(Color(.mutedForeground).opacity(0.3)))
     }
 
+    /// One thin accent line down from today's pill.
     private func drawToday(_ context: inout GraphicsContext, height: Double) {
         // A date range chosen in the filters can leave today out of the chart.
         guard (range.low...range.high).contains(range.today) else { return }
         let todayX = Double(range.today - range.low) * dayWidth + dayWidth / 2
-        let marker = Path(CGRect(x: todayX - 1, y: Layout.header - 8, width: 2, height: height))
-        #if os(macOS)
-        // The Mac design draws today's line at 60%.
-        context.fill(marker, with: .color(Color(.primary).opacity(0.6)))
-        #else
-        context.fill(marker, with: .color(Color(.primary)))
-        #endif
+        let marker = Path(CGRect(x: todayX - 0.75, y: Layout.header, width: 1.5, height: height))
+        context.fill(marker, with: .color(Color(.primary).opacity(0.7)))
+    }
+
+    /// Bars scrolled out of view keep a label at the edge they are past, the later ones with their start day; a tap
+    /// opens the task. `followsRows`: the rows scroll with the view (iOS), so labels move up and down with them.
+    private func edgeLabels(followsRows: Bool) -> some View {
+        let shown = Array(placements.enumerated())
+        return ZStack(alignment: .topLeading) {
+            ForEach(shown, id: \.element.taskLocalId) { index, place in
+                let rowY = Layout.header + Layout.barTop(index) - (followsRows ? viewport.minY : 0)
+                if viewport.width > 0, rowY >= (followsRows ? 0 : Layout.header - 4) {
+                    if place.left + place.width < viewport.minX {
+                        edgeLabel("\u{2039} \(nodes[index].title)", id: place.taskLocalId, leading: true)
+                            .offset(y: rowY)
+                    } else if place.left > viewport.maxX {
+                        let starts = DueDates.label(GanttTree.iso(fromDay: place.resolved.start), now: Date())
+                        edgeLabel("\(nodes[index].title) \u{00B7} \(starts) \u{203A}", id: place.taskLocalId, leading: false)
+                            .offset(x: viewport.width, y: rowY)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
+    }
+
+    private func edgeLabel(_ text: String, id: String, leading: Bool) -> some View {
+        Button { open(id) } label: {
+            Text(text)
+                .font(Theme.caption)
+                .foregroundStyle(Color(.mutedForeground))
+                .lineLimit(1)
+                .padding(.horizontal, 9)
+                .frame(height: Layout.bar - 4)
+                .background(Color(.muted), in: UnevenRoundedRectangle(
+                    topLeadingRadius: leading ? 0 : Theme.controlRadius, bottomLeadingRadius: leading ? 0 : Theme.controlRadius,
+                    bottomTrailingRadius: leading ? Theme.controlRadius : 0, topTrailingRadius: leading ? Theme.controlRadius : 0
+                ))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .alignmentGuide(.leading) { leading ? 0 : $0.width }
+        .padding(.top, 2)
     }
 
     private func drawArrows(_ context: inout GraphicsContext) {
@@ -224,47 +272,25 @@ struct GanttChart: View {
             guard let from = rows[edge.fromLocalId], let target = rows[edge.toLocalId] else { continue }
             var path = Path()
             let startPoint = CGPoint(x: from.0.left + from.0.width, y: Layout.header + Layout.barTop(from.1) + Layout.bar / 2)
-            let endPoint = CGPoint(x: target.0.left, y: Layout.header + Layout.barTop(target.1) + Layout.bar / 2)
+            let endPoint = CGPoint(x: target.0.left - 3, y: Layout.header + Layout.barTop(target.1) + Layout.bar / 2)
             path.move(to: startPoint)
             path.addCurve(
                 to: endPoint,
-                control1: CGPoint(x: startPoint.x + 20, y: startPoint.y),
-                control2: CGPoint(x: endPoint.x - 20, y: endPoint.y)
+                control1: CGPoint(x: startPoint.x + 16, y: startPoint.y),
+                control2: CGPoint(x: endPoint.x - 22, y: endPoint.y)
             )
-            context.stroke(path, with: .color(Color(.mutedForeground)), lineWidth: 1.5)
+            // A small open arrowhead where it meets the bar it leads to.
+            path.move(to: CGPoint(x: endPoint.x - 6, y: endPoint.y - 4))
+            path.addLine(to: endPoint)
+            path.addLine(to: CGPoint(x: endPoint.x - 6, y: endPoint.y + 4))
+            let style = StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round)
+            context.stroke(path, with: .color(Color(.mutedForeground)), style: style)
         }
     }
 }
 
 #if os(macOS)
-extension GanttChart {
-    /// The Mac's day header: the weekday in SF 10 over the date in SF 13 Semibold, centred in each 56pt day, today in
-    /// `primary`. A month's first day shows the month's name in place of its weekday.
-    fileprivate func drawDayHeader(_ context: inout GraphicsContext) {
-        let weekdays = Calendar.cria.shortWeekdaySymbols
-        let months = Calendar.cria.shortMonthSymbols
-        // Day numbers count UTC days (as CriaKit's ticks do).
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = .gmt
-        for tick in ticks {
-            let isToday = tick.day == range.today
-            let colour = isToday ? Color(.primary) : MacTheme.label2
-            let centre = tick.left + dayWidth / 2
-            let weekday = weekdays[GanttGeometry.weekday(of: tick.day) - 1]
-            let date = Date(timeIntervalSince1970: Double(tick.day) * 86_400)
-            let month = utc.component(.month, from: date)
-            let top = tick.label == "1" ? months[month - 1] : weekday
-            context.draw(Text(top).font(.system(size: 12)).foregroundStyle(colour), at: CGPoint(x: centre, y: 12))
-            let dayText = Text(tick.label).font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(isToday ? Color(.primary) : Color(.foreground))
-            context.draw(dayText, at: CGPoint(x: centre, y: 27))
-        }
-        let rule = Path(CGRect(x: 0, y: Layout.header - 0.5, width: chartWidth, height: 0.5))
-        context.fill(rule, with: .color(Color(.mutedForeground).opacity(0.3)))
-    }
-}
-
-/// The 200pt task column beside the timeline: a 40pt header, then one 36pt row per bar with a hairline under it.
+/// The task column beside the timeline (design v2): the list's priority rings and titles, one 40pt row per bar.
 private struct GanttTaskColumn: View {
     let nodes: [GanttNode]
     let height: Double
@@ -274,27 +300,24 @@ private struct GanttTaskColumn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Task")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(MacTheme.label2)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: GanttChart.Layout.header, maxHeight: GanttChart.Layout.header, alignment: .leading)
-                .overlay(alignment: .bottom) { Divider() }
+            Color.clear.frame(height: GanttChart.Layout.header)
             ForEach(Array(nodes.enumerated()), id: \.element.taskLocalId) { index, node in
                 Button { onOpen(node.taskLocalId) } label: {
-                    Text(node.title)
-                        .font(.system(size: 13))
-                        .strikethrough(node.done)
-                        .foregroundStyle(node.done ? MacTheme.label2 : Color(.foreground))
-                        .lineLimit(1)
-                        .padding(.leading, 12 + Double(node.indentLevel) * 14)
-                        .padding(.trailing, 8)
-                        .frame(maxWidth: .infinity, minHeight: GanttChart.Layout.row, maxHeight: GanttChart.Layout.row, alignment: .leading)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 10) {
+                        ring(node)
+                        Text(node.title)
+                            .font(.system(size: 13.5))
+                            .strikethrough(node.done)
+                            .foregroundStyle(node.done ? MacTheme.label2 : Color(.foreground))
+                            .lineLimit(1)
+                    }
+                    .padding(.leading, 20 + Double(node.indentLevel) * 14)
+                    .padding(.trailing, 12)
+                    .frame(maxWidth: .infinity, minHeight: GanttChart.Layout.row, maxHeight: GanttChart.Layout.row, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .macPointer()
-                .overlay(alignment: .bottom) { Divider() }
                 // Dragging a row onto another moves it there among its siblings; a parent's subtasks ride along with it.
                 .draggable(KanbanPayload.make(node.taskLocalId))
                 .dropDestination(for: String.self) { items, _ in
@@ -307,6 +330,16 @@ private struct GanttTaskColumn: View {
             Spacer(minLength: 0)
         }
         .frame(width: GanttChart.Layout.taskColumn, height: height, alignment: .top)
+    }
+
+    /// The list's ring: the priority colour, filled with the accent once done. Completing happens in the list.
+    private func ring(_ node: GanttNode) -> some View {
+        let colour = ThemeToken.priority(node.priority).map { Color($0) } ?? Color(.mutedForeground)
+        return Circle()
+            .strokeBorder(node.done ? Color(.primary) : colour, lineWidth: 1.5)
+            .background(Circle().fill(node.done ? Color(.primary) : .clear))
+            .frame(width: 16, height: 16)
+            .accessibilityHidden(true)
     }
 }
 #endif

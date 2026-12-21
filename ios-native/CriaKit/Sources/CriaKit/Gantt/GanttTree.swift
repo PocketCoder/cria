@@ -27,6 +27,13 @@ public struct GanttNode: Equatable, Sendable {
     public var hasOwnDates = true
     /// The range came purely from children.
     public var hasDerivedDates = false
+    public var priority = 0
+    /// 0 to 1, as the server stores it.
+    public var percentDone = 0.0
+    /// The task's own deadline, drawn as a flag at the bar's end.
+    public var dueDate: String?
+    /// Only a deadline: no start, no end and no subtasks with dates. Drawn as a diamond on that day.
+    public var isMilestone = false
 
     public var isParent: Bool { !childIds.isEmpty }
 }
@@ -148,7 +155,9 @@ public enum GanttTree {
         nodes.append(GanttNode(
             taskLocalId: task.localId, title: task.title, done: task.done, hexColor: task.hexColor,
             indentLevel: min(indent, 4), childIds: kids, startDay: span.start, endDay: span.end,
-            hasOwnDates: SpanResolver.ownSpan(task).hasOwn, hasDerivedDates: span.derived
+            hasOwnDates: SpanResolver.ownSpan(task).hasOwn, hasDerivedDates: span.derived,
+            priority: task.priority, percentDone: task.percentDone, dueDate: normaliseDate(task.dueDate),
+            isMilestone: task.startDate == nil && task.endDate == nil && task.dueDate != nil && span.start == nil
         ))
         for kid in kids {
             if let child = byId[kid] {
