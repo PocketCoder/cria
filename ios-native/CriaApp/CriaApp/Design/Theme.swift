@@ -59,6 +59,16 @@ extension Color {
 enum Theme {
     static let brandFont = "Onest-Bold"
 
+    /// The page behind task lists, boards and the timeline: the Mac window's own colour there, so a board or Gantt
+    /// chart doesn't sit on a second dark beside the sidebar and header.
+    static var canvas: Color {
+        #if os(macOS)
+        MacTheme.window
+        #else
+        Color(.background)
+        #endif
+    }
+
     /// Sideways scrollers (board columns, undated Gantt chips): hidden on iOS, the system's own on the Mac.
     static var horizontalScrollIndicators: ScrollIndicatorVisibility {
         #if os(macOS)

@@ -94,7 +94,7 @@ struct GanttScreen: View {
                 }
             }
         }
-        .background(Color(.background))
+        .background(Theme.canvas)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Gantt options", systemImage: "ellipsis.circle") {
@@ -169,7 +169,7 @@ struct GanttTray: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.background))
+        .background(Theme.canvas)
         .overlay(alignment: .top) { Divider() }
     }
 

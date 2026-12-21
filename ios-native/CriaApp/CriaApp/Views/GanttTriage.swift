@@ -51,7 +51,7 @@ struct GanttTriage: View {
                 }
             }
         }
-        .background(Color(.background))
+        .background(Theme.canvas)
         .sensoryFeedback(.selection, trigger: picks)
         .alert("Couldn’t set the date", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}

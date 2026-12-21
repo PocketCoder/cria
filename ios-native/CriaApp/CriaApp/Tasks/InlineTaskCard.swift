@@ -51,7 +51,7 @@ extension EnvironmentValues {
     }
 }
 
-/// The open card: the row itself at the top (its ring still completes the task), the notes in the reading face, the
+/// The open card: the ring and an editable title at the top (the chevron closes it), the notes in the reading face, the
 /// When, Deadline and label chips, and a bar of quick fields. Each field opens on its own (a popover on the Mac, a
 /// sheet on iPhone); every other field is in All details (⌘I), the full task screen. Esc closes it on the Mac
 /// (`MacShellView`).
@@ -72,6 +72,9 @@ struct InlineTaskCard: View {
     @State private var failure: String?
     /// The labels or people editor, the same one the table's cells open.
     @State private var cellEdit: TableCellEdit?
+    /// The title as typed; saved on Return or when the field loses focus.
+    @State private var title = ""
+    @FocusState private var titleFocused: Bool
 
     private enum DateField: String, Identifiable {
         case when, deadline
@@ -82,12 +85,7 @@ struct InlineTaskCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Tapping the row again closes the card.
-            Button(action: onClose) {
-                TaskRowView(item: item, showProject: showProject, tree: tree, completing: completing, onToggle: onToggleDone)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Closes the task")
+            header
             if let summary = item.summary {
                 Text(summary)
                     .font(ReadingType.body)
@@ -122,6 +120,45 @@ struct InlineTaskCard: View {
         }
     }
 
+    /// The ring completes the task, the title edits in place, and only the chevron closes the card (or a tap outside
+    /// it, or on its row in the list).
+    private var header: some View {
+        HStack(alignment: .center, spacing: Theme.checkGap) {
+            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: onToggleDone)
+            TextField("Title", text: $title)
+                .textFieldStyle(.plain)
+                .font(Theme.rowTitle)
+                .strikethrough(task.done || completing)
+                .foregroundStyle(task.done || completing ? Color(.mutedForeground) : Color(.foreground))
+                .focused($titleFocused)
+                .submitLabel(.done)
+                .onSubmit(commitTitle)
+                .onChange(of: titleFocused) { _, focused in if !focused { commitTitle() } }
+                .onChange(of: task.title, initial: true) { _, latest in if !titleFocused { title = latest } }
+                .accessibilityLabel("Task title")
+            Button(action: onClose) {
+                Image(systemName: "chevron.up")
+                    .font(Theme.chip)
+                    .foregroundStyle(Color(.mutedForeground))
+                    .frame(width: Self.iconTarget, height: Self.iconTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .macPointer()
+            .accessibilityLabel("Close task")
+        }
+    }
+
+    private func commitTitle() {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            title = task.title
+            return
+        }
+        guard trimmed != task.title else { return }
+        save(TaskPatch(title: trimmed))
+    }
+
     #if os(macOS)
     private static let padding: CGFloat = 14
     private static let contentInset: CGFloat = 26
@@ -153,7 +190,10 @@ struct InlineTaskCard: View {
             }
             .accessibilityLabel(task.dueDate == nil ? "Set deadline" : "Deadline, \(DueDates.label(task.dueDate ?? "", now: now))")
             ForEach(item.labels.prefix(4), id: \.localId) { label in
-                CriaChip(text: label.title, systemImage: "tag", tint: Color(hexString: label.hexColor) ?? Color(.info))
+                Button { cellEdit = .labels(task.localId) } label: {
+                    CriaChip(text: label.title, systemImage: "tag", tint: Color(hexString: label.hexColor) ?? Color(.info))
+                }
+                .accessibilityHint("Edits the labels")
             }
         }
         .buttonStyle(.plain)
