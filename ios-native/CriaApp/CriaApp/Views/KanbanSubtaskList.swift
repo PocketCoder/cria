@@ -136,7 +136,7 @@ struct KanbanSubtaskPointerList: View {
                             .foregroundStyle(MacTheme.label2)
                             .padding(.horizontal, 6)
                             .frame(height: 16)
-                            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1)))
+                            .overlay(Capsule().strokeBorder(Color(.border)))
                         Image(systemName: "arrow.right").font(.system(size: 9)).foregroundStyle(MacTheme.label3)
                     }
                     .frame(minHeight: 24)
@@ -150,7 +150,7 @@ struct KanbanSubtaskPointerList: View {
             }
         }
         .padding(.top, 4)
-        .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5) }
+        .overlay(alignment: .top) { Rectangle().fill(Color(.border)).frame(height: 0.5) }
         // Under the title's text edge, not the card's: ring inset, the 16pt ring and the gap.
         .padding(.leading, Theme.cardRingInset + 16 + Theme.checkGap)
         .padding(.trailing, 10)

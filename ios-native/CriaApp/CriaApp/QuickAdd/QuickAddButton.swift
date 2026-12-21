@@ -33,12 +33,12 @@ enum QuickAddPreview {
         switch kind {
         case .text: return nil
         case .date, .deadline, .duration: return Color(.sky700)
-        case .priority: return Color(.marigold700)
-        case .label: return Color(.meadow700)
+        case .priority: return Color(.warningText)
+        case .label: return Color(.info)
         case .assignee: return Color(.primary)
         case .project: return Color(.primary)
         case .recurrence: return Color(.mutedForeground)
-        case .reminder: return Color(.coral500)
+        case .reminder: return Color(.primary)
         }
     }
 }

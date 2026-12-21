@@ -85,7 +85,7 @@ struct KanbanColumnView: View {
         #if os(macOS)
         Color(.primary)
         #else
-        Color.accentColor
+        Color(.primary)
         #endif
     }
 

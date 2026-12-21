@@ -22,9 +22,9 @@ extension CommentsSection {
     private func macRow(_ comment: CommentRecord) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text(initials(comment.authorName ?? "You"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color(.primary))
-                .frame(width: 24, height: 24)
+                .frame(width: 28, height: 28)
                 .background(Color(.heather600).opacity(0.15), in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

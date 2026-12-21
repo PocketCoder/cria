@@ -28,10 +28,10 @@ enum MacTheme {
             ? NSColor(srgbRed: 0xA3 / 255, green: 0x7F / 255, blue: 0xDE / 255, alpha: 0.22)
             : NSColor(srgbRed: 0x64 / 255, green: 0x3B / 255, blue: 0x9F / 255, alpha: 0.13)
     })
-    /// Overdue dates and destructive items.
-    static let coral = Color(red: 0xA9 / 255, green: 0x15 / 255, blue: 0x18 / 255)
-    /// The favourite star.
-    static let marigold = Color(red: 0xE2 / 255, green: 0xA0 / 255, blue: 0)
+    /// Pressing deadlines and destructive items: the shared token, so the Mac matches iOS in light and dark.
+    static var coral: Color { Color(.destructive) }
+    /// The favourite star and When dates: the shared token, as on iOS.
+    static var marigold: Color { Color(.warningText) }
 
     /// Screen titles: SF Pro 26 semibold, tracking -0.02em. Semibold, never bold: the hierarchy comes from size and
     /// space. (Only Onest Bold is bundled, so the Mac titles use the system face.)

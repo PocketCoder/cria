@@ -184,7 +184,7 @@ private struct MacTodayList: View {
             if let due = task.dueDate, DueDates.hasTimeOfDay(due), let date = DueDates.parse(due) {
                 Text(DueDates.timeLabel(date, display: dateDisplay))
                     .font(.system(size: 12))
-                    .foregroundStyle(DueDates.isOverdue(due, now: Date()) ? MacTheme.coral : MacTheme.label3)
+                    .foregroundStyle(DueDates.isDeadlinePressing(due, now: Date()) ? MacTheme.coral : MacTheme.label3)
             }
         }
         .padding(.horizontal, 8)

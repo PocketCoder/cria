@@ -42,7 +42,7 @@ struct TaskMacMenuItems: View {
                 .keyboardShortcut(.return, modifiers: [])
         }
         Divider()
-        Menu("Due Date", systemImage: "calendar") {
+        Menu("Deadline", systemImage: "flag") {
             ForEach(QuickAddDatePreset.allCases, id: \.self) { preset in
                 Button(preset.title) { write(TaskPatch(dueDate: preset.isoWithDefaultTime)) }
             }

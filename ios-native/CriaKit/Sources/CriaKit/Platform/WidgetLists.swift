@@ -98,12 +98,15 @@ public struct WidgetListSnapshot: Equatable, Sendable {
         public let isOverdue: Bool
         /// The due date as a row label ("Tomorrow", "Friday"); nil when undated, and in Today, where every row is today.
         public let due: String?
+        /// Due today or overdue: the due label turns red (design v2's Deadline rule).
+        public let isDeadlinePressing: Bool
 
-        public init(id: String, title: String, isOverdue: Bool, due: String?) {
+        public init(id: String, title: String, isOverdue: Bool, due: String?, isDeadlinePressing: Bool? = nil) {
             self.id = id
             self.title = title
             self.isOverdue = isOverdue
             self.due = due
+            self.isDeadlinePressing = isDeadlinePressing ?? isOverdue
         }
     }
 
@@ -141,7 +144,8 @@ public struct WidgetListSnapshot: Equatable, Sendable {
                 id: item.task.localId,
                 title: item.task.title,
                 isOverdue: day.map { $0 < start } ?? false,
-                due: source == .today ? nil : dueISO.map { DueDates.label($0, now: now, calendar: calendar) }
+                due: source == .today ? nil : dueISO.map { DueDates.label($0, now: now, calendar: calendar) },
+                isDeadlinePressing: dueISO.map { DueDates.isDeadlinePressing($0, now: now, calendar: calendar) } ?? false
             )
         }
         return WidgetListSnapshot(title: title, entries: entries, total: items.count)

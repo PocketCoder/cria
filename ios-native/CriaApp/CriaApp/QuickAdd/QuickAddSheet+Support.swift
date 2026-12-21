@@ -27,7 +27,7 @@ extension QuickAddSheet {
         if let end = result.endDate {
             CriaChip(
                 text: "Ends " + DueDates.label(end, now: Date(), display: dateDisplay), systemImage: "flag.checkered",
-                tint: Color(.sky700)
+                tint: Color(.mutedForeground)
             )
         }
     }

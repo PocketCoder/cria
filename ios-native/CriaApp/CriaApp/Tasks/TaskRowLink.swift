@@ -87,7 +87,7 @@ struct TaskRowLink: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: swipes.swipeLeft != .delete) { swipeButton(swipes.swipeLeft) }
         .sheet(isPresented: $scheduling) {
             DateSheet(
-                title: "Date", iso: item.task.dueDate,
+                title: "Deadline", iso: item.task.dueDate,
                 repeatValue: RepeatValue(after: item.task.repeatAfter, mode: item.task.repeatMode)
             ) { iso, chosen in schedule(iso, repeatValue: chosen) }
         }

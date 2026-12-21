@@ -40,6 +40,7 @@ struct OutboxView: View {
                                        description: Text("Nothing is waiting to sync."))
             }
         }
+        .criaSurface()
         .macRowButtons()
         .navigationTitle("Sync queue")
         .navigationBarTitleDisplayMode(.inline)
@@ -83,7 +84,7 @@ struct OutboxView: View {
             ForEach(Array(live.value.waiting.enumerated()), id: \.element.id) { index, row in
                 OutboxRowView(row: OutboxRowSummary(row), highlight: index == 0)
                     .swipeActions(edge: .trailing) {
-                        Button("Discard", systemImage: "trash") { pendingDiscard = row }.tint(.red)
+                        Button("Discard", systemImage: "trash") { pendingDiscard = row }.tint(Color(.destructive))
                     }
                     .contextMenu {
                         Button("Copy details", systemImage: "doc.on.doc") { Pasteboard.copy(OutboxRowSummary(row).text) }

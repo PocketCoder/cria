@@ -183,6 +183,6 @@ struct PinnedProjectHeader<Content: View>: View {
                 .padding(.bottom, 12)
             content
         }
-        .background(Color(.grouped))
+        .background(Color(.background))
     }
 }

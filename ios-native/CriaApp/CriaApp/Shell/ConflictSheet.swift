@@ -110,6 +110,7 @@ struct ConflictSheet: View {
                                            description: Text("Your local edits are in sync."))
                 }
             }
+            .criaSurface()
             .macRowButtons()
             .navigationTitle("Changed in two places")
             .navigationBarTitleDisplayMode(.inline)

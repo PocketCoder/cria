@@ -152,7 +152,7 @@ struct DescriptionField: View {
             .background(MacTheme.card, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
             .overlay {
                 RoundedRectangle(cornerRadius: Theme.controlRadius)
-                    .strokeBorder(focused ? Color(.primary) : Color.primary.opacity(0.1), lineWidth: focused ? 1 : 0.5)
+                    .strokeBorder(focused ? Color(.primary) : Color(.border), lineWidth: focused ? 1 : 0.5)
             }
             .overlay {
                 if focused {

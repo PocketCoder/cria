@@ -122,6 +122,7 @@ struct NewApiTokenSheet: View {
                     Section { Text(errorMessage).foregroundStyle(Color(.destructive)) }
                 }
             }
+            .criaSurface()
             .navigationTitle("New token")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

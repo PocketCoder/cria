@@ -49,7 +49,7 @@ struct MacKanbanLanes: View {
             }
         }
         .padding(.vertical, 10)
-        .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5) }
+        .overlay(alignment: .top) { Rectangle().fill(Color(.border)).frame(height: 0.5) }
     }
 
     @ViewBuilder private func header(_ lane: KanbanLane) -> some View {

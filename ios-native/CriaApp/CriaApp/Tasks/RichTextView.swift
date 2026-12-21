@@ -99,7 +99,8 @@ private struct RichTextWebView: PlatformViewRepresentable {
         let body = RichTextImages.rewrite(HTMLSanitizer.sanitize(html), serverBase: serverBase)
         let page = """
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>body{font:-apple-system-body;margin:0;color-scheme:light dark}\
+        <style>body{font:-apple-system-body;font-family:Newsreader,-apple-system,serif;line-height:1.5;margin:0;\
+        color-scheme:light dark}\
         ul[data-type=taskList]{list-style:none;padding-left:0}img{max-width:100%}\
         a[href^="cria-image:"]{-webkit-tap-highlight-color:transparent}</style>\(body)
         """

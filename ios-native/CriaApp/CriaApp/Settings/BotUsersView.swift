@@ -97,6 +97,7 @@ private struct BotDetailView: View {
                     if let errorMessage { Text(errorMessage).foregroundStyle(Color(.destructive)) }
                 }
             }
+            .criaSurface()
             .frame(maxHeight: 180)
             ApiTokensView(services: services, ownerId: bot.id, title: bot.name.isEmpty ? bot.username : bot.name)
         }
@@ -138,6 +139,7 @@ private struct NewBotSheet: View {
                     Section { Text(errorMessage).foregroundStyle(Color(.destructive)) }
                 }
             }
+            .criaSurface()
             .navigationTitle("New bot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

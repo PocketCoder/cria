@@ -18,7 +18,7 @@ enum TaskFieldKind: String, CaseIterable, Hashable {
 
     var systemImage: String {
         switch self {
-        case .dates: "calendar"
+        case .dates: "flag"
         case .priority: "flag"
         case .labels: "tag"
         case .assignee: "person.2"
@@ -83,12 +83,12 @@ struct TaskDatesMenuItems: View {
             Button(preset.title) { apply(TaskPatch(dueDate: preset.isoWithDefaultTime)) }
         }
         Divider()
-        Button("Pick a date…") { onPickDate(.due) }
-        Button("Start date…") { onPickDate(.start) }
+        Button("Deadline…") { onPickDate(.due) }
+        Button("When…") { onPickDate(.start) }
         Button("End date…") { onPickDate(.end) }
         if !(task.dueDate ?? "").isEmpty {
             // An empty value clears the date, as the date rows do.
-            Button("No due date") { apply(TaskPatch(dueDate: "")) }
+            Button("No deadline") { apply(TaskPatch(dueDate: "")) }
         }
     }
 }

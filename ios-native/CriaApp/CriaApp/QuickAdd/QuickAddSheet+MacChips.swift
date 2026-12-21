@@ -46,19 +46,21 @@ extension QuickAddSheet {
             Button("Tomorrow") { setDue(presetISO(for: dayFromToday(1))) }
             Button("Next Week") { setDue(presetISO(for: dayFromToday(7))) }
             Divider()
-            Button("Choose Date…") { pickerSheet = .date }
+            Button("Choose Deadline…") { pickerSheet = .date }
             if !dueISO.isEmpty {
-                Button("No Date", role: .destructive) { setDue("") }
+                Button("No Deadline", role: .destructive) { setDue("") }
             }
         } label: {
             CriaChip(
-                text: dueISO.isEmpty ? "Date" : DueDates.label(dueISO, now: Date(), display: dateDisplay),
-                systemImage: "calendar", tint: dueISO.isEmpty ? Self.unsetTint : Color(.primary)
+                text: dueISO.isEmpty ? "Deadline" : DueDates.label(dueISO, now: Date(), display: dateDisplay),
+                systemImage: "flag",
+                tint: dueISO.isEmpty ? Self.unsetTint
+                    : DueDates.isDeadlinePressing(dueISO, now: Date()) ? Color(.destructive) : Color(.foreground)
             )
         }
         .macChipMenu()
         .frame(height: 30)
-        .accessibilityLabel("Date")
+        .accessibilityLabel("Deadline")
     }
 
     /// The day as a due date, with the account's default due time when it has one (as Vikunja-web's shortcuts do).

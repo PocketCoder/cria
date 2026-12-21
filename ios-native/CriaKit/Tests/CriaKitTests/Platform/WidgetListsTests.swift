@@ -53,6 +53,7 @@ final class WidgetListsTests: XCTestCase {
         XCTAssertEqual(Set(all.entries.map(\.title)), ["Late", "Undated"])
         let late = try XCTUnwrap(all.entries.first { $0.title == "Late" })
         XCTAssertTrue(late.isOverdue)
+        XCTAssertTrue(late.isDeadlinePressing)
         XCTAssertNotNil(late.due)
         XCTAssertNil(all.entries.first { $0.title == "Undated" }?.due)
     }

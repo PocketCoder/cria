@@ -7,8 +7,8 @@ enum TableDateField: String {
 
     var title: String {
         switch self {
-        case .due: return "Due date"
-        case .start: return "Start date"
+        case .due: return "Deadline"
+        case .start: return "When"
         case .end: return "End date"
         }
     }
@@ -79,8 +79,8 @@ struct TableEditCell: View {
         switch column {
         case .labels: return "Labels"
         case .assignees: return "Assignees"
-        case .dueDate: return "Due"
-        case .startDate: return "Start"
+        case .dueDate: return "Deadline"
+        case .startDate: return "When"
         default: return "End"
         }
     }
@@ -89,6 +89,8 @@ struct TableEditCell: View {
         switch column {
         case .labels: return "tag"
         case .assignees: return "person"
+        case .dueDate: return "flag"
+        case .startDate: return "star"
         default: return "calendar"
         }
     }

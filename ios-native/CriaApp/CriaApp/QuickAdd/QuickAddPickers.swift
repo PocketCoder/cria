@@ -8,8 +8,28 @@ enum QuickAddField: Hashable {
 
 /// The sheets quick add opens over itself.
 enum QuickAddPickerSheet: String, Identifiable {
-    case date, labels, reminder
+    case date, when, labels, reminder
     var id: String { rawValue }
+}
+
+/// The When chip (design v2): the day to start, a marigold star, as on the open task card. Sets the start date.
+struct QuickAddWhenChip: View {
+    let whenISO: String
+    var showsLabel = true
+    let onTap: () -> Void
+    @Environment(\.dateDisplay) private var dateDisplay
+
+    var body: some View {
+        Button(action: onTap) {
+            CriaChip(
+                text: whenISO.isEmpty ? (showsLabel ? "When" : "") : DueDates.label(whenISO, now: Date(), display: dateDisplay),
+                systemImage: "star", tint: whenISO.isEmpty ? Color(.mutedForeground) : Color(.warningText)
+            )
+        }
+        .buttonStyle(.plain)
+        .macPointer()
+        .accessibilityLabel(whenISO.isEmpty ? "Set when" : "When, \(DueDates.label(whenISO, now: Date()))")
+    }
 }
 
 /// The due date chip. Tapping opens the date sheet (type a date, presets, calendar, time).
@@ -79,7 +99,7 @@ struct QuickAddReminderMenu: View {
             }
         } label: {
             CriaChip(text: chipText, systemImage: reminders.isEmpty ? "bell" : "bell.fill",
-                     tint: reminders.isEmpty ? (unsetTint ?? Color(.coral500)) : (setTint ?? Color(.coral500)))
+                     tint: reminders.isEmpty ? (unsetTint ?? Color(.mutedForeground)) : (setTint ?? Color(.primary)))
         }
         .macChipMenu()
         .accessibilityLabel("Reminders")
@@ -191,11 +211,15 @@ struct QuickAddPickerSheetView: View {
     @Binding var labelTitles: [String]
     @Binding var reminders: [QuickAddReminder]
     let onDue: (String) -> Void
+    var whenISO = ""
+    var onWhen: (String) -> Void = { _ in }
 
     var body: some View {
         switch which {
         case .date:
             DateSheet(title: "Deadline", iso: dueISO.isEmpty ? nil : dueISO) { iso, _ in onDue(iso) }
+        case .when:
+            DateSheet(title: "When", iso: whenISO.isEmpty ? nil : whenISO) { iso, _ in onWhen(iso) }
         case .labels:
             QuickAddLabelPicker(services: services, selected: $labelTitles)
         case .reminder:

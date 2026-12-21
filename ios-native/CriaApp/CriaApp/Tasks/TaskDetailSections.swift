@@ -8,8 +8,8 @@ enum TaskDateField: String, Identifiable {
 
     var title: String {
         switch self {
-        case .due: return "Due date"
-        case .start: return "Start date"
+        case .due: return "Deadline"
+        case .start: return "When"
         case .end: return "End date"
         }
     }

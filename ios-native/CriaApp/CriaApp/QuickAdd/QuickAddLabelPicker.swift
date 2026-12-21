@@ -28,6 +28,7 @@ struct QuickAddLabelPicker: View {
                     ContentUnavailableView("No labels", systemImage: "tag", description: Text("Type a name to create one."))
                 }
             }
+            .criaSurface()
             .macRowButtons()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search or create")
             .textInputAutocapitalization(.never)

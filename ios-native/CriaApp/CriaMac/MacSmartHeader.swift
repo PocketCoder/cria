@@ -91,8 +91,8 @@ struct MacGlassCapsuleButton: View {
             Color.clear.glassEffect(.regular.interactive(), in: Capsule())
         } else {
             Capsule().fill(.bar)
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
-                .shadow(color: Color(red: 40 / 255, green: 25 / 255, blue: 70 / 255).opacity(0.1), radius: 8, y: 4)
+                .overlay(Capsule().strokeBorder(Color(.border), lineWidth: 0.5))
+                .shadow(color: Color.black.opacity(0.1), radius: 8, y: 4)
         }
     }
 }

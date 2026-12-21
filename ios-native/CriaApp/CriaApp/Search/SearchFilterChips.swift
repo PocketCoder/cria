@@ -18,19 +18,19 @@ enum SearchFilterChips {
         if query.onlyOpen {
             chips.append(SearchFilterChip(id: "overdue", text: "Overdue", systemImage: "exclamationmark.circle", tint: Color(.destructive)))
         } else if let due = dueText(start: query.dueDateStart, end: query.dueDateEnd, display: display, now: now) {
-            chips.append(SearchFilterChip(id: "due", text: due, systemImage: "calendar", tint: Color(.sky700)))
+            chips.append(SearchFilterChip(id: "due", text: due, systemImage: "flag", tint: Color(.foreground)))
         }
         if let label = query.labelTitle {
-            chips.append(SearchFilterChip(id: "label", text: label, systemImage: "tag", tint: Color(.meadow700)))
+            chips.append(SearchFilterChip(id: "label", text: label, systemImage: "tag", tint: Color(.info)))
         }
         if let priority = query.priority {
             chips.append(SearchFilterChip(
-                id: "priority", text: "Priority \(name(priority))", systemImage: "flag", tint: Color(.marigold700)
+                id: "priority", text: "Priority \(name(priority))", systemImage: "flag", tint: Color(.warningText)
             ))
         }
         if let minimum = query.minimumPriority {
             chips.append(SearchFilterChip(
-                id: "minimumPriority", text: "\(name(minimum)) priority or above", systemImage: "flag", tint: Color(.marigold700)
+                id: "minimumPriority", text: "\(name(minimum)) priority or above", systemImage: "flag", tint: Color(.warningText)
             ))
         }
         let text = query.text.trimmingCharacters(in: .whitespacesAndNewlines)

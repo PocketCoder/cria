@@ -109,7 +109,6 @@ struct InlineTaskCard: View {
         .overlay {
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border), lineWidth: 1)
         }
-        .shadow(color: Color.black.opacity(0.08), radius: 14, y: 6)
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { frame in
             inline?.cardFrame = frame
             inline?.cardId = task.localId

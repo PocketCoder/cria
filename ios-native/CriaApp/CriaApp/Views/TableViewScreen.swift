@@ -202,7 +202,7 @@ struct TableViewScreen: View {
                 }
             }
         }
-        .criaSurface()
+        .criaCanvasSurface()
         .refreshable {
             await services.refresh()
             await loadCommentCounts()

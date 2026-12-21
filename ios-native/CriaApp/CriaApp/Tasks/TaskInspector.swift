@@ -77,7 +77,7 @@ struct TaskInspectorFieldBox: View {
     @ViewBuilder private func row(_ kind: TaskFieldKind) -> some View {
         switch kind {
         case .dates:
-            InspectorFieldRow(title: "Dates", systemImage: "calendar") { datesMenu }
+            InspectorFieldRow(title: "Dates", systemImage: "flag") { datesMenu }
         case .repeating:
             InspectorFieldRow(title: "Repeat", systemImage: "repeat") { repeatMenu }.padding(.leading, indent)
         case .reminder:
@@ -157,9 +157,9 @@ struct TaskInspectorFieldBox: View {
                 HStack(spacing: -6) {
                     ForEach(assignees.prefix(5)) { person in
                         Text(initials(person))
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 22, height: 22)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color(.primaryForeground))
+                            .frame(width: 26, height: 26)
                             .background(Color(.primary), in: Circle())
                             .overlay(Circle().strokeBorder(MacTheme.cell, lineWidth: 2))
                             .help(person.displayName ?? person.username ?? "")

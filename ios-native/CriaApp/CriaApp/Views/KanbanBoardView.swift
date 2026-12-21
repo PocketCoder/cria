@@ -113,7 +113,7 @@ struct KanbanBoardView: View {
             columnsBoard(plan)
             #endif
         }
-        .background(Color(.grouped))
+        .background(Color(.background))
         .safeAreaInset(edge: .bottom, spacing: 0) { notices(hidden: plan.hiddenCount) }
         .toolbar {
             #if os(macOS)
@@ -235,7 +235,7 @@ extension KanbanBoardView {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(Color(.grouped))
+        .background(Color(.background))
     }
 
     private var addBucketButton: some View {

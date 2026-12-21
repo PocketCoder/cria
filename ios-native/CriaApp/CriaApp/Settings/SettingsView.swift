@@ -282,7 +282,7 @@ struct SettingsLabel: View {
                 .font(.system(size: Self.glyph))
                 .foregroundStyle(.white)
                 .frame(width: Self.side, height: Self.side)
-                .background(Color(token), in: RoundedRectangle(cornerRadius: Self.side / 4, style: .continuous))
+                .background(Color(token), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
         }
     }
 }

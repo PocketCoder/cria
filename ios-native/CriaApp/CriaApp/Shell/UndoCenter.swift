@@ -188,7 +188,7 @@ struct UndoToast: View {
                     Text(offer.message).lineLimit(1)
                     Button("Undo") { center.undo() }.buttonStyle(MacUndoButtonStyle())
                     #else
-                    Image(systemName: offer.isDelete ? "trash" : "arrow.uturn.backward").foregroundStyle(.secondary)
+                    Image(systemName: offer.isDelete ? "trash" : "arrow.uturn.backward").foregroundStyle(Color(.mutedForeground))
                     Text(offer.message).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 8)
                     Button("Undo") { center.undo() }.fontWeight(.semibold)
@@ -249,7 +249,7 @@ private struct MacGlassPill: ViewModifier {
         } else {
             content
                 .background(.regularMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+                .overlay(Capsule().strokeBorder(Color(.border), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.1), radius: 8, y: 4)
         }
     }

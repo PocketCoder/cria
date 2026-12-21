@@ -169,7 +169,7 @@ struct GanttTray: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.grouped))
+        .background(Color(.background))
         .overlay(alignment: .top) { Divider() }
     }
 

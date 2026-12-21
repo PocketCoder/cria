@@ -25,3 +25,16 @@ struct TaskCanvasRow: ViewModifier {
         }
     }
 }
+
+extension View {
+    /// `criaSurface()` on the task canvas: grouped cells on `Color(.background)`, for project views (Table) that sit
+    /// beside the List, Board and Gantt views, so switching views keeps one page colour.
+    func criaCanvasSurface() -> some View {
+        #if os(macOS)
+        criaSurface()
+        #else
+        scrollContentBackground(.hidden)
+            .background(Color(.background))
+        #endif
+    }
+}

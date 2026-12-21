@@ -77,7 +77,7 @@ struct InspectorFieldBoxStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Color(.border), lineWidth: 0.5))
     }
 }
 #endif

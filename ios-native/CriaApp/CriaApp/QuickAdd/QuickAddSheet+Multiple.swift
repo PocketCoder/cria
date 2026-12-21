@@ -44,7 +44,8 @@ extension QuickAddSheet {
         let fields = QuickAddFields(
             dueDate: dueISO.isEmpty ? nil : dueISO, priority: priority,
             repeatAfter: result.repeatAfter, repeatMode: result.repeatMode,
-            startDate: typedSpan ? result.startDate : nil, endDate: typedSpan ? result.endDate : nil
+            startDate: whenISO.isEmpty ? (typedSpan ? result.startDate : nil) : whenISO,
+            endDate: typedSpan ? result.endDate : nil
         )
         guard var input = buildQuickAddInput(
             title: result.title, projectTitle: typedProjectTitle, projects: projects,
@@ -108,6 +109,7 @@ extension QuickAddSheet {
         line = ""
         priority = 0
         dueISO = ""
+        whenISO = ""
         labelTitles = []
         reminders = []
         picked.subtract([.due, .priority])

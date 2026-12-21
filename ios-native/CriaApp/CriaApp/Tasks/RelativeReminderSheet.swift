@@ -127,8 +127,8 @@ struct RelativeReminderSheet: View {
 
     private static func name(of anchor: ReminderAnchor) -> String {
         switch anchor {
-        case .dueDate: return "Due date"
-        case .startDate: return "Start date"
+        case .dueDate: return "Deadline"
+        case .startDate: return "When"
         case .endDate: return "End date"
         }
     }

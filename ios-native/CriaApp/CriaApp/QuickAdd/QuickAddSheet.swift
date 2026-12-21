@@ -29,6 +29,8 @@ struct QuickAddSheet: View {
     @State var defaultServerId: Int?
     @State var priority = 0
     @State var dueISO = ""
+    /// The When (start) date picked with its chip; "" for none.
+    @State var whenISO = ""
     @State var labelTitles: [String] = []
     @State var reminders: [QuickAddReminder] = []
     /// Fields set with a picker: the typed line no longer changes them.
@@ -100,7 +102,7 @@ struct QuickAddSheet: View {
         .sheet(item: $pickerSheet, onDismiss: { focusTitle() }, content: { which in
             QuickAddPickerSheetView(
                 which: which, services: services, dueISO: dueISO, labelTitles: $labelTitles, reminders: $reminders,
-                onDue: { setDue($0) }
+                onDue: { setDue($0) }, whenISO: whenISO, onWhen: { whenISO = $0 }
             )
         })
         // One fitted height only: with a taller detent available, iOS moves the sheet up to it as soon as the
@@ -338,6 +340,9 @@ extension QuickAddSheet {
     var pickers: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Self.chipSpacing) {
+                #if !os(macOS)
+                QuickAddWhenChip(whenISO: whenISO, showsLabel: preferences.custom.quickAddShowsLabels) { pickerSheet = .when }
+                #endif
                 ForEach(preferences.custom.quickAddActions) { chip($0) }
                 parsedChips
                 moreMenu

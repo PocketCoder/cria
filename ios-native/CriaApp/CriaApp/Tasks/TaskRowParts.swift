@@ -128,8 +128,8 @@ struct MacSubtaskGroupBackground: View {
     let role: TaskGroupRole
 
     var body: some View {
-        let top: CGFloat = role == .head ? 10 : 0
-        let bottom: CGFloat = role == .end ? 10 : 0
+        let top: CGFloat = role == .head ? Theme.controlRadius : 0
+        let bottom: CGFloat = role == .end ? Theme.controlRadius : 0
         UnevenRoundedRectangle(
             topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top,
             style: .continuous

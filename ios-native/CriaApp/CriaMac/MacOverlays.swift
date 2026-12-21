@@ -36,7 +36,7 @@ struct MacOverlays: ViewModifier {
                     .background(.thickMaterial, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5)
+                            .strokeBorder(Color(.border), lineWidth: 0.5)
                     )
                     .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                     .shadow(color: .black.opacity(0.25), radius: 30, y: 12)

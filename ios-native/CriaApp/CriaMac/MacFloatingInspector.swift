@@ -54,7 +54,7 @@ struct MacFloatingInspector: ViewModifier {
             .frame(maxHeight: .infinity)
             .background(MacTheme.inspector)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+            .overlay(shape.strokeBorder(Color(.border), lineWidth: 1))
             .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
             .shadow(color: .black.opacity(0.18), radius: 24, y: 12)
             .overlay(alignment: .leading) { resizeHandle }

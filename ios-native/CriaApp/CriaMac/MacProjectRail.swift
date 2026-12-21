@@ -121,7 +121,7 @@ struct MacProjectRail: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border), lineWidth: 0.5)
         }
     }
 
@@ -256,9 +256,9 @@ struct MacProjectRail: View {
                 ForEach(people) { person in
                     HStack(spacing: 8) {
                         Text(String(person.name.prefix(1)).uppercased())
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Color(.primary))
-                            .frame(width: 22, height: 22)
+                            .frame(width: 24, height: 24)
                             .background(Color(.primary).opacity(0.13), in: Circle())
                             .accessibilityHidden(true)
                         Text(person.name).font(.system(size: 13)).lineLimit(1)
@@ -291,7 +291,7 @@ private struct MacRailProgress: View {
         let fraction = total == 0 ? 0 : Double(done) / Double(total)
         HStack(spacing: 12) {
             ZStack {
-                Circle().stroke(Color.primary.opacity(0.1), lineWidth: 5)
+                Circle().stroke(Color(.border), lineWidth: 5)
                 Circle()
                     .trim(from: 0, to: fraction)
                     .stroke(Color(.primary), style: StrokeStyle(lineWidth: 5, lineCap: .round))
