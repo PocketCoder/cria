@@ -47,7 +47,7 @@ Browse.
 
 ## Release / platform
 
-- Mac stable release: the channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`), and installed Tauri builds are offered the native app through `update.json`. Still open: notarisation, a parity audit on a real Mac, and moving Tauri users' unsynced edits and credentials across (they sign in again). The native app needs macOS 15, so Tauri users on older macOS get an update that will not launch.
+- Mac stable release: the channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`). Still open: notarisation and a parity audit on a real Mac. Moving Tauri users across is not planned (there are none).
 - Nothing from the native-parity branch has been run on a device or a Mac; CI is the only check.
 
 ## Known limitations of what was built
@@ -55,9 +55,6 @@ Browse.
 - Mac quiet redesign (2026-11-20): project icons sync through `frontend_settings.cria` and show on the Mac and in iOS
   Browse only. Upcoming has no month groups (it is week-scoped). No font
   picker: the Mac UI sets SF sizes in place and only Onest Bold is bundled.
-- Archived projects: opening one only labels it read-only; edits are not blocked locally (the server rejects them).
-- Undo does not cover the relations-section done toggle.
-- Undoing a reopen sets `done_at` to now; undoing a repeating-task completion does not re-mark subtasks that were reset; Kanban undo restores only the moved card's bucket and position.
 - Default due time is not applied to a view's initial due date.
 - Mac time stepper for default due time saves on every step (no debounce).
 - A task whose cover attachment is deleted keeps a stale cover id until the next pull.
@@ -78,7 +75,8 @@ Browse.
 - iPad palette and shortcuts.
 - Server-synced default due time and default reminders.
 - Interactive and lock-screen widgets, plus Control Centre add.
-- Wider undo, with ⌘Z on Mac.
+- Wider undo, with ⌘Z on Mac. Undo restores the original completion time, subtasks a repeating completion reset, and every card a Kanban drop renumbered; the relations-section done toggle is undoable.
+- Archived projects refuse task edits locally (`CriaStoreError.projectArchived`) before anything is queued.
 - Vikunja Quick Add Magic parity plus an expanded-syntax setting.
 - Siri/Shortcuts on Mac with new intents; app icon badge on iOS.
 - Settings and menu parity between iOS and Mac.

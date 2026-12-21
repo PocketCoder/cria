@@ -210,7 +210,8 @@ extension CriaStore {
                 """, arguments: [record.localId]) ?? false
             if !pending {
                 try connection.enqueue(
-                    .task, localId: record.localId, operation: .create, payload: CriaStore.taskPayload(record), at: isoNow()
+                    .task, localId: record.localId, operation: .create, payload: CriaStore.taskPayload(record), at: isoNow(),
+                    checkArchived: false
                 )
             }
         }

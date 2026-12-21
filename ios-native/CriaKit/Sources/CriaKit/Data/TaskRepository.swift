@@ -125,6 +125,8 @@ public struct TaskPatch: Equatable, Sendable, Codable {
     public var hexColor: String?
     /// Server id of the attachment to use as the cover image; 0 removes the cover.
     public var coverImageAttachmentId: Int?
+    /// With `done == true`, the completion time to store instead of now. Undo uses it to put back the original time.
+    public var doneAt: String?
 
     public init(title: String? = nil, done: Bool? = nil, dueDate: String? = nil,
                 priority: Int? = nil, isFavorite: Bool? = nil) {

@@ -13,7 +13,7 @@ extension TaskPatch {
         if let title { add("title", title) }
         if let done {
             add("done", done)
-            add("done_at", done ? now : nil)
+            add("done_at", done ? (doneAt ?? now) : nil)
         }
         for (column, value) in [("due_date", dueDate), ("start_date", startDate), ("end_date", endDate)] {
             guard let value else { continue }

@@ -196,7 +196,16 @@ extension CriaStore {
                 taskLocalId: taskLocalId, viewLocalId: viewLocalId, bucketLocalId: source.bucket.localId,
                 position: source.positions[taskLocalId]
             )
-            steps.append(TaskUndoStep(message: "Moved to \(target.bucket.title)", bucketMoves: [back]))
+            // A drop with no room between neighbours renumbers the whole column; put the others back too.
+            let plan = Position.planReorder(orderedIds: orderedIds, movedId: taskLocalId) { target.positions[$0] }
+            let restores = plan == .reindex ? target.tasks.compactMap { task in
+                target.positions[task.localId].map {
+                    TaskUndoStep.PositionRestore(taskLocalId: task.localId, viewLocalId: viewLocalId, position: $0)
+                }
+            } : []
+            steps.append(TaskUndoStep(
+                message: "Moved to \(target.bucket.title)", bucketMoves: [back], positionRestores: restores
+            ))
         }
         if alsoComplete {
             steps.append(try updateTaskUndoable(localId: taskLocalId, patch: TaskPatch(done: true)))

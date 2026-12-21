@@ -78,10 +78,13 @@ public final class ChangeBus: @unchecked Sendable {
 
 public enum CriaStoreError: Error, Equatable, CustomStringConvertible {
     case notFound(String)
+    /// A change to a task in an archived project: the server rejects it, so it is refused here before it queues.
+    case projectArchived
 
     public var description: String {
         switch self {
         case .notFound: "That item is no longer on this device. Pull to sync and try again."
+        case .projectArchived: "This project is archived, so its tasks cannot be changed. Unarchive it first."
         }
     }
 }
@@ -141,12 +144,42 @@ enum OutboxOp: String, Sendable {
 
 extension Database {
     /// Queues a change for the push engine. Call inside the same write as the row change.
-    func enqueue(_ entity: OutboxEntity, localId: String, operation: OutboxOp, payload: [String: Any], at now: String) throws {
+    func enqueue(
+        _ entity: OutboxEntity, localId: String, operation: OutboxOp, payload: [String: Any], at now: String,
+        checkArchived: Bool = true
+    ) throws {
+        if checkArchived { try refuseArchivedTask(entity, localId: localId, payload: payload) }
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         let json = String(bytes: data, encoding: .utf8) ?? "{}"
         try execute(
             sql: "INSERT INTO outbox (entity_type, entity_local_id, op, payload, created_at) VALUES (?, ?, ?, ?, ?)",
             arguments: [entity.rawValue, localId, operation.rawValue, json, now]
         )
+    }
+}
+
+extension Database {
+    /// Throws `projectArchived` when the task a change belongs to sits in an archived project. Every user change to a
+    /// task, its labels, people, comments, files, relations or place on a board queues here, so this one check blocks
+    /// them all. Project changes pass, so a project can still be unarchived.
+    fileprivate func refuseArchivedTask(_ entity: OutboxEntity, localId: String, payload: [String: Any]) throws {
+        let taskLocalId: String?
+        switch entity {
+        case .task, .taskRelation, .taskAssignee, .taskBucket, .taskPosition:
+            taskLocalId = localId
+        case .taskLabel:
+            taskLocalId = payload["task_local_id"] as? String
+        case .taskAttachment:
+            taskLocalId = payload["taskLocalId"] as? String
+        case .taskComment:
+            taskLocalId = try String.fetchOne(self, sql: "SELECT task_local_id FROM task_comments WHERE local_id = ?", arguments: [localId])
+        case .project, .label, .view, .bucket:
+            taskLocalId = nil
+        }
+        guard let taskLocalId else { return }
+        let archived = try Bool.fetchOne(self, sql: """
+            SELECT p.is_archived FROM tasks t JOIN projects p ON p.local_id = t.project_local_id WHERE t.local_id = ?
+            """, arguments: [taskLocalId]) ?? false
+        if archived { throw CriaStoreError.projectArchived }
     }
 }

@@ -30,6 +30,19 @@ public struct TaskUndoStep: Equatable, Sendable, Codable {
         }
     }
 
+    /// A card's position before a drop renumbered its column; it goes back through `updateTaskPosition`, which syncs.
+    public struct PositionRestore: Equatable, Sendable, Codable {
+        public var taskLocalId: String
+        public var viewLocalId: String
+        public var position: Double
+
+        public init(taskLocalId: String, viewLocalId: String, position: Double) {
+            self.taskLocalId = taskLocalId
+            self.viewLocalId = viewLocalId
+            self.position = position
+        }
+    }
+
     /// A label added to or removed from a task; toggling it again puts it back.
     public struct LabelToggle: Equatable, Sendable, Codable {
         public var taskLocalId: String
@@ -45,23 +58,40 @@ public struct TaskUndoStep: Equatable, Sendable, Codable {
     public var message: String
     public var entries: [Entry]
     public var bucketMoves: [BucketMove]
+    public var positionRestores: [PositionRestore]
     public var labelToggles: [LabelToggle]
     /// Tasks soft-deleted with an undo window, to bring back.
     public var deletedLocalIds: [String]
 
     public init(
-        message: String, entries: [Entry] = [], bucketMoves: [BucketMove] = [],
+        message: String, entries: [Entry] = [], bucketMoves: [BucketMove] = [], positionRestores: [PositionRestore] = [],
         labelToggles: [LabelToggle] = [], deletedLocalIds: [String] = []
     ) {
         self.message = message
         self.entries = entries
         self.bucketMoves = bucketMoves
+        self.positionRestores = positionRestores
         self.labelToggles = labelToggles
         self.deletedLocalIds = deletedLocalIds
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case message, entries, bucketMoves, positionRestores, labelToggles, deletedLocalIds
+    }
+
+    /// Steps saved by an older build have no `positionRestores`.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        message = try container.decode(String.self, forKey: .message)
+        entries = try container.decode([Entry].self, forKey: .entries)
+        bucketMoves = try container.decode([BucketMove].self, forKey: .bucketMoves)
+        positionRestores = try container.decodeIfPresent([PositionRestore].self, forKey: .positionRestores) ?? []
+        labelToggles = try container.decode([LabelToggle].self, forKey: .labelToggles)
+        deletedLocalIds = try container.decode([String].self, forKey: .deletedLocalIds)
+    }
+
     public var isEmpty: Bool {
-        entries.isEmpty && bucketMoves.isEmpty && labelToggles.isEmpty && deletedLocalIds.isEmpty
+        entries.isEmpty && bucketMoves.isEmpty && positionRestores.isEmpty && labelToggles.isEmpty && deletedLocalIds.isEmpty
     }
 
     /// Several steps made one, so a batch of edits undoes together. Nil when there are none.
@@ -70,6 +100,7 @@ public struct TaskUndoStep: Equatable, Sendable, Codable {
             message: message,
             entries: steps.flatMap(\.entries),
             bucketMoves: steps.flatMap(\.bucketMoves),
+            positionRestores: steps.flatMap(\.positionRestores),
             labelToggles: steps.flatMap(\.labelToggles),
             deletedLocalIds: steps.flatMap(\.deletedLocalIds)
         )
@@ -103,7 +134,10 @@ extension TaskPatch {
     public func inverse(restoring before: TaskRecord) -> TaskPatch {
         var inverse = TaskPatch()
         if title != nil { inverse.title = before.title }
-        if done != nil { inverse.done = before.done }
+        if done != nil {
+            inverse.done = before.done
+            if before.done { inverse.doneAt = before.doneAt }
+        }
         if priority != nil { inverse.priority = before.priority }
         if isFavorite != nil { inverse.isFavorite = before.isFavorite }
         if description != nil { inverse.description = before.description ?? "" }
@@ -127,11 +161,25 @@ extension CriaStore {
     @discardableResult
     public func updateTaskUndoable(localId: String, patch: TaskPatch, message: String? = nil) throws -> TaskUndoStep {
         guard let before = try task(localId: localId) else { throw CriaStoreError.notFound(localId) }
+        let entries = try undoEntries(for: patch, before: before)
         _ = try updateTask(localId: localId, patch: patch)
-        return TaskUndoStep(
-            message: message ?? TaskUndoStep.message(for: patch),
-            entries: [TaskUndoStep.Entry(taskLocalId: localId, inverse: patch.inverse(restoring: before))]
-        )
+        return TaskUndoStep(message: message ?? TaskUndoStep.message(for: patch), entries: entries)
+    }
+
+    /// The entries that reverse `patch` on `before`, read before the patch is applied. Completing a repeating task
+    /// can reset its done subtasks (`resetSubtasksIfRepeating`), so those are marked done again, at their old time.
+    func undoEntries(for patch: TaskPatch, before: TaskRecord) throws -> [TaskUndoStep.Entry] {
+        var entries = [TaskUndoStep.Entry(taskLocalId: before.localId, inverse: patch.inverse(restoring: before))]
+        guard patch.done == true else { return entries }
+        let reset = try database.writer.read { connection in
+            try CriaStore.subtasksResetOnCompletion(connection, task: before)
+        }
+        for child in reset {
+            var again = TaskPatch(done: true)
+            again.doneAt = child.doneAt
+            entries.append(TaskUndoStep.Entry(taskLocalId: child.localId, inverse: again))
+        }
+        return entries
     }
 
     /// `toggleTaskLabel`, plus the step that toggles it back.
@@ -156,6 +204,11 @@ extension CriaStore {
             try setTaskBucket(
                 taskLocalId: move.taskLocalId, viewLocalId: move.viewLocalId,
                 bucketLocalId: move.bucketLocalId, position: move.position
+            )
+        }
+        for restore in step.positionRestores.reversed() {
+            try updateTaskPosition(
+                taskLocalId: restore.taskLocalId, viewLocalId: restore.viewLocalId, position: restore.position
             )
         }
         for toggle in step.labelToggles.reversed() {
