@@ -79,7 +79,14 @@ struct TimeEntriesSection: View {
     let task: TaskRecord
     @State private var model = TaskTimeEntries()
     @State private var failure: String?
+    @State private var editing: EntryEdit?
     private var tracker: TimeTracker { TimeTracker.shared }
+
+    /// The sheet's subject: an entry to edit, or nil to add one.
+    private struct EntryEdit: Identifiable {
+        let entry: TimeEntry?
+        var id: Int { entry?.id ?? -1 }
+    }
 
     var body: some View {
         if tracker.isAvailable {
@@ -92,9 +99,14 @@ struct TimeEntriesSection: View {
                     Spacer()
                     TaskTimerButton(services: services, task: task, size: 28)
                 }
+                Button("Add Time", systemImage: "plus") { editing = EntryEdit(entry: nil) }
+                    .disabled(task.serverId == nil)
                 ForEach(model.entries) { entry in
-                    row(entry)
+                    Button { editing = EntryEdit(entry: entry) } label: { row(entry).contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Edits this entry")
                         .contextMenu {
+                            Button("Edit Entry", systemImage: "pencil") { editing = EntryEdit(entry: entry) }
                             Button("Delete Entry", systemImage: "trash", role: .destructive) { delete(entry) }
                                 .disabled(entry.isRunning)
                         }
@@ -106,6 +118,13 @@ struct TimeEntriesSection: View {
                 }
             }
             .task(id: "\(task.localId)-\(tracker.revision)") { await model.load(task, services: services) }
+            .sheet(item: $editing) { edit in
+                if let serverId = task.serverId {
+                    TimeEntryEditor(services: services, taskServerId: serverId, entry: edit.entry) {
+                        Task { await tracker.entriesChanged(services) }
+                    }
+                }
+            }
             .alert("Could not delete", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {

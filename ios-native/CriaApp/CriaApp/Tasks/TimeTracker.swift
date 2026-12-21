@@ -53,6 +53,12 @@ final class TimeTracker {
         setRunning(current, services: services)
     }
 
+    /// An entry was added or edited here: totals reload, and the running timer is read again in case its start moved.
+    func entriesChanged(_ services: AppServices) async {
+        revision += 1
+        await refresh(services)
+    }
+
     func isRunning(taskLocalId: String) -> Bool {
         running != nil && runningTaskLocalId == taskLocalId
     }
