@@ -16,6 +16,12 @@ public let filterFields: [String] = [
     "labels", "assignees", "project", "reminders", "created_by"
 ]
 
+/// Fields the filter accepts but does not suggest: Vikunja's snake_case spellings and its API-only fields.
+public let otherFilterFields: Set<String> = [
+    "due_date", "start_date", "end_date", "done_at", "percent_done", "project_id", "createdBy", "created_by_id",
+    "id", "title", "description", "repeat_after", "hex_color", "position", "bucket_id", "index"
+]
+
 private let wordOperators: Set<String> = ["in", "like", "not"]
 
 /// Position-tracking lexer for the Vikunja filter syntax, used to colour the filter editor. Separate from the
@@ -100,7 +106,7 @@ private struct HighlightLexer {
             push(cursor, .operator)
             fieldPosition = false
         } else if fieldPosition {
-            push(cursor, filterFields.contains(text) ? .field : .unknown)
+            push(cursor, filterFields.contains(text) || otherFilterFields.contains(text) ? .field : .unknown)
             fieldPosition = false
         } else {
             push(cursor, .value)

@@ -46,8 +46,36 @@ private let fieldColumns: [String: String] = [
     "endDate": "t.end_date",
     "doneAt": "t.done_at",
     "created": "t.created_at",
-    "updated": "t.updated_at"
+    "updated": "t.updated_at",
+    // Filterable on Vikunja's API, though its web client does not offer them.
+    "id": "t.server_id",
+    "title": "t.title",
+    "description": "t.description",
+    "repeatAfter": "t.repeat_after",
+    "createdById": "t.created_by_id",
+    "position": "t.position",
+    // The number after the identifier's prefix ("PROJ-42" or "#42").
+    "index": "CAST(substr(t.identifier, length(rtrim(t.identifier, '0123456789')) + 1) AS INTEGER)"
 ]
+
+/// Vikunja stores and runs filters with snake_case names (`due_date`); its web client shows camelCase (`dueDate`).
+/// Both spellings work here, as on the server.
+func canonicalFilterField(_ field: String) -> String {
+    switch field {
+    case "due_date": "dueDate"
+    case "start_date": "startDate"
+    case "end_date": "endDate"
+    case "done_at": "doneAt"
+    case "percent_done": "percentDone"
+    case "repeat_after": "repeatAfter"
+    case "created_by_id": "createdById"
+    case "hex_color": "hexColor"
+    case "bucket_id": "bucketId"
+    case "project_id": "project"
+    case "createdBy": "created_by"
+    default: field
+    }
+}
 
 private struct FilterSQL {
     var clauses: [String] = []
@@ -84,21 +112,26 @@ private func compileNode(_ node: FilterNode, includeNulls: Bool, into sql: inout
 }
 
 private func compileClause(_ clause: FilterClause, includeNulls: Bool, into sql: inout FilterSQL) throws {
-    if let column = fieldColumns[clause.field] {
+    let field = canonicalFilterField(clause.field)
+    if let column = fieldColumns[field] {
         compileScalar(clause, column: column, includeNulls: includeNulls, into: &sql)
         return
     }
-    switch clause.field {
+    switch field {
     case "reminders":
         compileReminders(clause, into: &sql)
     case "assignees":
         compileMembership(clause, subquery: assigneesSubquery, into: &sql)
     case "labels":
-        compileMembership(clause, subquery: labelsSubquery, into: &sql)
+        compileLabels(clause, into: &sql)
     case "project":
         compileProject(clause, into: &sql)
-    case "created_by", "createdBy":
+    case "created_by":
         compileCreatedBy(clause, into: &sql)
+    case "hexColor":
+        compileHexColor(clause, into: &sql)
+    case "bucketId":
+        compileBucket(clause, into: &sql)
     default:
         throw FilterCompileError.unknownField(clause.field)
     }
@@ -146,7 +179,15 @@ private func placeholders(_ count: Int) -> String {
 // MARK: - Clause kinds
 
 private func compileScalar(_ clause: FilterClause, column: String, includeNulls: Bool, into sql: inout FilterSQL) {
-    let params = sqlParams(clause.value)
+    var params = sqlParams(clause.value)
+    // Vikunja's `like` matches anywhere in the text.
+    if clause.comparison == .like {
+        params = params.map { param in
+            if case .text(let text) = param { return .text("%\(text)%") }
+            if case .integer(let number) = param { return .text("%\(number)%") }
+            return param
+        }
+    }
     let sqlOp = clause.comparison.sqlOperator
     if clause.comparison.isList {
         let expression = "\(column) \(sqlOp) (\(placeholders(params.count)))"
@@ -176,8 +217,79 @@ private func compileReminders(_ clause: FilterClause, into sql: inout FilterSQL)
 }
 
 private let assigneesSubquery = "SELECT 1 FROM task_assignees ta WHERE ta.task_local_id = t.local_id AND ta.username"
-private let labelsSubquery = "SELECT 1 FROM task_labels tl JOIN labels l ON l.local_id = tl.label_local_id "
-    + "WHERE tl.task_local_id = t.local_id AND l.title"
+private let labelsBase = "SELECT 1 FROM task_labels tl JOIN labels l ON l.local_id = tl.label_local_id "
+    + "WHERE tl.task_local_id = t.local_id AND tl.deleted = 0 AND"
+
+/// Vikunja's web client saves labels as ids (`labels in 3, 5`); typed queries use titles. Numbers match the
+/// label's server id, text its title.
+private func labelMatch(_ param: FilterParam) -> String {
+    if case .text = param { return "l.title = ?" }
+    return "l.server_id = ?"
+}
+
+private func compileLabels(_ clause: FilterClause, into sql: inout FilterSQL) {
+    let params = splitListParams(sqlParams(clause.value))
+    guard !params.isEmpty else { return }
+    let any = "EXISTS (\(labelsBase) (\(params.map(labelMatch).joined(separator: " OR "))))"
+    switch clause.comparison {
+    case .inList, .equal:
+        sql.clauses.append(any)
+    case .notInList, .notEqual:
+        sql.clauses.append("NOT " + any)
+    default:
+        return
+    }
+    sql.params += params
+}
+
+/// A quoted list (`in 'a, b'`) arrives as one string: split it, and turn numeric items into numbers.
+private func splitListParams(_ params: [FilterParam]) -> [FilterParam] {
+    params.flatMap { param -> [FilterParam] in
+        guard case .text(let text) = param, text.contains(",") else { return [param] }
+        return text.split(separator: ",").map { piece in
+            let item = piece.trimmingCharacters(in: .whitespaces)
+            return Int(item).map(FilterParam.integer) ?? .text(item)
+        }
+    }
+}
+
+/// Colours are stored without `#`, in any case.
+private func compileHexColor(_ clause: FilterClause, into sql: inout FilterSQL) {
+    let params = sqlParams(clause.value).compactMap { param -> FilterParam? in
+        if case .text(let text) = param { return .text(text.replacingOccurrences(of: "#", with: "").lowercased()) }
+        if case .integer(let number) = param { return .text(String(number)) }
+        return nil
+    }
+    let column = "lower(replace(coalesce(t.hex_color, ''), '#', ''))"
+    switch clause.comparison {
+    case .inList, .notInList:
+        sql.clauses.append("\(column) \(clause.comparison.sqlOperator) (\(placeholders(params.count)))")
+        sql.params += params
+    case .equal, .notEqual:
+        guard let first = params.first else { return }
+        sql.clauses.append("\(column) \(clause.comparison.rawValue) ?")
+        sql.params.append(first)
+    default:
+        return
+    }
+}
+
+/// `bucket_id`: the Kanban column a task is in, by the column's server id.
+private func compileBucket(_ clause: FilterClause, into sql: inout FilterSQL) {
+    let params = splitListParams(sqlParams(clause.value))
+    guard !params.isEmpty else { return }
+    let any = "EXISTS (SELECT 1 FROM task_buckets tb JOIN buckets b ON b.local_id = tb.bucket_local_id "
+        + "WHERE tb.task_local_id = t.local_id AND b.server_id IN (\(placeholders(params.count))))"
+    switch clause.comparison {
+    case .inList, .equal:
+        sql.clauses.append(any)
+    case .notInList, .notEqual:
+        sql.clauses.append("NOT " + any)
+    default:
+        return
+    }
+    sql.params += params
+}
 
 /// `in`, `not in`, `=` and `!=` against a (NOT) EXISTS subquery that ends in a column to compare.
 private func compileMembership(_ clause: FilterClause, subquery: String, into sql: inout FilterSQL) {

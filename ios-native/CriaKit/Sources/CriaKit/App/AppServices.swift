@@ -246,7 +246,8 @@ public final class AppServices: Sendable {
 
     private func savedFilterBody(_ title: String, _ description: String, _ query: String, _ includeNulls: Bool) -> JSONBody {
         let filters: JSONBody = [
-            "filter": .string(query.trimmingCharacters(in: .whitespacesAndNewlines)),
+            // Vikunja validates field names and label ids, so the typed form is converted first.
+            "filter": .string(FilterText.forApi(query.trimmingCharacters(in: .whitespacesAndNewlines), names: store.filterNames())),
             "filter_include_nulls": .bool(includeNulls)
         ]
         var body: JSONBody = ["title": .string(title.trimmingCharacters(in: .whitespacesAndNewlines)), "filters": .object(filters)]

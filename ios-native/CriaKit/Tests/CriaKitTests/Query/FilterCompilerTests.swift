@@ -90,7 +90,7 @@ final class FilterCompilerTests: XCTestCase {
         let labels = try compile("labels in urgent, home")
         XCTAssertEqual(labels.whereClause, """
             EXISTS (SELECT 1 FROM task_labels tl JOIN labels l ON l.local_id = tl.label_local_id \
-            WHERE tl.task_local_id = t.local_id AND l.title IN (?, ?))
+            WHERE tl.task_local_id = t.local_id AND tl.deleted = 0 AND (l.title = ? OR l.title = ?))
             """)
         XCTAssertEqual(labels.params, [.text("urgent"), .text("home")])
 

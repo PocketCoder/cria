@@ -79,7 +79,7 @@ struct FilterEditorSheet: View {
         guard let existing else { return }
         title = existing.title
         details = existing.description ?? ""
-        query = existing.filterQuery
+        query = FilterText.fromApi(existing.filterQuery, names: services.store.filterNames())
         includeNulls = existing.filterIncludeNulls
     }
 
