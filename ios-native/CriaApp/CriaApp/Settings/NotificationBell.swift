@@ -19,6 +19,8 @@ final class NotificationInbox {
     func refresh(_ services: AppServices) async {
         guard let items = try? await services.api.notifications() else { return }
         apply(items)
+        // New comments show as unread dots now, not at the next task pull.
+        _ = try? services.store.applyUnread(from: items)
     }
 
     /// Reads now, then every `NotificationPolling.interval`, until the calling task is cancelled.
