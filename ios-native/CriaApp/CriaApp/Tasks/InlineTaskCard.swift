@@ -7,10 +7,35 @@ import SwiftUI
 @MainActor @Observable
 final class InlineTaskState {
     var id: String?
+    /// Where the open card is on screen, and whose card that is, for closing on a tap outside it.
+    @ObservationIgnored var cardFrame: CGRect = .zero
+    @ObservationIgnored var cardId: String?
 
     /// Opens the row, or closes it when it is already the open one.
     func toggle(_ localId: String) {
         id = id == localId ? nil : localId
+    }
+
+    /// A tap at `point` (global coordinates) outside the open card closes it. A tap on another row may open that one
+    /// first; then the card is no longer the open one and this leaves it be.
+    func tapped(at point: CGPoint) {
+        guard let open = id, open == cardId, !cardFrame.contains(point) else { return }
+        withAnimation(.snappy(duration: 0.25)) { id = nil }
+    }
+}
+
+/// Closes the open task card when the list is tapped anywhere outside it.
+struct CloseInlineCardOnOutsideTap: ViewModifier {
+    @Environment(\.inlineTaskState) private var inline
+
+    func body(content: Content) -> some View {
+        if let inline {
+            content.simultaneousGesture(
+                SpatialTapGesture(coordinateSpace: .global).onEnded { inline.tapped(at: $0.location) }
+            )
+        } else {
+            content
+        }
     }
 }
 
@@ -85,6 +110,10 @@ struct InlineTaskCard: View {
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border), lineWidth: 1)
         }
         .shadow(color: Color.black.opacity(0.08), radius: 14, y: 6)
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { frame in
+            inline?.cardFrame = frame
+            inline?.cardId = task.localId
+        })
         .popover(item: $editing) { field in dateSheet(field) }
         .errorHaptic(failure)
         .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {

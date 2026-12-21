@@ -53,6 +53,7 @@ struct TaskRowLink: View {
             }
         }
         .sensoryFeedback(.success, trigger: completions)
+        .criaTaskListRow()
         #if os(macOS)
         // Undo (the toast or ⌘Z) reopened a task this screen kept struck through: let the row show it open again.
         .onChange(of: item.task.done) { _, done in

@@ -98,6 +98,7 @@ struct TaskListView: View {
                         onReset: { display.update { $0.filters = DisplayFilters() } },
                         onShowCompleted: { display.update { $0.showCompleted = true } }
                     )
+                    .criaTaskListRow()
                 }
             }
         }

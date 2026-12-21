@@ -326,13 +326,22 @@ extension View {
     func criaTaskList() -> some View {
         #if os(macOS)
         criaSurface()
+            .modifier(CloseInlineCardOnOutsideTap())
         #else
         listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Color(.background))
-            .listRowBackground(Color(.background))
-            .listRowSeparator(.hidden)
+            // Row backgrounds and separators are set per row, so the rows read this (`criaTaskListRow()`); set on
+            // the list itself they are ignored and plain rows draw the system's black.
+            .environment(\.onTaskCanvas, true)
+            // A tap anywhere outside the open task card closes it.
+            .modifier(CloseInlineCardOnOutsideTap())
         #endif
+    }
+
+    /// A row of a `criaTaskList()`: the canvas behind it and no separator. Elsewhere (a form's cells) it is unchanged.
+    func criaTaskListRow() -> some View {
+        modifier(TaskCanvasRow())
     }
 
     /// FAB pinned bottom-trailing, above the tab bar. For list screens only (not Search or task detail). The extra

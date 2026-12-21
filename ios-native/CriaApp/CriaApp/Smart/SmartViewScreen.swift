@@ -145,7 +145,7 @@ struct SmartViewScreen: View {
             #endif
             if showsTodayEmpty { TodayEmptyView(services: services) }
             if showsFirstSync, let firstSync {
-                Section { FirstSyncNotice(gate: firstSync, services: services) }
+                Section { FirstSyncNotice(gate: firstSync, services: services).criaTaskListRow() }
             }
             // Every group shown is on or after the selected day, so an empty selected day comes first. The Mac lists
             // every day of the week instead, each with its New Task row.
@@ -160,6 +160,7 @@ struct SmartViewScreen: View {
                     DisplayNoMatchesRow(
                         hasFilters: true, onReset: { display.update { $0.filters = DisplayFilters() } }, onShowCompleted: {}
                     )
+                    .criaTaskListRow()
                 }
             }
         }
@@ -244,6 +245,7 @@ extension SmartViewScreen {
                         #endif
                 }
                 .accessibilityHint("Adds a task on this day")
+                .criaTaskListRow()
             } header: {
                 Text(selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
             }
@@ -255,6 +257,7 @@ extension SmartViewScreen {
             Section {
                 WeekStrip(selected: $selectedDay, busyDays: Set(displayed.map(\.key)))
                     .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                    .criaTaskListRow()
             } header: {
                 subtitleText
             }
