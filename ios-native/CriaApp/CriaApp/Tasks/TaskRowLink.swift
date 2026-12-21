@@ -17,8 +17,10 @@ struct TaskRowLink: View {
     /// Nil on screens that do not offer multi-select (Search).
     @Environment(TaskSelection.self) private var selection: TaskSelection?
     @Environment(\.preferences) private var preferences
-    /// Set by the Mac shell: a tap selects the task for the detail column instead of pushing it.
+    /// Set by the Mac shell: opens the task in the floating inspector (All details) instead of pushing it.
     @Environment(\.taskOpener) private var openTask
+    /// Design system v2: a tap opens the row in place as a card. Nil inside a sheet, where the row opens as before.
+    @Environment(\.inlineTaskState) private var inline
     @State private var failure: String?
     @State private var scheduling = false
     /// Counts completions made from a swipe or the menu; the ring plays its own haptic for a tap.
@@ -45,7 +47,7 @@ struct TaskRowLink: View {
     var body: some View {
         Group {
             if let selection, selection.isActive {
-                selectableRow(selection)
+                TaskSelectableRow(item: item, showProject: showProject, tree: tree, selection: selection)
             } else {
                 openableRow
             }
@@ -75,24 +77,6 @@ struct TaskRowLink: View {
         } message: {
             Text(failure ?? "")
         }
-    }
-
-    private func selectableRow(_ selection: TaskSelection) -> some View {
-        let picked = selection.contains(item.task.localId)
-        return Button { selection.toggle(item.task.localId) } label: {
-            HStack(spacing: 10) {
-                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(picked ? Color(.primary) : Color(.mutedForeground))
-                    .accessibilityHidden(true)
-                TaskRowView(item: item, showProject: showProject, tree: tree) {}
-                    .allowsHitTesting(false)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .macPointer()
-        .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
     private var openableRow: some View {
@@ -137,7 +121,18 @@ struct TaskRowLink: View {
     }
 
     @ViewBuilder private var rowLink: some View {
-        if let openTask {
+        if let inline, !renaming {
+            if inline.id == item.task.localId {
+                InlineTaskCard(services: services, item: item, showProject: showProject, tree: tree, completing: showsCompleting) {
+                    toggle()
+                }
+            } else {
+                openButton { id in withAnimation(.snappy(duration: 0.25)) { inline.toggle(id) } }
+                    #if os(macOS)
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { startRename() })
+                    #endif
+            }
+        } else if let openTask {
             #if os(macOS)
             if renaming {
                 // No button around the field, so clicks in it place the caret rather than open the task.

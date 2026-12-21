@@ -13,6 +13,8 @@ struct MacShellView: View {
     @State private var undoCenter = UndoCenter()
     @State private var inbox = NotificationInbox()
     @State private var firstSync = FirstSyncGate()
+    /// Design system v2: the task open as a card in its list; ⌘I opens it in the floating inspector.
+    @State private var inlineTask = InlineTaskState()
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no account, so no notifications to poll.
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
@@ -37,7 +39,14 @@ struct MacShellView: View {
                 .searchFocused($searchFocused)
                 .toolbar { MacToolbar(actions: actions, services: services) }
         }
-        .onExitCommand { actions.openTaskId = nil }
+        // Esc closes the inspector first, then the card in the list.
+        .onExitCommand {
+            if actions.openTaskId != nil {
+                actions.openTaskId = nil
+            } else {
+                withAnimation(.snappy(duration: 0.25)) { inlineTask.id = nil }
+            }
+        }
         .onChange(of: actions.searchRequest) { searchFocused = true }
         .background(HostWindowReader { keys.window = $0 })
         .onAppear { keys.install(actions: actions, services: services) }
@@ -49,8 +58,10 @@ struct MacShellView: View {
             navigation.state.setPath([], for: .browse)
             actions.openTaskId = nil
             actions.selectedTaskId = nil
+            inlineTask.id = nil
         }
         .environment(\.taskCloser, actions.closer)
+        .environment(\.inlineTaskState, inlineTask)
         .environment(navigation)
         .environment(undoCenter)
         .environment(inbox)
@@ -240,6 +251,8 @@ struct MacTaskInspector: View {
                     .dropDestination(for: URL.self) { urls, _ in attach(urls, to: id) }
             }
             .environment(\.taskOpener, actions.opener)
+            // Subtask rows in the inspector open there, not as cards inside it.
+            .environment(\.inlineTaskState, nil)
             .scrollContentBackground(.hidden)
             .background(MacTheme.inspector)
         }

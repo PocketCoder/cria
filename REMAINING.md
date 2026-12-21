@@ -37,7 +37,12 @@ The native iOS and Mac apps are at parity with the archived Tauri app (`archive/
 
 Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a flag icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00, `DueDates.eveningHour`). Compiled only in CI.
 
-Waiting on a choice (options board in the redesign mockups): how a task opens on iPhone and on the Mac, the iPhone add button, board card style, sidebar progress pies (needs per-project counts), When chips for start dates in rows, a Logbook, widget colours, and drag-to-insert for the add button.
+Chosen and coded (options board, December 2026): a task opens in place as a card on iPhone and the Mac
+(`InlineTaskCard`; All details, ⌘I, opens the full task: the floating inspector on the Mac, the pushed screen on iOS),
+a Liquid Glass plus on iOS 26, flat hairline board cards, sidebar progress pies (Mac), When chips for start dates in
+rows, and Cria colours in widgets. Kept: the Completed fold (no Logbook) and tap-only add (no drag to insert). Not built
+from the mockups: per-field popovers for reminders, repeat and assignees in the card (they are in All details), and
+progress pies in iOS Browse.
 
 ## Release / platform
 
@@ -47,7 +52,7 @@ Waiting on a choice (options board in the redesign mockups): how a task opens on
 ## Known limitations of what was built
 
 - Mac quiet redesign (2026-11-20): project icons sync through `frontend_settings.cria` and show on the Mac and in iOS
-  Browse only. The project ring has no progress fill. Upcoming has no month groups (it is week-scoped). No font
+  Browse only. Upcoming has no month groups (it is week-scoped). No font
   picker: the Mac UI sets SF sizes in place and only Onest Bold is bundled.
 - Archived projects: opening one only labels it read-only; edits are not blocked locally (the server rejects them).
 - Undo does not cover the relations-section done toggle.

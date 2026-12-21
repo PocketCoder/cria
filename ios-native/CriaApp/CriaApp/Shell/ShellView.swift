@@ -14,6 +14,8 @@ struct ShellView: View {
     @State private var undoCenter = UndoCenter()
     @State private var inbox = NotificationInbox()
     @State private var firstSync = FirstSyncGate()
+    /// Design system v2: the task open as a card in its list.
+    @State private var inlineTask = InlineTaskState()
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no account, so no notifications to poll.
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
@@ -47,6 +49,8 @@ struct ShellView: View {
             .environment(undoCenter)
             .environment(inbox)
             .environment(firstSync)
+            .environment(\.inlineTaskState, inlineTask)
+            .onChange(of: navigation.state.selected) { inlineTask.id = nil }
             .tint(Color(.primary))
             .onChange(of: pendingURL) { _, _ in openPendingURL() }
             .task {

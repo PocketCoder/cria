@@ -218,14 +218,24 @@ struct CriaFab: View {
         .padding(.bottom, 16)
     }
 
-    /// Fixed size, like a tab bar button: the large content viewer stands in for Dynamic Type.
-    private var face: some View {
-        Image(systemName: "plus")
+    /// Fixed size, like a tab bar button: the large content viewer stands in for Dynamic Type. Design system v2: on
+    /// iOS 26 the plus is floating chrome, so it is Liquid Glass tinted Llama purple, its own control apart from the
+    /// glass tab bar, with no drop shadow of its own. Earlier versions keep the filled circle.
+    @ViewBuilder private var face: some View {
+        let glyph = Image(systemName: "plus")
             .font(.system(size: 24, weight: .semibold))
             .frame(width: 60, height: 60)
             .foregroundStyle(Color(.primaryForeground))
-            .background(Color(.primary), in: Circle())
-            .shadow(color: Color(.primary).opacity(0.4), radius: 12, y: 6)
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            glyph.glassEffect(.regular.tint(Color(.primary)).interactive(), in: .circle)
+        } else {
+            glyph.background(Color(.primary), in: Circle())
+                .shadow(color: Color(.primary).opacity(0.4), radius: 12, y: 6)
+        }
+        #else
+        glyph.background(Color(.primary), in: Circle())
+        #endif
     }
 }
 

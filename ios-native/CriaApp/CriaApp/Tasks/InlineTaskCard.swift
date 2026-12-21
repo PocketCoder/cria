@@ -1,0 +1,266 @@
+import CriaKit
+import Observation
+import SwiftUI
+
+/// Design system v2: a task opens in place, as a card in its list, on iOS and the Mac alike. One card is open at a
+/// time per shell; a list row reads this to know whether it is the open one.
+@MainActor @Observable
+final class InlineTaskState {
+    var id: String?
+
+    /// Opens the row, or closes it when it is already the open one.
+    func toggle(_ localId: String) {
+        id = id == localId ? nil : localId
+    }
+}
+
+private struct InlineTaskStateKey: EnvironmentKey {
+    static var defaultValue: InlineTaskState? { nil }
+}
+
+extension EnvironmentValues {
+    /// Set by both shells. Nil (a row inside a sheet) keeps the old behaviour: the row pushes or opens the task.
+    var inlineTaskState: InlineTaskState? {
+        get { self[InlineTaskStateKey.self] }
+        set { self[InlineTaskStateKey.self] = newValue }
+    }
+}
+
+/// The open card: the row itself at the top (its ring still completes the task), the notes in the reading face, the
+/// When, Deadline and label chips, and a bar of quick fields. Each field opens on its own (a popover on the Mac, a
+/// sheet on iPhone); every other field is in All details (⌘I), the full task screen. Esc closes it on the Mac
+/// (`MacShellView`).
+struct InlineTaskCard: View {
+    let services: AppServices
+    let item: TaskListItem
+    var showProject = false
+    var tree = TaskRowTree()
+    var completing = false
+    let onToggleDone: () -> Void
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
+    @Environment(\.inlineTaskState) private var inline
+    /// The Mac's floating inspector; nil on iOS, where All details pushes the task screen.
+    @Environment(\.taskOpener) private var openTask
+    @Environment(NavigationModel.self) private var navigation: NavigationModel?
+    @Environment(\.dateDisplay) private var dateDisplay
+    @State private var editing: DateField?
+    @State private var failure: String?
+
+    private enum DateField: String, Identifiable {
+        case when, deadline
+        var id: String { rawValue }
+    }
+
+    private var task: TaskRecord { item.task }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Tapping the row again closes the card.
+            Button(action: onClose) {
+                TaskRowView(item: item, showProject: showProject, tree: tree, completing: completing, onToggle: onToggleDone)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Closes the task")
+            if let summary = item.summary {
+                Text(summary)
+                    .font(ReadingType.body)
+                    .foregroundStyle(Color(.foreground).opacity(0.85))
+                    .lineLimit(6)
+                    .padding(.leading, Self.contentInset)
+            }
+            chips.padding(.leading, Self.contentInset)
+            fieldBar.padding(.leading, Self.contentInset)
+        }
+        .padding(.horizontal, Self.padding)
+        .padding(.vertical, Self.padding - 2)
+        .background(Self.fill, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.08), radius: 14, y: 6)
+        .popover(item: $editing) { field in dateSheet(field) }
+        .errorHaptic(failure)
+        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(failure ?? "")
+        }
+    }
+
+    #if os(macOS)
+    private static let padding: CGFloat = 14
+    private static let contentInset: CGFloat = 26
+    private static let fill = MacTheme.card
+    #else
+    private static let padding: CGFloat = 14
+    private static let contentInset: CGFloat = Theme.checkTarget
+    private static let fill = Color(.cell)
+    #endif
+
+    /// When (marigold), Deadline (coral once today or past) and labels, each a button that edits it.
+    @ViewBuilder private var chips: some View {
+        let now = Date()
+        FlowChips {
+            Button { editing = .when } label: {
+                CriaChip(
+                    text: task.startDate.map { DueDates.label($0, now: now, display: dateDisplay) } ?? "When",
+                    systemImage: "star", tint: Color(.warningText)
+                )
+            }
+            .accessibilityLabel(task.startDate == nil ? "Set when" : "When, \(DueDates.label(task.startDate ?? "", now: now))")
+            Button { editing = .deadline } label: {
+                CriaChip(
+                    text: task.dueDate.map { DueDates.label($0, now: now, display: dateDisplay) } ?? "Deadline",
+                    systemImage: task.repeatAfter > 0 ? "repeat" : "flag",
+                    tint: task.dueDate.map { DueDates.isDeadlinePressing($0, now: now) } == true
+                        ? Color(.destructive) : Color(.mutedForeground)
+                )
+            }
+            .accessibilityLabel(task.dueDate == nil ? "Set deadline" : "Deadline, \(DueDates.label(task.dueDate ?? "", now: now))")
+            ForEach(item.labels.prefix(4), id: \.localId) { label in
+                CriaChip(text: label.title, systemImage: "tag", tint: Color(hexString: label.hexColor) ?? Color(.info))
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Star and priority in place; everything else (reminders, repeat, assignees, files, comments) in All details.
+    private var fieldBar: some View {
+        HStack(spacing: 4) {
+            fieldButton(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star") {
+                save(TaskPatch(isFavorite: !task.isFavorite))
+            }
+            Menu {
+                ForEach(TableCells.priorityNames.indices, id: \.self) { level in
+                    Button(TableCells.priorityNames[level]) { save(TaskPatch(priority: level)) }
+                }
+            } label: {
+                Image(systemName: task.priority > 0 ? "flag.fill" : "flag")
+                    .frame(width: Self.iconTarget, height: Self.iconTarget)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Priority")
+            Spacer(minLength: 0)
+            Button(action: onAllDetails) {
+                Label("All details", systemImage: "ellipsis.circle").labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.plain)
+            .font(Theme.chip)
+            .keyboardShortcut("i", modifiers: .command)
+        }
+        .foregroundStyle(Color(.mutedForeground))
+    }
+
+    #if os(macOS)
+    private static let iconTarget: CGFloat = 26
+    #else
+    private static let iconTarget: CGFloat = 36
+    #endif
+
+    private func fieldButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .frame(width: Self.iconTarget, height: Self.iconTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .macPointer()
+        .accessibilityLabel(title)
+    }
+
+    @ViewBuilder private func dateSheet(_ field: DateField) -> some View {
+        switch field {
+        case .when:
+            DateSheet(title: "When", iso: task.startDate) { iso, _ in
+                var patch = TaskPatch()
+                patch.startDate = iso
+                save(patch)
+            }
+        case .deadline:
+            DateSheet(
+                title: "Deadline", iso: task.dueDate,
+                repeatValue: RepeatValue(after: task.repeatAfter, mode: task.repeatMode)
+            ) { iso, chosen in
+                var patch = TaskPatch(dueDate: iso)
+                if let chosen, chosen != RepeatValue(after: task.repeatAfter, mode: task.repeatMode) {
+                    patch.repeatAfter = chosen.after
+                    patch.repeatMode = chosen.mode
+                }
+                save(patch)
+            }
+        }
+    }
+
+    private func onClose() {
+        withAnimation(.snappy(duration: 0.25)) { inline?.id = nil }
+    }
+
+    /// The full task: the Mac's floating inspector, or the task screen pushed on iOS.
+    private func onAllDetails() {
+        if let openTask {
+            openTask(task.localId)
+        } else {
+            navigation?.state.push(.task(task.localId))
+        }
+    }
+
+    private func save(_ patch: TaskPatch) {
+        do {
+            try undo.updateTask(services, localId: task.localId, patch: patch)
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
+    }
+}
+
+/// Chips that wrap onto a new line instead of truncating.
+private struct FlowChips: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let height = rows.last.map { $0.maxY } ?? 0
+        let width = rows.map(\.width).max() ?? 0
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = arrange(width: bounds.width, subviews: subviews)
+        for row in rows {
+            var cursor = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: cursor, y: bounds.minY + row.minY), proposal: ProposedViewSize(size))
+                cursor += size.width + spacing
+            }
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var minY: CGFloat = 0
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+        var maxY: CGFloat { minY + height }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = [Row()]
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            var row = rows[rows.count - 1]
+            if !row.indices.isEmpty, row.width + spacing + size.width > width {
+                rows.append(Row(minY: row.maxY + spacing))
+                row = rows[rows.count - 1]
+            }
+            row.width += (row.indices.isEmpty ? 0 : spacing) + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+            rows[rows.count - 1] = row
+        }
+        return rows.filter { !$0.indices.isEmpty }
+    }
+}
