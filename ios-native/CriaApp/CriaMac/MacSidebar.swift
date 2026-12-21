@@ -288,7 +288,10 @@ struct MacProjectDropTarget: ViewModifier {
                 if isTargeted {
                     RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                         .fill(Color(.primary).opacity(0.22))
-                        .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).strokeBorder(Color(.primary), lineWidth: 1.5))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                                .strokeBorder(Color(.primary), lineWidth: 1.5)
+                        )
                         .padding(.horizontal, -8)
                         .padding(.vertical, -7.5)
                 }

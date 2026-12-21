@@ -106,7 +106,10 @@ struct EditorFormattingBar: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .frame(minWidth: 40, minHeight: 40)
-                .background(isOn == true ? Color(.primary).opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
+                .background(
+                    isOn == true ? Color(.primary).opacity(0.15) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: Theme.controlRadius)
+                )
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn == true ? .isSelected : [])

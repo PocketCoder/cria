@@ -67,7 +67,10 @@ struct MacEditorToolbar: View {
         let base = Button(action: action) {
             Image(systemName: symbol)
                 .frame(width: 26, height: 24)
-                .background(isOn == true ? Color(.primary).opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
+                .background(
+                    isOn == true ? Color(.primary).opacity(0.18) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: Theme.controlRadius)
+                )
         }
         .buttonStyle(.plain)
         .macPointer()

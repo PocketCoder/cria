@@ -97,7 +97,9 @@ struct TaskListWidgetView: View {
     private var message: String? {
         if !entry.signedIn { return "Sign in to Cria to see your tasks." }
         if snapshot.isMissing {
-            return entry.source == .inbox ? "Open Cria once to find your inbox." : "This list is no longer in Cria. Edit the widget to choose another."
+            return entry.source == .inbox
+                ? "Open Cria once to find your inbox."
+                : "This list is no longer in Cria. Edit the widget to choose another."
         }
         return snapshot.entries.isEmpty ? entry.source.emptyText : nil
     }

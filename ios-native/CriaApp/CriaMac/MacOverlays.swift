@@ -47,7 +47,9 @@ struct MacOverlays: ViewModifier {
     }
 
     private var shortcuts: some View {
-        let shape = UnevenRoundedRectangle(bottomLeadingRadius: Theme.cardRadius, bottomTrailingRadius: Theme.cardRadius, style: .continuous)
+        let shape = UnevenRoundedRectangle(
+            bottomLeadingRadius: Theme.cardRadius, bottomTrailingRadius: Theme.cardRadius, style: .continuous
+        )
         return ZStack(alignment: .top) {
             if actions.showingShortcuts {
                 Color.black.opacity(0.12)

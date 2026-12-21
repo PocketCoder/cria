@@ -92,7 +92,7 @@ private struct BotDetailView: View {
             Form {
                 Section {
                     LabeledContent("Username", value: bot.username)
-                    Toggle("Active", isOn: Binding(get: { !bot.isDisabled }, set: { on in Task { await setActive(on) } }))
+                    Toggle("Active", isOn: Binding(get: { !bot.isDisabled }, set: { isOn in Task { await setActive(isOn) } }))
                 } footer: {
                     if let errorMessage { Text(errorMessage).foregroundStyle(Color(.destructive)) }
                 }

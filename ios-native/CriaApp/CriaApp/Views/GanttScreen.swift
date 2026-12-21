@@ -333,7 +333,8 @@ struct GanttBar: View {
                 RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).strokeBorder(tint.opacity(0.55), lineWidth: 1)
             }
         #else
-        RoundedRectangle(cornerRadius: Theme.controlRadius).fill((Color(hexString: place.color) ?? Color(.primary)).opacity(place.isPlaceholder ? 0.35 : 0.9))
+        RoundedRectangle(cornerRadius: Theme.controlRadius)
+            .fill((Color(hexString: place.color) ?? Color(.primary)).opacity(place.isPlaceholder ? 0.35 : 0.9))
         #endif
     }
 
