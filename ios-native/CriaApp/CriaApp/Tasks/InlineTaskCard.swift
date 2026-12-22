@@ -101,8 +101,12 @@ struct InlineTaskCard: View {
         }
         // Opening the card shows the comment count and composer, so it counts as reading the task.
         .task(id: task.localId) { services.markTaskRead(localId: task.localId) }
-        .padding(.horizontal, Self.padding)
-        .padding(.vertical, Self.padding - 2)
+        // The header sits exactly where the list row put its ring and title, so opening the card does not move the
+        // title: the top and leading padding are the row's own.
+        .padding(.top, Self.rowTop)
+        .padding(.leading, Self.rowLeading)
+        .padding(.trailing, Self.padding)
+        .padding(.bottom, Self.padding - 2)
         .background(Self.fill, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border), lineWidth: 1)
@@ -123,11 +127,21 @@ struct InlineTaskCard: View {
     /// The ring completes the task, the title edits in place, and only the chevron closes the card (or a tap outside
     /// it, or on its row in the list).
     private var header: some View {
-        HStack(alignment: .center, spacing: Theme.checkGap) {
+        HStack(alignment: Self.headerAlignment, spacing: Self.headerGap) {
             PriorityCheck(priority: task.priority, isDone: task.done || completing, action: onToggleDone)
+                #if os(macOS)
+                // As in the Mac row: the 24pt target overhangs the 18pt title line without adding height.
+                .padding(.vertical, -3)
+                #endif
             TextField("Title", text: $title)
                 .textFieldStyle(.plain)
-                .font(Theme.rowTitle)
+                .font(Self.titleFont)
+                #if os(macOS)
+                .frame(minHeight: 18)
+                .alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
+                #else
+                .padding(.top, Theme.rowTitleTop)
+                #endif
                 .strikethrough(task.done || completing)
                 .foregroundStyle(task.done || completing ? Color(.mutedForeground) : Color(.foreground))
                 .focused($titleFocused)
@@ -142,6 +156,10 @@ struct InlineTaskCard: View {
                     .foregroundStyle(Color(.mutedForeground))
                     .frame(width: Self.iconTarget, height: Self.iconTarget)
                     .contentShape(Rectangle())
+                    #if os(macOS)
+                    .padding(.vertical, -4)
+                    .alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
+                    #endif
             }
             .buttonStyle(.plain)
             .macPointer()
@@ -163,10 +181,22 @@ struct InlineTaskCard: View {
     private static let padding: CGFloat = 14
     private static let contentInset: CGFloat = 26
     private static let fill = MacTheme.card
+    // The Mac row (`TaskRowView.macBody`): 8 above, 9 before the ring, 7 between ring and title, SF 13.
+    private static let rowTop: CGFloat = 8
+    private static let rowLeading: CGFloat = 9
+    private static let headerGap: CGFloat = 7
+    private static let headerAlignment = VerticalAlignment.rowTitleMid
+    private static let titleFont = Font.system(size: 13)
     #else
     private static let padding: CGFloat = 14
     private static let contentInset: CGFloat = Theme.checkTarget
     private static let fill = Color(.cell)
+    // The iOS row: the ring's 44pt target at the top-left of the row, the title 10 down beside it.
+    private static let rowTop: CGFloat = 0
+    private static let rowLeading: CGFloat = 0
+    private static let headerGap: CGFloat = Theme.checkGap
+    private static let headerAlignment = VerticalAlignment.top
+    private static let titleFont = Theme.rowTitle
     #endif
 
     /// When (marigold), Deadline (coral once today or past) and labels, each a button that edits it.
