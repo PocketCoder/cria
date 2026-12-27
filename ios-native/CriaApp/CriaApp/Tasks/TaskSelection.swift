@@ -60,7 +60,7 @@ private struct TaskSelectionHost: ViewModifier {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if selection.isActive {
                     SelectionBar(count: selection.count, actions: actions)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .slideTransition()
                 }
             }
             #else
@@ -80,7 +80,8 @@ private struct TaskSelectionHost: ViewModifier {
                 "Delete \(selection.count) tasks?", isPresented: $confirmingDelete, titleVisibility: .visible
             ) {
                 Button("Delete \(selection.count) tasks", role: .destructive) {
-                    perform { $0.bulkDelete($1, undoWindow: UndoCenter.window) }
+                    let window = UndoCenter.window
+                    perform { $0.bulkDelete($1, undoWindow: window) }
                 }
             }
             .sensoryFeedback(.success, trigger: completions)

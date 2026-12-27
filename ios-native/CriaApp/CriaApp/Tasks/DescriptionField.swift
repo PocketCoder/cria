@@ -116,7 +116,7 @@ struct DescriptionField: View {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(Theme.caption)
                     .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
+                    .criaHitTarget(drawn: 32, keepsLayout: true)
             }
             .buttonStyle(.borderless)
             .macPointer()

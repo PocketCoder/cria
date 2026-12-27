@@ -19,12 +19,19 @@ final class UndoCenter {
 
     /// Seconds the toast stays up (3.2 on the Mac, from its design). The outbox waits longer so Undo never races
     /// the push.
-    #if os(macOS)
-    static let visible: Double = 3.2
-    #else
-    static let visible: Double = 5
+    static var visible: Double {
+        #if os(macOS)
+        3.2
+        #else
+        needsLonger ? 20 : 5
+        #endif
+    }
+    static var window: TimeInterval { visible + 4 }
+
+    #if os(iOS)
+    /// Reaching the toast takes longer with VoiceOver or Switch Control.
+    private static var needsLonger: Bool { UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning }
     #endif
-    static let window: TimeInterval = 7
 
     /// Steps kept for Undo and ⌘Z, newest last.
     static let depth = 10
@@ -42,6 +49,8 @@ final class UndoCenter {
 
     /// Whether there is anything for ⌘Z to take back.
     var canUndo: Bool { !history.isEmpty }
+    /// What the next undo takes back, e.g. "Task completed", for menus that offer it after the toast has gone.
+    var nextMessage: String? { history.last?.message }
 
     func attach(_ services: AppServices) {
         self.services = services
@@ -82,6 +91,10 @@ final class UndoCenter {
         if history.count > Self.depth { history.removeFirst(history.count - Self.depth) }
         dismissTask?.cancel()
         dismissTask = Task { [weak self] in
+            // After the focus change that the action itself causes, which would cut the announcement off.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            PlatformApp.announce("\(next.message). Undo is available.")
             try? await Task.sleep(for: .seconds(Self.visible))
             guard !Task.isCancelled, self?.offer == next else { return }
             self?.offer = nil
@@ -96,12 +109,14 @@ final class UndoCenter {
         do {
             if try services.store.undo(last.step) {
                 restores += 1
+                PlatformApp.announce("Undone")
             } else {
                 failure = "Too late to undo: the delete was already sent."
             }
         } catch {
             failure = ErrorMessage.text(for: error)
         }
+        if let failure { PlatformApp.announce(failure) }
     }
 
     func dismiss() {
@@ -214,10 +229,6 @@ struct UndoToast: View {
 }
 
 private struct ToastChrome: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var entrance: AnyTransition { reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity) }
-
     func body(content: Content) -> some View {
         #if os(macOS)
         // The Mac pill: 36pt of glass, 20pt above the bottom of the content column.
@@ -229,7 +240,7 @@ private struct ToastChrome: ViewModifier {
             .fixedSize()
             .floatingGlass()
             .padding(.bottom, 20)
-            .transition(entrance)
+            .slideTransition()
         #else
         content
             .font(.subheadline)
@@ -239,7 +250,7 @@ private struct ToastChrome: ViewModifier {
             .padding(.horizontal, 16)
             // Measured from the tab bar (the toast sits inside the tab), so it clears the + button's circle.
             .padding(.bottom, CriaFab.clearance)
-            .transition(entrance)
+            .slideTransition()
         #endif
     }
 }

@@ -27,16 +27,22 @@ extension Color {
     }
 
     private static func makeThemed(_ token: ThemeToken) -> Color {
-        let pair = token.pair
         #if canImport(UIKit)
         return Color(uiColor: UIColor { traits in
-            let rgb = (traits.userInterfaceStyle == .dark ? pair.dark : pair.light).rgb
+            let rgb = token.spec(
+                isDark: traits.userInterfaceStyle == .dark, highContrast: traits.accessibilityContrast == .high
+            ).rgb
             return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         })
         #else
         return Color(nsColor: NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let rgb = (isDark ? pair.dark : pair.light).rgb
+            let match = appearance.bestMatch(from: [
+                .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua
+            ])
+            let rgb = token.spec(
+                isDark: match == .darkAqua || match == .accessibilityHighContrastDarkAqua,
+                highContrast: match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
+            ).rgb
             return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         })
         #endif
@@ -116,6 +122,8 @@ enum Theme {
     #if os(macOS)
     /// The web's 18px check in a pointer-sized target; touch keeps the larger ring and the 44pt target.
     static let checkSize: CGFloat = 18
+    /// The least a tappable control may measure; the pointer needs no minimum.
+    static let touchTarget: CGFloat = 0
     static let checkTarget: CGFloat = 24
     /// Space between a task row's ring and its title; the 44pt touch target already leaves a margin on iOS.
     static let checkGap: CGFloat = 8
@@ -128,6 +136,8 @@ enum Theme {
     static let cardRingTop: CGFloat = 7
     #else
     static let checkSize: CGFloat = 24
+    /// The least a tappable control may measure (Apple's 44pt).
+    static let touchTarget: CGFloat = 44
     static let checkTarget: CGFloat = 44
     static let checkGap: CGFloat = 0
     static let rowTitleTop: CGFloat = 10

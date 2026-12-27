@@ -69,6 +69,7 @@ struct InlineReminderMenu: View {
     private func add(_ input: ReminderInput) {
         do {
             try services.store.addReminder(taskLocalId: task.localId, input)
+            Task { await NotificationPermission.askForReminder() }
         } catch {
             onFailure(ErrorMessage.text(for: error))
         }

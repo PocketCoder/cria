@@ -1,7 +1,6 @@
 import CoreSpotlight
 import CriaKit
 import Foundation
-import os
 import WidgetKit
 
 /// Things that follow data changes: past reminders are cleared, the Today widget reloads and Spotlight re-indexes open
@@ -32,7 +31,7 @@ enum SyncSideEffects {
     /// Local edits and announced pulls, a little after the last one so a burst reloads once.
     private static func afterTaskChanges(_ store: CriaStore) async {
         var pending: Task<Void, Never>?
-        // The delayed refresh is a task of its own, so sign-out has to stop it here.
+        // The delayed refresh is a task of its own, so ending this one (sign-out) has to stop it too.
         defer { pending?.cancel() }
         for await kind in store.bus.subscribe() where kind == .tasks {
             pending?.cancel()
@@ -45,47 +44,81 @@ enum SyncSideEffects {
 
     static func refresh(_ store: CriaStore) async {
         WidgetCenter.shared.reloadAllTimelines()
-        await SpotlightIndexer.reindex(store: store)
+        await SpotlightIndexer.shared.reindex(store: store)
     }
 }
 
-/// Open tasks in system search. Tapping a result arrives as a `cria://task/{localId}` link.
-enum SpotlightIndexer {
-    static let domain = "io.cria.app.tasks"
-    private static let limit = 500
-    /// What was last indexed. Syncs and task changes both ask for a re-index; when nothing differs, skip the delete
-    /// and re-add of up to 500 items.
-    private static let lastFingerprint = OSAllocatedUnfairLock<Int?>(initialState: nil)
+/// Open tasks in system search. Tapping a result arrives as a `cria://task/{localId}` link. An actor, because a sync
+/// ending and a local edit can both ask for a re-index at the same moment.
+actor SpotlightIndexer {
+    static let shared = SpotlightIndexer()
 
-    /// Removes every indexed task, e.g. on sign-out.
-    static func clear() async {
-        guard CSSearchableIndex.isIndexingAvailable() else { return }
-        lastFingerprint.withLock { $0 = nil }
-        try? await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [domain])
+    private static let domain = "io.cria.app.tasks"
+    private static let limit = 500
+
+    private struct Entry: Hashable, Sendable {
+        let localId: String
+        let title: String
+        /// The due day as shown under the title. A full date, since "Today" would be wrong by tomorrow.
+        let due: String?
     }
 
-    /// Does nothing once signed out: a refresh already under way must not put the old account's titles back.
-    static func reindex(store: CriaStore) async {
-        guard CSSearchableIndex.isIndexingAvailable(), SignedInFlag.isSignedIn(),
-              let tasks = try? store.tasks(matching: TaskQuery(includeDone: false)) else { return }
-        let fingerprint = tasks.prefix(limit).map { "\($0.localId)|\($0.title)|\($0.dueDate ?? "")" }.joined().hashValue
-        if fingerprint == lastFingerprint.withLock({ $0 }) { return }
-        let items = tasks.prefix(limit).map { task -> CSSearchableItem in
+    /// What was last indexed. When nothing differs, skip the delete and re-add of up to 500 items.
+    private var lastIndexed: [Entry]?
+    /// The store to index next. A request made during a pass waits here, so passes never overlap.
+    private var pending: CriaStore?
+    private var isIndexing = false
+
+    /// Removes every indexed task, e.g. on sign-out.
+    func clear() async {
+        lastIndexed = nil
+        pending = nil
+        try? await Self.replaceItems(with: [])
+    }
+
+    func reindex(store: CriaStore) async {
+        pending = store
+        guard !isIndexing else { return }
+        isIndexing = true
+        defer { isIndexing = false }
+        while let next = pending {
+            pending = nil
+            await index(next)
+        }
+    }
+
+    private func index(_ store: CriaStore) async {
+        guard SignedInFlag.isSignedIn(), let tasks = try? store.tasks(matching: TaskQuery(includeDone: false)) else { return }
+        let entries = tasks.prefix(Self.limit).map { task in
+            Entry(localId: task.localId, title: task.title, due: task.dueDate.flatMap(Self.dayText))
+        }
+        guard entries != lastIndexed else { return }
+        do {
+            try await Self.replaceItems(with: entries)
+            lastIndexed = entries
+        } catch {
+            // Not remembered, so the next sync or edit tries again.
+            lastIndexed = nil
+        }
+        // Signed out while the items were being written: the previous account's titles must not stay in search.
+        if !SignedInFlag.isSignedIn() { await clear() }
+    }
+
+    /// The due day in the device's time zone (an all-day date keeps its own day).
+    private static func dayText(_ iso: String) -> String? {
+        DueDates.calendarDate(iso)?.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    private static func replaceItems(with entries: [Entry]) async throws {
+        guard CSSearchableIndex.isIndexingAvailable() else { return }
+        let items = entries.map { entry -> CSSearchableItem in
             let attributes = CSSearchableItemAttributeSet(contentType: .text)
-            attributes.title = task.title
-            attributes.contentDescription = task.dueDate.map { "Due \($0.prefix(10))" }
-            return CSSearchableItem(uniqueIdentifier: task.localId, domainIdentifier: domain, attributeSet: attributes)
+            attributes.title = entry.title
+            attributes.contentDescription = entry.due.map { "Due \($0)" }
+            return CSSearchableItem(uniqueIdentifier: entry.localId, domainIdentifier: domain, attributeSet: attributes)
         }
         let index = CSSearchableIndex.default()
-        do {
-            try await index.deleteSearchableItems(withDomainIdentifiers: [domain])
-            try await index.indexSearchableItems(Array(items))
-            // Only once it is in, so a failed pass is tried again at the next refresh.
-            lastFingerprint.withLock { $0 = fingerprint }
-        } catch {
-            lastFingerprint.withLock { $0 = nil }
-        }
-        // Signed out while indexing: `clear()` may have run before these items landed.
-        if !SignedInFlag.isSignedIn() { await clear() }
+        try await index.deleteSearchableItems(withDomainIdentifiers: [domain])
+        if !items.isEmpty { try await index.indexSearchableItems(items) }
     }
 }

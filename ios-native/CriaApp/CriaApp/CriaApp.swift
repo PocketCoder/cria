@@ -109,7 +109,14 @@ struct RootView: View {
                 .task { await SyncSideEffects.run(services: services) }
                 .task { await AppIconBadge.run(store: services.store) }
             } else if let error = model.startupError {
-                Text(error).padding()
+                ContentUnavailableView {
+                    Label("Cria could not open your tasks", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Try again") { Task { await model.retryStartup() } }
+                        .buttonStyle(.borderedProminent)
+                }
             } else {
                 ProgressView()
             }

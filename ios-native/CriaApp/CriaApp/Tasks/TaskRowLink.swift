@@ -332,7 +332,7 @@ extension TaskRowLink {
             #if os(macOS)
             recent?.forget(localId)
             #endif
-            withAnimation { completing = false }
+            withMotion { completing = false }
             return
         }
         completing = true
@@ -351,7 +351,7 @@ extension TaskRowLink {
                 #if os(macOS)
                 recent?.forget(localId)
                 #endif
-                withAnimation { completing = false }
+                withMotion { completing = false }
             }
         }
     }

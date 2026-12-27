@@ -34,7 +34,7 @@ enum QuickAddPreview {
         case .text: return nil
         case .date, .deadline, .duration: return Color(.foreground)
         case .priority: return Color(.warningText)
-        case .label: return Color(.info)
+        case .label: return Color(.infoText)
         case .assignee: return Color(.primary)
         case .project: return Color(.primary)
         case .recurrence: return Color(.mutedForeground)
@@ -54,6 +54,7 @@ struct QuickAddButton: ViewModifier {
     let services: AppServices
     var contextProjectId: String?
     @State private var sheet: AddSheet?
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
     /// Nil on screens without multi-select. While selecting, the bulk actions own the bottom of the screen.
     @Environment(TaskSelection.self) private var selection: TaskSelection?
     private var aiStatus: AIStatus { AIStatus.shared }
@@ -96,6 +97,10 @@ struct QuickAddButton: ViewModifier {
             })
         }
         items.append(FabMenuItem(title: "List from photo", systemImage: "camera") { sheet = .photo })
+        // Undo once the toast has faded: the iPhone has no ⌘Z.
+        if let undo, let message = undo.nextMessage {
+            items.append(FabMenuItem(title: "Undo: \(message)", systemImage: "arrow.uturn.backward") { undo.undo() })
+        }
         return items
     }
 

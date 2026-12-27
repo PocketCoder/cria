@@ -13,6 +13,7 @@ struct IOSCommandPalette: View {
         case savedFilter(Int)
         case task(String)
         case newTask
+        case undo
         case ramble
         case photo
         case settings
@@ -20,6 +21,8 @@ struct IOSCommandPalette: View {
 
     let services: AppServices
     let onChoose: (Choice) -> Void
+    /// What Undo would take back; nil hides the row.
+    var undoMessage: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dateDisplay) private var dateDisplay
     @State private var query = ""
@@ -103,6 +106,11 @@ struct IOSCommandPalette: View {
             )
         }
         result.append(PaletteEntry(id: "cmd.task", title: "New task", group: .commands, detail: "⌘N", symbol: "plus"))
+        if let undoMessage {
+            result.append(PaletteEntry(
+                id: "cmd.undo", title: "Undo", group: .commands, detail: undoMessage, symbol: "arrow.uturn.backward"
+            ))
+        }
         if AIStatus.shared.isOfferable {
             result.append(PaletteEntry(id: "cmd.ramble", title: "Ramble to tasks", group: .commands, symbol: "waveform"))
         }
@@ -158,6 +166,7 @@ struct IOSCommandPalette: View {
         let id = entry.id
         switch id {
         case "cmd.task": return .newTask
+        case "cmd.undo": return .undo
         case "cmd.ramble": return .ramble
         case "cmd.photo": return .photo
         case "cmd.settings": return .settings

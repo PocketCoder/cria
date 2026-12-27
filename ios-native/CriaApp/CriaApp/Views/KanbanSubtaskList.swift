@@ -50,7 +50,7 @@ struct KanbanSubtaskList: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Color(.mutedForeground))
-            .frame(minHeight: 36)
+            .frame(minHeight: max(36, Theme.touchTarget))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

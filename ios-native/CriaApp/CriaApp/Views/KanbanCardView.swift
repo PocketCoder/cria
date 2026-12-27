@@ -41,6 +41,7 @@ struct KanbanCardView: View {
     var isExpanded: Binding<Bool> = .constant(false)
     @State private var quickRequest: TaskQuickRequest?
     @State private var failure: String?
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
     #if os(macOS)
     /// Design v2 board: cards take the card radius.
@@ -229,7 +230,6 @@ struct KanbanCardView: View {
         return parts.joined(separator: ", ")
     }
 
-    /// Priority shows as a chip from High up; lower ones are already the ring's colour.
     /// A done card's title is struck through on iOS; the Mac greys it with the filled ring alone, which reads calmer
     /// in a column of done cards.
     #if os(macOS)
@@ -240,7 +240,7 @@ struct KanbanCardView: View {
     private static let strikesDone = true
     #endif
 
-    private var showsPriority: Bool { task.priority >= 3 && !task.done }
+    private var showsPriority: Bool { PriorityChip.shows(task, differentiates: differentiates) }
     private var showsDue: Bool { task.dueDate != nil && !task.done }
     private var showsWhen: Bool { task.startDate != nil && !task.done }
     private var hasChips: Bool { showsWhen || showsDue || showsPriority || !labels.isEmpty || !assignees.isEmpty }
@@ -265,12 +265,7 @@ struct KanbanCardView: View {
                 tint: DueDates.isDeadlinePressing(due, now: Date()) ? Color(.destructive) : Color(.mutedForeground)
             )
         }
-        if showsPriority, let name = TableCells.priorityName(task.priority) {
-            CriaChip(
-                text: name, systemImage: TaskSymbol.priority,
-                tint: ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground)
-            )
-        }
+        if showsPriority { PriorityChip(priority: task.priority) }
         ForEach(labels.prefix(2), id: \.localId) { label in
             CriaChip(
                 text: label.title, systemImage: "tag",
