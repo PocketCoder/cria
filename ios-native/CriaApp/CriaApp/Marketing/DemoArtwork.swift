@@ -103,7 +103,7 @@ enum DemoArtwork {
         block(context, CGRect(x: 1070, y: 84, width: 220, height: 8), 0xfef3c7, radius: 4, alpha: 0.5)
         let walls = [0xfef3c7, 0xffffff, 0xfbcfe8, 0xfde68a, 0xdbeafe, 0xffffff, 0xfecaca, 0xfef3c7]
         for row in 0..<3 {
-            for (index, _) in walls.enumerated() {
+            for index in walls.indices {
                 let wall = walls[(index + row * 3) % walls.count]
                 let left = CGFloat(index) * 118 - CGFloat(row) * 46
                 // The street climbs to the left, and nearer rows stand lower.
