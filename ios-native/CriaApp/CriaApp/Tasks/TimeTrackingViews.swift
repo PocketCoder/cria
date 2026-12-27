@@ -17,7 +17,7 @@ struct TaskTimerButton: View {
                         RunningClock(entry: entry).font(Theme.chip.monospacedDigit())
                     }
                     .padding(.horizontal, 8)
-                    .frame(height: size)
+                    .frame(height: max(size, Theme.touchTarget))
                     .foregroundStyle(Color(.primary))
                     .contentShape(Rectangle())
                 }
@@ -27,7 +27,7 @@ struct TaskTimerButton: View {
             } else {
                 Button { Task { await tracker.start(task, services: services) } } label: {
                     Image(systemName: "timer")
-                        .frame(width: size, height: size)
+                        .frame(width: size, height: max(size, Theme.touchTarget))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -80,6 +80,8 @@ struct TimeEntriesSection: View {
     @State private var model = TaskTimeEntries()
     @State private var failure: String?
     @State private var editing: EntryEdit?
+    /// The entry waiting for a yes: the server deletes it at once, so there is no undo.
+    @State private var deleting: TimeEntry?
     private var tracker: TimeTracker { TimeTracker.shared }
 
     /// The sheet's subject: an entry to edit, or nil to add one.
@@ -97,7 +99,7 @@ struct TimeEntriesSection: View {
                             .font(Theme.rowTitle)
                     }
                     Spacer()
-                    TaskTimerButton(services: services, task: task, size: 28)
+                    TaskTimerButton(services: services, task: task, size: max(28, Theme.touchTarget))
                 }
                 Button("Add Time", systemImage: "plus") { editing = EntryEdit(entry: nil) }
                     .disabled(task.serverId == nil)
@@ -107,12 +109,12 @@ struct TimeEntriesSection: View {
                         .accessibilityHint("Edits this entry")
                         .contextMenu {
                             Button("Edit Entry", systemImage: "pencil") { editing = EntryEdit(entry: entry) }
-                            Button("Delete Entry", systemImage: "trash", role: .destructive) { delete(entry) }
+                            Button("Delete Entry", systemImage: "trash", role: .destructive) { deleting = entry }
                                 .disabled(entry.isRunning)
                         }
                         .swipeActions(edge: .trailing) {
                             if !entry.isRunning {
-                                Button("Delete", systemImage: "trash") { delete(entry) }.tint(Color(.destructive))
+                                Button("Delete", systemImage: "trash") { deleting = entry }.tint(Color(.destructive))
                             }
                         }
                 }
@@ -124,6 +126,15 @@ struct TimeEntriesSection: View {
                         Task { await tracker.entriesChanged(services) }
                     }
                 }
+            }
+            .alert(
+                "Delete this time entry?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                presenting: deleting
+            ) { entry in
+                Button("Delete", role: .destructive) { delete(entry) }
+                Button("Cancel", role: .cancel) {}
+            } message: { entry in
+                Text("\(TimeTotals.short(entry.duration())) will be removed. This cannot be undone.")
             }
             .alert("Could not delete", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -189,6 +200,7 @@ struct RunningTimerBar: View {
                     Image(systemName: "stop.fill").font(.system(size: 13))
                         .frame(width: 32, height: 32)
                         .background(Color(.primary).opacity(0.12), in: Circle())
+                        .criaHitTarget(drawn: 32, keepsLayout: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Stop timer")

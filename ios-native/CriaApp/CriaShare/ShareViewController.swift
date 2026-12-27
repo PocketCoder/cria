@@ -12,10 +12,14 @@ final class ShareViewController: UIViewController {
         view.backgroundColor = .systemBackground
         label.text = "Adding to Cria…"
         label.textAlignment = .center
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
         label.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(label)
         NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            label.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            label.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
             label.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         ])
     }
@@ -51,13 +55,15 @@ final class ShareViewController: UIViewController {
             CrossProcessSignal.post()
             finish("Added to Cria.", success: true)
         } catch {
-            finish("Could not save: \(error.localizedDescription)", success: false)
+            finish("Could not save: \(ErrorMessage.text(for: error))", success: false)
         }
     }
 
     private func finish(_ message: String, success: Bool) {
         label.text = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + (success ? 0.6 : 1.8)) {
+        UIAccessibility.post(notification: .announcement, argument: message)
+        // A failure stays long enough to read.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (success ? 0.6 : 4)) {
             if success {
                 self.extensionContext?.completeRequest(returningItems: nil)
             } else {
