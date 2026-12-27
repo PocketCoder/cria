@@ -44,6 +44,8 @@ final class GanttRowsTests: XCTestCase {
     func testMonthsFitMoreThanWeeksAndWeeksMoreThanDays() {
         let widths = GanttZoom.allCases.map { $0.dayWidth(wideDays: false) }
         XCTAssertEqual(widths, widths.sorted(by: >))
+        // At least 1,800 points at every zoom.
+        XCTAssertTrue(GanttZoom.allCases.allSatisfy { Double($0.minimumDays) * $0.dayWidth(wideDays: false) >= 1_800 })
         XCTAssertFalse(GanttZoom.days.isWeekly)
         XCTAssertTrue(GanttZoom.months.isWeekly)
     }

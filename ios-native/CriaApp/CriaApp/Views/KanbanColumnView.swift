@@ -188,6 +188,7 @@ struct KanbanColumnView: View {
                 moveTargets: columns.filter { $0.bucket.localId != column.bucket.localId },
                 onMove: { target in onMoveTo(task.localId, target) },
                 onDelete: { delete(task) },
+                onDragStart: { onDragStart(task.localId) },
                 onSubtask: { place($0) },
                 subtasks: plan.subtasks,
                 parentTitle: plan.parentTitle ?? subtaskInfo.parentTitles[task.localId],
@@ -195,14 +196,6 @@ struct KanbanColumnView: View {
                 progress: subtaskInfo.progress[task.localId],
                 subtaskPointers: pointers(for: plan, homes: homes), isExpanded: open
             )
-            // onDrag (not draggable) so the board hears the drag begin and puts up its page-turning edges. The preview
-            // is the card lifted with a slight tilt.
-            .onDrag {
-                onDragStart(task.localId)
-                return NSItemProvider(object: KanbanPayload.make(task.localId) as NSString)
-            } preview: {
-                KanbanDragPreview(title: task.title)
-            }
         }
     }
 

@@ -254,8 +254,13 @@ extension GanttChart {
     /// Month names on the first line; day numbers (or week starts) on the second, today in a filled accent pill.
     private func drawHeader(_ context: inout GraphicsContext) {
         for month in GanttGeometry.monthGroups(low: range.low, totalDays: range.totalDays, dayWidth: dayWidth) {
-            let label = Text(month.label).font(Theme.caption.weight(.semibold)).foregroundStyle(Color(.foreground))
-            context.draw(label, at: CGPoint(x: month.left + 8, y: 12), anchor: .leading)
+            // A month cut short at the chart's start has no room for its full name, or any.
+            guard month.width >= 40 else { continue }
+            let name = month.width < 130 ? String(month.label.prefix(3)) : month.label
+            let label = Text(name).font(Theme.caption.weight(.semibold)).foregroundStyle(Color(.foreground))
+            // The month in view keeps its name on screen as its days scroll.
+            let pinned = min(viewport.minX, month.left + max(month.width - 130, 0))
+            context.draw(label, at: CGPoint(x: max(month.left, pinned) + 8, y: 12), anchor: .leading)
         }
         for tick in ticks {
             let isToday = tick.day == range.today

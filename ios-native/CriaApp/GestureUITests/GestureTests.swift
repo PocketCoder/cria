@@ -35,12 +35,19 @@ final class GestureTests: XCTestCase {
         sleep(2); shot("board-after-tab")
         XCTAssertTrue(item("Doing, 3 tasks").exists, "moved by tab")
     }
+    func testBoardQuickDragToTab() {
+        launch("board")
+        point(item("Alpha")).press(forDuration: 0.45, thenDragTo: point(item("Doing, 2 tasks")), withVelocity: 400, thenHoldForDuration: 0.2)
+        sleep(2); shot("board-after-quick-tab")
+        XCTAssertTrue(item("Doing, 3 tasks").exists, "moved by tab, short hold")
+    }
     func testBoardDragToEdgeTurns() {
         launch("board")
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
         point(item("Alpha")).press(forDuration: 0.8, thenDragTo: edge, withVelocity: 250, thenHoldForDuration: 1.9)
         sleep(1); shot("board-after-edge")
-        XCTAssertFalse(item("Bravo").isHittable, "board turned")
+        XCTAssertFalse(app.buttons["Duplicate"].exists, "menu closed")
+        XCTAssertFalse(item("To do, 3 tasks").isSelected, "board turned")
         XCTAssertTrue(item("To do, 3 tasks").exists)
     }
     func testBoardReorder() {

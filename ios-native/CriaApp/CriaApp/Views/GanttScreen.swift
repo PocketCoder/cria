@@ -55,7 +55,7 @@ struct GanttScreen: View {
     }
     private var filters: GanttFilters { GanttFilters.from(stored: filtersText) }
     /// The range the tasks alone would give. A date range chosen in the filters replaces it.
-    private var automaticRange: GanttDayRange { shown.dayRange(today: today) }
+    private var automaticRange: GanttDayRange { shown.dayRange(today: today, minimumDays: zoom.minimumDays) }
     private var range: GanttDayRange { filters.range(automatic: automaticRange) }
     private var storedDatedNodes: [GanttNode] {
         filters.visible(GanttTree.visible(shown.nodes, collapsed: [], showDateless: false), in: range)

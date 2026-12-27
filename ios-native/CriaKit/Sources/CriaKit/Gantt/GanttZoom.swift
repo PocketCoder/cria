@@ -21,6 +21,15 @@ public enum GanttZoom: String, CaseIterable, Sendable {
         }
     }
 
+    /// The least the chart covers, so it fills the screen however narrow its days are.
+    public var minimumDays: Int {
+        switch self {
+        case .days: 42
+        case .weeks: 120
+        case .months: 400
+        }
+    }
+
     /// Whether the header numbers the first day of each week rather than every day.
     public var isWeekly: Bool { self != .days }
 }

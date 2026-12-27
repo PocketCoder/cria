@@ -21,6 +21,8 @@ struct KanbanCardView: View {
     var onMove: (KanbanColumn) -> Void = { _ in }
     /// Deletes the card with an Undo toast; nil on a read-only board.
     var onDelete: (() -> Void)?
+    /// Told when the card is picked up; nil on a read-only board, whose cards stay put.
+    var onDragStart: (() -> Void)?
     /// Told about a subtask added from the card's menu, so the board can put it in this column.
     var onSubtask: (TaskRecord) -> Void = { _ in }
     /// Subtasks in this card's column, listed inside the card instead of as cards of their own.
@@ -102,7 +104,9 @@ struct KanbanCardView: View {
         }
         #endif
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
-        // Press and hold (a right-click on the Mac); keep moving after the hold and the card drags instead.
+        // Drag inside, menu outside, on the same view: with the drag further out than the menu, iOS opened the menu and
+        // the card never moved. Press and hold opens the menu, and moving from there drags the card.
+        .modifier(KanbanCardDrag(task: task, onStart: onDragStart))
         .contextMenu {
             TaskQuickActions(
                 services: services, target: TaskQuickTarget(task), columns: moveTargets, onMove: onMove, onDelete: onDelete,

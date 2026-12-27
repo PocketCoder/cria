@@ -107,18 +107,14 @@ struct MacKanbanLanes: View {
         })
     }
 
-    @ViewBuilder private func card(_ task: TaskRecord, in column: KanbanColumn) -> some View {
-        let view = KanbanCardView(
+    private func card(_ task: TaskRecord, in column: KanbanColumn) -> some View {
+        KanbanCardView(
             services: services, task: task, labels: labels[task.localId] ?? [],
             assignees: assignees[task.localId] ?? [],
             moveTargets: readOnly ? [] : columns.filter { $0.bucket.localId != column.bucket.localId },
             onMove: { onMove(task.localId, $0) },
+            onDragStart: readOnly ? nil : {},
             progress: subtaskInfo.progress[task.localId]
         )
-        if readOnly {
-            view
-        } else {
-            view.onDrag { NSItemProvider(object: KanbanPayload.make(task.localId) as NSString) }
-        }
     }
 }
