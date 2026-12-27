@@ -40,8 +40,8 @@ Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMA
 ## Native Swift iOS app (`ios-native/`)
 
 `CriaKit/` is a Swift package with all logic (data, API, sync, parsers) and `swift test` coverage; `CriaApp/` is the
-SwiftUI app, generated with XcodeGen. CI ([ci.yml](.github/workflows/ci.yml)) runs `swiftlint lint --strict`,
-`swift test` and a simulator build; pushes to `dev` build an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
+SwiftUI app, generated with XcodeGen, with a small unit-test target of its own (`CriaAppTests/`). CI ([ci.yml](.github/workflows/ci.yml)) runs `swiftlint lint --strict`,
+`swift test`, a simulator build and the app tests; pushes to `dev` build an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
 job attaches it to the rolling `nightly` release (which also holds the Mac build) and writes the SideStore source
 (`sidestore.json`). Tagged releases attach the `.ipa` and the Mac app (release.yml `build-ios`, `build-mac`).
 
