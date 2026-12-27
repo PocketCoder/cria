@@ -324,6 +324,15 @@ extension KanbanCardView {
         macProgress != nil || hasChips || task.repeatAfter > 0 || hasNotes || commentCount > 0
     }
 
+    @ViewBuilder private var whenSignal: some View {
+        if showsWhen, let start = task.startDate {
+            MacSignal(
+                systemImage: TaskSymbol.when, text: DueDates.label(start, now: Date(), display: dateDisplay),
+                tint: MacTheme.marigold
+            )
+        }
+    }
+
     /// The Mac card's line: the same quiet glyphs as a Mac row (`MacSignal`), in the same order.
     @ViewBuilder private func macSignals(hasNotes: Bool) -> some View {
         Group {
@@ -349,12 +358,7 @@ extension KanbanCardView {
                     .help(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks")
                 }
             }
-            if showsWhen, let start = task.startDate {
-                MacSignal(
-                    systemImage: TaskSymbol.when, text: DueDates.label(start, now: Date(), display: dateDisplay),
-                    tint: MacTheme.marigold
-                )
-            }
+            whenSignal
             if showsDue, let due = task.dueDate {
                 MacSignal(
                     systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay),
