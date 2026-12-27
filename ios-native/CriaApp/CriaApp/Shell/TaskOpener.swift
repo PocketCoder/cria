@@ -53,7 +53,7 @@ private struct TaskOrderPublisher: ViewModifier {
             content
                 .onChange(of: ids, initial: true) { _, ids in state?.visibleIds = ids }
                 .onChange(of: state?.focusedId) { _, id in
-                    if let id { withAnimation(.snappy(duration: 0.2)) { proxy.scrollTo(id) } }
+                    if let id { withMotion(.snappy(duration: 0.2)) { proxy.scrollTo(id) } }
                 }
         }
     }

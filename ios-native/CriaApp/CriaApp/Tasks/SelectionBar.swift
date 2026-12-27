@@ -1,15 +1,107 @@
 import CriaKit
 import SwiftUI
 
-/// The bulk action bar shown while selecting: Complete, Schedule, Defer, Move, Priority and Delete.
-struct SelectionBar: View {
-    let count: Int
+/// What the bulk action buttons do, for the iOS toolbar and the Mac bar alike.
+struct SelectionActions {
     let onComplete: () -> Void
-    let onSchedule: () -> Void
+    let onDeadline: () -> Void
     let onDefer: (DeferPreset) -> Void
     let onMove: () -> Void
     let onPriority: (Int) -> Void
     let onDelete: () -> Void
+}
+
+/// The choices in the Defer menu.
+private struct DeferChoices: View {
+    let onDefer: (DeferPreset) -> Void
+
+    var body: some View {
+        ForEach(DeferPreset.allCases, id: \.self) { preset in
+            Button(preset.title) { onDefer(preset) }
+        }
+    }
+}
+
+/// The choices in the Priority menu, highest first.
+private struct PriorityChoices: View {
+    let onPriority: (Int) -> Void
+
+    var body: some View {
+        ForEach([5, 4, 3, 2, 1, 0], id: \.self) { priority in
+            Button(priority == 0 ? "No priority" : TableCells.priorityNames[priority]) { onPriority(priority) }
+        }
+    }
+}
+
+#if os(iOS)
+/// The bulk actions while selecting, as the system's bottom toolbar (glass on iOS 26), with the count in the title.
+/// Icon buttons: the system gives them VoiceOver names and the large content viewer at accessibility text sizes.
+struct SelectionToolbar: ToolbarContent {
+    let count: Int
+    let actions: SelectionActions
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Text(count == 0 ? "Select tasks" : "\(count) selected").font(Theme.headline)
+        }
+        if #available(iOS 26, *) {
+            ToolbarItemGroup(placement: .bottomBar) {
+                complete
+                deadline
+                deferMenu
+                move
+                priorityMenu
+            }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) { delete }
+        } else {
+            ToolbarItemGroup(placement: .bottomBar) {
+                complete
+                Spacer()
+                deadline
+                Spacer()
+                deferMenu
+                Spacer()
+                move
+                Spacer()
+                priorityMenu
+                Spacer()
+                delete
+            }
+        }
+    }
+
+    private var complete: some View {
+        Button("Complete", systemImage: "checkmark.circle", action: actions.onComplete).disabled(count == 0)
+    }
+
+    private var deadline: some View {
+        Button("Deadline", systemImage: "flag", action: actions.onDeadline).disabled(count == 0)
+    }
+
+    private var deferMenu: some View {
+        Menu("Defer", systemImage: "clock.arrow.circlepath") { DeferChoices(onDefer: actions.onDefer) }.disabled(count == 0)
+    }
+
+    private var move: some View {
+        Button("Move", systemImage: "folder", action: actions.onMove).disabled(count == 0)
+    }
+
+    private var priorityMenu: some View {
+        Menu("Priority", systemImage: TaskSymbol.priority) { PriorityChoices(onPriority: actions.onPriority) }.disabled(count == 0)
+    }
+
+    private var delete: some View {
+        Button("Delete", systemImage: "trash", role: .destructive, action: actions.onDelete)
+            .tint(Color(.destructive))
+            .disabled(count == 0)
+    }
+}
+#else
+/// The Mac's bulk action bar, shown under the list while selecting.
+struct SelectionBar: View {
+    let count: Int
+    let actions: SelectionActions
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,32 +109,20 @@ struct SelectionBar: View {
                 .font(Theme.footnote.weight(.medium))
                 .foregroundStyle(Color(.mutedForeground))
                 .padding(.top, 6)
-            actions
+            buttons
         }
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
     }
 
-    private var actions: some View {
+    private var buttons: some View {
         HStack(spacing: 0) {
-            Button(action: onComplete) { barLabel("Complete", "checkmark.circle") }
-            Button(action: onSchedule) { barLabel("Schedule", "calendar") }
-            Menu {
-                ForEach(DeferPreset.allCases, id: \.self) { preset in
-                    Button(preset.title) { onDefer(preset) }
-                }
-            } label: {
-                barLabel("Defer", "clock.arrow.circlepath")
-            }
-            Button(action: onMove) { barLabel("Move", "folder") }
-            Menu {
-                ForEach([5, 4, 3, 2, 1, 0], id: \.self) { priority in
-                    Button(priority == 0 ? "No priority" : TableCells.priorityNames[priority]) { onPriority(priority) }
-                }
-            } label: {
-                barLabel("Priority", "flag")
-            }
-            Button(role: .destructive, action: onDelete) { barLabel("Delete", "trash") }
+            Button(action: actions.onComplete) { barLabel("Complete", "checkmark.circle") }
+            Button(action: actions.onDeadline) { barLabel("Deadline", "flag") }
+            Menu { DeferChoices(onDefer: actions.onDefer) } label: { barLabel("Defer", "clock.arrow.circlepath") }
+            Button(action: actions.onMove) { barLabel("Move", "folder") }
+            Menu { PriorityChoices(onPriority: actions.onPriority) } label: { barLabel("Priority", TaskSymbol.priority) }
+            Button(role: .destructive, action: actions.onDelete) { barLabel("Delete", "trash") }
                 .tint(Color(.destructive))
         }
         .buttonStyle(.plain)
@@ -62,6 +142,7 @@ struct SelectionBar: View {
         .accessibilityElement(children: .combine)
     }
 }
+#endif
 
 /// A project to move the selected tasks to.
 struct BulkMoveSheet: View {

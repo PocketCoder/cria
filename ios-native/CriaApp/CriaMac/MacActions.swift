@@ -53,6 +53,8 @@ final class MacActions {
     var query = ""
     /// Bumped by Go > Search (⌘F); the shell focuses the toolbar field for each new value.
     var searchRequest = 0
+    /// Why a key or Task menu command could not be carried out, for the shell's alert.
+    var failure: String?
 
     init() {
         opener = { [weak self] id in self?.openTask(id) }

@@ -15,7 +15,7 @@ struct TableStyledCell: View {
         switch column {
         case .startDate:
             if let start = task.startDate {
-                Label(DueDates.label(start, now: now, display: dateDisplay), systemImage: "star")
+                Label(DueDates.label(start, now: now, display: dateDisplay), systemImage: TaskSymbol.when)
                     .labelStyle(TableIconLabel())
                     .foregroundStyle(Color(.warningText))
                     .accessibilityLabel("When: \(DueDates.label(start, now: now))")

@@ -104,6 +104,9 @@ final class AIPromptsTests: XCTestCase {
         XCTAssertTrue(AIPrompts.errorMessage("unavailable: appleIntelligenceNotEnabled").contains("Turn on Apple Intelligence"))
         XCTAssertTrue(AIPrompts.errorMessage("unsupportedOS").contains("iOS 26"))
         XCTAssertEqual(AIPrompts.errorMessage("cancelled"), "Cancelled.")
-        XCTAssertEqual(AIPrompts.errorMessage("boom"), "The on-device model couldn\u{2019}t do that: boom")
+        // An unknown error's raw description must not reach the screen.
+        let unknown = AIPrompts.errorMessage("GenerationError(code: 7, context: boom)")
+        XCTAssertTrue(unknown.hasPrefix("The on-device model couldn\u{2019}t do that."))
+        XCTAssertFalse(unknown.contains("boom"))
     }
 }

@@ -104,14 +104,6 @@ final class UndoCenter {
         }
     }
 
-    /// Shows why an action failed, for screens with nowhere of their own to say so. The last step can still be undone
-    /// with ⌘Z; only its toast makes way.
-    func report(_ message: String) {
-        offer = nil
-        dismissTask?.cancel()
-        failure = message
-    }
-
     func dismiss() {
         offer = nil
         failure = nil
@@ -125,25 +117,6 @@ extension Notification.Name {
 }
 
 extension Optional where Wrapped == UndoCenter {
-    /// Runs an action and shows its error in the toast. False when it failed. For the shell's own content only: a
-    /// sheet covers the toast, so a sheet shows its errors itself.
-    @MainActor @discardableResult
-    func attempt(_ action: () throws -> Void) -> Bool {
-        do {
-            try action()
-            return true
-        } catch {
-            self?.report(ErrorMessage.text(for: error))
-            return false
-        }
-    }
-
-    /// Ticks or unticks a task, with an undo toast.
-    @MainActor @discardableResult
-    func toggleDone(_ services: AppServices, _ task: TaskRecord) -> Bool {
-        attempt { try updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done)) }
-    }
-
     /// Updates a task with an undo toast when the shell provides one (a row in a sheet may have none).
     @MainActor
     func updateTask(_ services: AppServices, localId: String, patch: TaskPatch, message: String? = nil) throws {
@@ -202,7 +175,7 @@ extension Optional where Wrapped == UndoCenter {
     }
 }
 
-/// The toast, shown above the tab bar.
+/// The toast: over the content column on the Mac; on iOS above the tab bar, the running timer and the + button.
 struct UndoToast: View {
     let center: UndoCenter
 
@@ -241,6 +214,10 @@ struct UndoToast: View {
 }
 
 private struct ToastChrome: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var entrance: AnyTransition { reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity) }
+
     func body(content: Content) -> some View {
         #if os(macOS)
         // The Mac pill: 36pt of glass, 20pt above the bottom of the content column.
@@ -250,38 +227,24 @@ private struct ToastChrome: ViewModifier {
             .padding(.trailing, 5)
             .frame(height: 36)
             .fixedSize()
-            .modifier(MacGlassPill())
+            .floatingGlass()
             .padding(.bottom, 20)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(entrance)
         #else
         content
             .font(.subheadline)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(.regularMaterial, in: Capsule())
-            .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+            .floatingGlass()
             .padding(.horizontal, 16)
-            .padding(.bottom, 72)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            // Measured from the tab bar (the toast sits inside the tab), so it clears the + button's circle.
+            .padding(.bottom, CriaFab.clearance)
+            .transition(entrance)
         #endif
     }
 }
 
 #if os(macOS)
-/// System glass on macOS 26; before it, a material capsule with a hairline and soft shadow.
-private struct MacGlassPill: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
-            content.glassEffect(.regular, in: Capsule())
-        } else {
-            content
-                .background(.regularMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(Color(.border), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.1), radius: 8, y: 4)
-        }
-    }
-}
-
 /// The toast's Undo: a 26pt capsule, primary at 13% with Semibold primary text.
 private struct MacUndoButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -293,7 +256,7 @@ private struct MacUndoButtonStyle: ButtonStyle {
             .background(Color(.primary).opacity(configuration.isPressed ? 0.22 : 0.13), in: Capsule())
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.timingCurve(0.34, 1.56, 0.64, 1, duration: 0.18), value: configuration.isPressed)
+            .motion(.timingCurve(0.34, 1.56, 0.64, 1, duration: 0.18), value: configuration.isPressed)
     }
 }
 #endif

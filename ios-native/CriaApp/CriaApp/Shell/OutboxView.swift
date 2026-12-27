@@ -35,7 +35,7 @@ struct OutboxView: View {
             if !live.value.failed.isEmpty { failedSection }
         }
         .overlay {
-            if live.value.waiting.isEmpty && live.value.failed.isEmpty {
+            if live.hasLoaded && live.value.waiting.isEmpty && live.value.failed.isEmpty {
                 ContentUnavailableView("Everything's synced", systemImage: "checkmark.circle",
                                        description: Text("Nothing is waiting to sync."))
             }
@@ -71,11 +71,7 @@ struct OutboxView: View {
         } message: {
             Text("They will not be sent to the server. The items on this device stay as they are.")
         }
-        .alert("Couldn\u{2019}t change the queue", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert("Couldn\u{2019}t change the queue", message: $failure)
         .task { await live.run() }
     }
 

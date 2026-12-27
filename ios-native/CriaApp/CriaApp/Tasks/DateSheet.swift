@@ -121,7 +121,7 @@ struct DateSheet: View {
 
     @ViewBuilder private var timeRows: some View {
         Button {
-            withAnimation(.snappy) {
+            withMotion(.snappy) {
                 editingTime.toggle()
                 if editingTime && time == nil { time = Self.nine }
             }
@@ -144,7 +144,7 @@ struct DateSheet: View {
                 .labelsHidden()
                 .frame(maxWidth: .infinity)
             Button("Remove time", role: .destructive) {
-                withAnimation(.snappy) {
+                withMotion(.snappy) {
                     time = nil
                     editingTime = false
                 }

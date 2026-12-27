@@ -35,6 +35,7 @@ struct KanbanCardView: View {
     /// same-column ones when the Mac card's count is opened.
     var subtaskPointers: [KanbanSubtaskPointer] = []
     var isExpanded: Binding<Bool> = .constant(false)
+    @State private var failure: String?
 
     #if os(macOS)
     /// Design v2 board: cards take the card radius.
@@ -72,7 +73,7 @@ struct KanbanCardView: View {
             header
             if !subtasks.isEmpty {
                 // The Mac card's subtask count opens the list, so the list draws no count of its own there.
-                KanbanSubtaskList(services: services, subtasks: subtasks, isExpanded: isExpanded, showsHeader: !Self.isMac)
+                KanbanSubtaskList(subtasks: subtasks, isExpanded: isExpanded, showsHeader: !Self.isMac, onToggle: toggleDone)
             }
             #if os(macOS)
             if isExpanded.wrappedValue && !subtaskPointers.isEmpty {
@@ -112,6 +113,20 @@ struct KanbanCardView: View {
                 Button("Delete", systemImage: "trash", role: .destructive) { onDelete() }
             }
         }
+        .errorHaptic(failure)
+        .failureAlert(message: $failure)
+    }
+
+    /// Ticks or unticks the card's task or one of its subtasks. False when the change was refused (an archived
+    /// project, say), and the alert says why.
+    private func toggleDone(_ target: TaskRecord) -> Bool {
+        do {
+            try undo.updateTask(services, localId: target.localId, patch: TaskPatch(done: !target.done))
+            return true
+        } catch {
+            failure = ErrorMessage.text(for: error)
+            return false
+        }
     }
 
     @ViewBuilder private func openLink<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -127,7 +142,7 @@ struct KanbanCardView: View {
     private var header: some View {
         HStack(alignment: Self.headerAlignment, spacing: Theme.checkGap) {
             PriorityCheck(priority: task.priority, isDone: task.done, size: Self.ringSize) {
-                undo.toggleDone(services, task)
+                toggleDone(task)
             }
             // The 44pt touch target makes the margin on iOS; the Mac's smaller target needs it set.
             .padding(.leading, Theme.cardRingInset)
@@ -179,7 +194,7 @@ struct KanbanCardView: View {
         // Dragging is not available to VoiceOver, so each column is also an action on the card.
         .accessibilityActions {
             Button(task.done ? "Mark not done" : "Mark done") {
-                undo.toggleDone(services, task)
+                _ = toggleDone(task)
             }
             ForEach(moveTargets, id: \.bucket.localId) { target in
                 Button("Move to \(target.bucket.title)") { onMove(target) }
@@ -235,7 +250,10 @@ struct KanbanCardView: View {
             CriaChip(text: "\(progress.done)/\(progress.total)", systemImage: "checklist", tint: Color(.mutedForeground))
         }
         if showsWhen, let start = task.startDate {
-            CriaChip(text: DueDates.label(start, now: Date(), display: dateDisplay), systemImage: "star", tint: Color(.warningText))
+            CriaChip(
+                text: DueDates.label(start, now: Date(), display: dateDisplay),
+                systemImage: TaskSymbol.when, tint: Color(.warningText)
+            )
         }
         if showsDue, let due = task.dueDate {
             CriaChip(
@@ -246,7 +264,7 @@ struct KanbanCardView: View {
         }
         if showsPriority, let name = TableCells.priorityName(task.priority) {
             CriaChip(
-                text: name, systemImage: "flag.fill",
+                text: name, systemImage: TaskSymbol.priority,
                 tint: ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground)
             )
         }
@@ -300,7 +318,7 @@ extension KanbanCardView {
             .macPointer()
             // Command-click toggles done instead of opening the card (a plain click still opens it).
             .highPriorityGesture(TapGesture().modifiers(.command).onEnded {
-                undo.toggleDone(services, task)
+                _ = toggleDone(task)
             })
             let notes = hasNotes
             if macHasSignals(hasNotes: notes) {
@@ -321,6 +339,15 @@ extension KanbanCardView {
         macProgress != nil || hasChips || task.repeatAfter > 0 || hasNotes || commentCount > 0
     }
 
+    @ViewBuilder private var whenSignal: some View {
+        if showsWhen, let start = task.startDate {
+            MacSignal(
+                systemImage: TaskSymbol.when, text: DueDates.label(start, now: Date(), display: dateDisplay),
+                tint: MacTheme.marigold
+            )
+        }
+    }
+
     /// The Mac card's line: the same quiet glyphs as a Mac row (`MacSignal`), in the same order.
     @ViewBuilder private func macSignals(hasNotes: Bool) -> some View {
         Group {
@@ -330,7 +357,7 @@ extension KanbanCardView {
                 } else {
                     // Opens the subtasks: same-column ones with ticks, then pointers to the cards elsewhere.
                     Button {
-                        withAnimation(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
+                        withMotion(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
                     } label: {
                         HStack(spacing: 3) {
                             MacSignal.subtasks(done: progress.done, total: progress.total)
@@ -346,9 +373,7 @@ extension KanbanCardView {
                     .help(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks")
                 }
             }
-            if showsWhen, let start = task.startDate {
-                MacSignal(systemImage: "star", text: DueDates.label(start, now: Date(), display: dateDisplay), tint: MacTheme.marigold)
-            }
+            whenSignal
             if showsDue, let due = task.dueDate {
                 MacSignal(
                     systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay),
@@ -358,7 +383,7 @@ extension KanbanCardView {
             if task.repeatAfter > 0 { MacSignal(systemImage: "repeat", spoken: "Repeats") }
             if showsPriority, let name = TableCells.priorityName(task.priority) {
                 MacSignal(
-                    systemImage: "flag.fill", text: name,
+                    systemImage: TaskSymbol.priority, text: name,
                     tint: ThemeToken.priority(task.priority).map { Color($0) } ?? MacTheme.label2
                 )
             }

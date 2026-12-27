@@ -37,7 +37,7 @@ struct RambleProposalEditor: View {
                     Picker(selection: $proposal.priority) {
                         ForEach(RambleProposal.priorityNames.indices, id: \.self) { Text(RambleProposal.priorityNames[$0]).tag($0) }
                     } label: {
-                        Label("Priority", systemImage: "flag")
+                        Label("Priority", systemImage: TaskSymbol.priority)
                     }
                 }
                 labelSection

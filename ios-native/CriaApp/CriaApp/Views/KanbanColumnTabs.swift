@@ -20,7 +20,7 @@ struct KanbanColumnTabs: View {
             .scrollIndicators(.hidden)
             .onChange(of: current) { _, id in
                 guard let id else { return }
-                withAnimation(.snappy(duration: 0.2)) { reader.scrollTo(id, anchor: .center) }
+                withMotion(.snappy(duration: 0.2)) { reader.scrollTo(id, anchor: .center) }
             }
         }
         .overlay(alignment: .bottom) { Rectangle().fill(Color(.border)).frame(height: 1) }
@@ -31,7 +31,7 @@ struct KanbanColumnTabs: View {
         let selected = column.bucket.localId == current
         let count = column.bucket.limit > 0 ? "\(column.tasks.count)/\(column.bucket.limit)" : "\(column.tasks.count)"
         return Button {
-            withAnimation(.snappy(duration: 0.25)) { shown = column.bucket.localId }
+            withMotion(.snappy(duration: 0.25)) { shown = column.bucket.localId }
         } label: {
             HStack(spacing: 5) {
                 Text(column.bucket.title).lineLimit(1)

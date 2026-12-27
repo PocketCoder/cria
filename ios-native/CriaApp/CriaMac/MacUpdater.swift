@@ -4,7 +4,7 @@ import SwiftUI
 /// Sparkle's standard updater. It only starts when the build carries a public key (`SUPublicEDKey`), so a build made
 /// before the key exists, or a local one, never prompts about updates it could not verify.
 @MainActor
-final class MacUpdater: ObservableObject {
+final class MacUpdater {
     static let shared = MacUpdater()
 
     let controller: SPUStandardUpdaterController
@@ -21,7 +21,7 @@ final class MacUpdater: ObservableObject {
 
 /// "Check for Updates…" in the app menu.
 struct CheckForUpdatesCommand: View {
-    @ObservedObject var updater: MacUpdater
+    let updater: MacUpdater
 
     var body: some View {
         Button("Check for Updates…") { updater.checkForUpdates() }

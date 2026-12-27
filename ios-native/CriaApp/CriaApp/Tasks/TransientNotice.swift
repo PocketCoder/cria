@@ -9,6 +9,7 @@ extension View {
 
 private struct TransientNotice: ViewModifier {
     @Binding var text: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -18,10 +19,9 @@ private struct TransientNotice: ViewModifier {
                         .font(.subheadline)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
-                        .background(.regularMaterial, in: Capsule())
-                        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+                        .floatingGlass()
                         .padding(.bottom, 24)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? AnyTransition.opacity : .move(edge: .bottom).combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
             }

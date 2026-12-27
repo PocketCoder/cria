@@ -66,7 +66,7 @@ struct ViewSettingsSheet: View {
                 } footer: {
                     Text(
                         "Leave empty to show every task. With the switch on, a task with no value for a field in the filter, "
-                            + "such as no due date, still shows."
+                            + "such as no deadline, still shows."
                     )
                 }
                 if isBoard { bucketSections }
@@ -79,11 +79,7 @@ struct ViewSettingsSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!canSave) }
             }
             .errorHaptic(failure)
-            .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert(message: $failure)
         }
         .presentationDetents([.large])
         .onAppear(perform: load)

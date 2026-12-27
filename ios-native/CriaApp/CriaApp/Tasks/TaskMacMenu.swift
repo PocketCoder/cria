@@ -58,7 +58,7 @@ struct TaskMacMenuItems: View {
                 }
             }
         }
-        Menu("Priority", systemImage: "flag") {
+        Menu("Priority", systemImage: TaskSymbol.priority) {
             // Do now first, None last, each with its colour.
             ForEach(TableCells.priorityNames.indices.reversed(), id: \.self) { level in
                 Toggle(isOn: Binding(get: { task.priority == level }, set: { if $0 { write(TaskPatch(priority: level)) } })) {
@@ -144,7 +144,7 @@ struct InspectorEntrance: ViewModifier {
             .offset(x: shown ? 0 : 24)
             .opacity(shown ? 1 : 0)
             .onAppear {
-                withAnimation(.smooth(duration: 0.22)) { shown = true }
+                withMotion(.smooth(duration: 0.22)) { shown = true }
             }
     }
 }

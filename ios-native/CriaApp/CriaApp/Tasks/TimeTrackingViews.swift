@@ -19,7 +19,7 @@ struct TaskTimerButton: View {
                     .padding(.horizontal, 8)
                     .frame(height: size)
                     .foregroundStyle(Color(.primary))
-                    .contentShape(Rectangle())
+                    .touchExpanded(vertical: 4)
                 }
                 .buttonStyle(.plain)
                 .macPointer()
@@ -28,7 +28,7 @@ struct TaskTimerButton: View {
                 Button { Task { await tracker.start(task, services: services) } } label: {
                     Image(systemName: "timer")
                         .frame(width: size, height: size)
-                        .contentShape(Rectangle())
+                        .touchExpanded(horizontal: 2, vertical: 4)
                 }
                 .buttonStyle(.plain)
                 .macPointer()
@@ -125,11 +125,7 @@ struct TimeEntriesSection: View {
                     }
                 }
             }
-            .alert("Could not delete", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert("Could not delete", message: $failure)
         }
     }
 
@@ -166,9 +162,11 @@ struct TimeEntriesSection: View {
     }
 }
 
-/// The running timer, always in view: above the iOS tab bar, in the Mac toolbar. Tap the title to open its task.
+/// The running timer, always in view above the iOS tab bar. Tap the title to open its task.
 struct RunningTimerBar: View {
     let services: AppServices
+    /// Off in the tab bar's accessory (iOS 26.1), where the system draws the glass around it.
+    var drawsCard = true
     var onOpen: (String) -> Void
     private var tracker: TimeTracker { TimeTracker.shared }
 
@@ -189,20 +187,34 @@ struct RunningTimerBar: View {
                     Image(systemName: "stop.fill").font(.system(size: 13))
                         .frame(width: 32, height: 32)
                         .background(Color(.primary).opacity(0.12), in: Circle())
+                        .touchExpanded(horizontal: 6, vertical: 6)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Stop timer")
             }
             .padding(.leading, 14)
             .padding(.trailing, 6)
-            .padding(.vertical, 6)
-            .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border), lineWidth: 1)
-            }
-            .shadow(color: Color.black.opacity(0.08), radius: 10, y: 4)
+            .padding(.vertical, drawsCard ? 6 : 0)
+            .modifier(TimerCard(isEnabled: drawsCard))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Timer running")
+        }
+    }
+}
+
+/// The card around the running timer where the tab bar has no accessory to hold it.
+private struct TimerCard: ViewModifier {
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+            content
+                .background(Color(.cell), in: shape)
+                .overlay { shape.strokeBorder(Color(.border), lineWidth: 1) }
+                .shadow(color: Color.black.opacity(0.08), radius: 10, y: 4)
+        } else {
+            content
         }
     }
 }

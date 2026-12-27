@@ -117,7 +117,7 @@ struct MacCommands: Commands {
             Button("Mark as Done") { actions?.task(.done) }
             Button("Open") { if let id = actions?.commandTarget { actions?.openTask(id) } }
             Divider()
-            Button("Due Date…") { actions?.task(.due) }
+            Button("Deadline…") { actions?.task(.due) }
             Button("Priority…") { actions?.task(.priority) }
             Button("Labels…") { actions?.task(.labels) }
             Button("Move to…") { actions?.task(.move) }

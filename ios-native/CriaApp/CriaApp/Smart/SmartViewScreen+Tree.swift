@@ -10,7 +10,7 @@ extension SmartViewScreen {
             progress: live.value.nesting.progress[id],
             isCollapsed: row.hasChildren ? !expanded.contains(id) : nil,
             onToggleCollapsed: {
-                withAnimation(.snappy) {
+                withMotion(.snappy) {
                     if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
                 }
             },

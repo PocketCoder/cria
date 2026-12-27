@@ -13,8 +13,7 @@ extension MacActions {
 
     var hasCommandTarget: Bool { commandTarget != nil }
 
-    /// False when there is no task to act on, or the command needs the open task's pickers. A command that was tried
-    /// and failed is true: its error is in the undo toast.
+    /// False when there is no task to act on, or the command needs the open task's pickers.
     @discardableResult
     func task(_ command: TaskCommand) -> Bool {
         guard let id = commandTarget else { return false }
@@ -24,14 +23,10 @@ extension MacActions {
         }
         guard let services, let task = try? services.store.task(localId: id) else { return false }
         switch command {
-        case .done:
-            undo.toggleDone(services, task)
-            return true
-        case .favourite:
-            undo.attempt { try undo.updateTask(services, localId: id, patch: TaskPatch(isFavorite: !task.isFavorite)) }
-            return true
+        case .done: return update(id, TaskPatch(done: !task.done), services)
+        case .favourite: return update(id, TaskPatch(isFavorite: !task.isFavorite), services)
         case .delete:
-            undo.attempt {
+            attempt {
                 if let undo {
                     try undo.deleteTask(localId: id, title: task.title)
                 } else {
@@ -47,7 +42,7 @@ extension MacActions {
                 do {
                     try await services.setTaskSubscribed(localId: id, subscribed: !task.isSubscribed)
                 } catch {
-                    undo?.report(ErrorMessage.text(for: error))
+                    failure = "Could not change the subscription. It needs a connection and a synced task."
                 }
             }
             return true
@@ -71,11 +66,25 @@ extension MacActions {
     /// Task > Duplicate: copies the target and opens the copy.
     func duplicateTarget() {
         guard let id = commandTarget, let services else { return }
-        undo.attempt { openTask(try services.store.duplicateTask(localId: id).localId) }
+        attempt { openTask(try services.store.duplicateTask(localId: id).localId) }
     }
 
     private func post(_ raw: String, to id: String) {
         NotificationCenter.default.post(name: .criaTaskCommand, object: raw, userInfo: ["task": id])
+    }
+
+    /// True even when the change was refused: the key was meant for this task, and the alert says what went wrong.
+    private func update(_ id: String, _ patch: TaskPatch, _ services: AppServices) -> Bool {
+        attempt { try undo.updateTask(services, localId: id, patch: patch) }
+        return true
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do {
+            try work()
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
     }
 
     private func copy(_ text: String) -> Bool {

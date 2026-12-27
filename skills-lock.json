@@ -11,6 +11,17 @@
       "mode": {
         "claude-code": "copy"
       }
+    },
+    "ios-marketing-capture": {
+      "source": "registry:parthjadhav/ios-marketing-capture",
+      "commit_sha": "07851b9df3a81b9f431efd0df514454f2531556b",
+      "digest": "sha256:e71332afdd837a80eaf06a718f0ff176bdb99a38df20caa3055e0d415589ead4",
+      "agents": [
+        "claude-code"
+      ],
+      "mode": {
+        "claude-code": "symlink"
+      }
     }
   }
 }

@@ -64,14 +64,7 @@ struct EditorHost: View {
             .onChange(of: showLink) { _, showing in
                 if !showing { finishLink() }
             }
-            .alert(
-                "Can't add the image", isPresented: Binding(get: { imageError != nil }, set: { if !$0 { imageError = nil } }),
-                presenting: imageError
-            ) { _ in
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text($0)
-            }
+            .failureAlert("Could not add the image", message: $imageError)
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 Task { await insertPhoto(item) }

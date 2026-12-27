@@ -292,11 +292,7 @@ struct RelationPickerSheet: View {
                 title = read.0
                 candidates = read.1
             }
-            .alert("Could not add relation", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert("Could not add relation", message: $failure)
         }
     }
 
