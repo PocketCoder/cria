@@ -21,7 +21,7 @@ private struct TransientNotice: ViewModifier {
                         .background(.regularMaterial, in: Capsule())
                         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
                         .padding(.bottom, 24)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .slideTransition()
                         .allowsHitTesting(false)
                 }
             }

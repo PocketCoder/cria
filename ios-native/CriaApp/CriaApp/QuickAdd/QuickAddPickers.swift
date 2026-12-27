@@ -171,7 +171,7 @@ struct QuickAddDateTimeSheet: View {
                     .labelsHidden()
                 #endif
                 if timeIsOptional {
-                    Toggle("Time", isOn: $hasTime.animation())
+                    Toggle("Time", isOn: $hasTime.animation(Motion.isReduced ? nil : .default))
                 }
                 if isTimed {
                     DatePicker("Time", selection: $date, displayedComponents: .hourAndMinute)

@@ -137,8 +137,8 @@ struct KanbanColumnView: View {
             }
             .padding(Self.padding)
             .background(columnFill, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
-            .animation(.easeOut(duration: 0.12), value: isDropTarget)
-            .animation(.easeOut(duration: 0.12), value: overCards)
+            .motion(.easeOut(duration: 0.12), value: isDropTarget)
+            .motion(.easeOut(duration: 0.12), value: overCards)
             .padding(.bottom, 12)
         }
         .onChange(of: isDropTarget) { _, over in onOver(over) }

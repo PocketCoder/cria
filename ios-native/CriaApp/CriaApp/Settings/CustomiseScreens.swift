@@ -70,7 +70,7 @@ struct QuickAddSettingsView: View {
     var body: some View {
         List {
             Section {
-                Toggle("Show action labels", isOn: $prefs.value.custom.quickAddShowsLabels.animation())
+                Toggle("Show action labels", isOn: $prefs.value.custom.quickAddShowsLabels.animation(Motion.isReduced ? nil : .default))
                 HStack(spacing: 6) {
                     ForEach(custom.quickAddActions.prefix(3)) { action in
                         CriaChip(text: custom.quickAddShowsLabels ? action.title : "", systemImage: action.symbol, tint: action.tint)

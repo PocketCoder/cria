@@ -64,7 +64,7 @@ struct LabelEditorSheet: View {
                 }
                 Section("Colour") {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
+                        HStack(spacing: Self.swatchSpacing) {
                             swatch(nil)
                             ForEach(swatches, id: \.self) { swatch($0) }
                         }
@@ -93,6 +93,9 @@ struct LabelEditorSheet: View {
         }
     }
 
+    /// On iOS each swatch's 44pt tap area already keeps the circles apart.
+    private static let swatchSpacing: CGFloat? = Theme.touchTarget > 0 ? 0 : nil
+
     private func swatch(_ hex: String?) -> some View {
         Button {
             colour = hex
@@ -103,6 +106,7 @@ struct LabelEditorSheet: View {
                 .frame(width: 28, height: 28)
                 .overlay(Circle().stroke(Color(.primary), lineWidth: colour == hex ? 3 : 0))
                 .overlay { if hex == nil { Image(systemName: "slash.circle").font(Theme.caption) } }
+                .criaHitTarget()
         }
         .buttonStyle(.plain)
         .macPointer()

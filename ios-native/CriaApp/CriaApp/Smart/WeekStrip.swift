@@ -29,7 +29,7 @@ struct WeekStrip: View {
             }
             expandToggle
         }
-        .animation(.snappy(duration: 0.25), value: expanded)
+        .motion(.snappy(duration: 0.25), value: expanded)
     }
 
     private var expandToggle: some View {
@@ -45,7 +45,7 @@ struct WeekStrip: View {
             }
             .font(Theme.caption.weight(.semibold))
             .foregroundStyle(Color(.mutedForeground))
-            .frame(maxWidth: .infinity, minHeight: 24)
+            .frame(maxWidth: .infinity, minHeight: max(24, Theme.touchTarget))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -82,7 +82,10 @@ struct WeekStrip: View {
                 .foregroundStyle(Color(.mutedForeground))
                 .frame(width: 28)
                 .frame(minHeight: 64)
+                // The tap area reaches 16pt into the screen's margin: a wider button would squeeze the seven days.
+                .padding(days < 0 ? .leading : .trailing, 16)
                 .contentShape(Rectangle())
+                .padding(days < 0 ? .leading : .trailing, -16)
         }
         .buttonStyle(.plain)
         .macPointer()

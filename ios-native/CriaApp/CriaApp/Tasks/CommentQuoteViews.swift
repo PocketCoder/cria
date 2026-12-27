@@ -21,11 +21,15 @@ struct CommentQuoteCard: View {
             RoundedRectangle(cornerRadius: 1.5).fill(Color(.primary).opacity(0.5)).frame(width: 3)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 4) {
-                    Image(systemName: "arrowshape.turn.up.left").font(.system(size: 12))
-                    Text(author ?? "Deleted comment").font(.system(size: 12, weight: .semibold))
+                    Image(systemName: "arrowshape.turn.up.left").font(Theme.footnote)
+                    Text(author ?? "Deleted comment").font(Theme.footnote.weight(.semibold))
                     Spacer(minLength: 0)
                     if let onJump {
-                        Button(action: onJump) { Image(systemName: "arrow.up").font(.system(size: 12, weight: .semibold)) }
+                        Button(action: onJump) {
+                            Image(systemName: "arrow.up")
+                                .font(Theme.footnote.weight(.semibold))
+                                .criaHitTarget(drawn: 14, keepsLayout: true)
+                        }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Go to the quoted comment")
                     }

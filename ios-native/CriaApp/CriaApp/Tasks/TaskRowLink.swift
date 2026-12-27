@@ -128,7 +128,7 @@ struct TaskRowLink: View {
                     toggle()
                 }
             } else {
-                openButton { id in withAnimation(.snappy(duration: 0.25)) { inline.toggle(id) } }
+                openButton { id in withMotion(.snappy(duration: 0.25)) { inline.toggle(id) } }
                     #if os(macOS)
                     .simultaneousGesture(TapGesture(count: 2).onEnded { startRename() })
                     #endif
@@ -331,7 +331,7 @@ extension TaskRowLink {
             #if os(macOS)
             recent?.forget(localId)
             #endif
-            withAnimation { completing = false }
+            withMotion { completing = false }
             return
         }
         completing = true
@@ -350,7 +350,7 @@ extension TaskRowLink {
                 #if os(macOS)
                 recent?.forget(localId)
                 #endif
-                withAnimation { completing = false }
+                withMotion { completing = false }
             }
         }
     }

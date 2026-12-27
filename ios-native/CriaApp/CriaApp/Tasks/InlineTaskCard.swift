@@ -20,7 +20,7 @@ final class InlineTaskState {
     /// first; then the card is no longer the open one and this leaves it be.
     func tapped(at point: CGPoint) {
         guard let open = id, open == cardId, !cardFrame.contains(point) else { return }
-        withAnimation(.snappy(duration: 0.25)) { id = nil }
+        withMotion(.snappy(duration: 0.25)) { id = nil }
     }
 }
 
@@ -154,7 +154,7 @@ struct InlineTaskCard: View {
                 Image(systemName: "chevron.up")
                     .font(Theme.chip)
                     .foregroundStyle(Color(.mutedForeground))
-                    .frame(width: Self.iconTarget, height: Self.iconTarget)
+                    .frame(width: Self.iconTarget, height: max(Self.iconTarget, Theme.touchTarget))
                     .contentShape(Rectangle())
                     #if os(macOS)
                     .padding(.vertical, -4)
@@ -232,7 +232,7 @@ struct InlineTaskCard: View {
     /// Star, priority, reminder, labels and people in place (repeat is in the Deadline sheet); everything else in All
     /// details.
     private var fieldBar: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Self.fieldSpacing) {
             fieldButton(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star") {
                 save(TaskPatch(isFavorite: !task.isFavorite))
             }
@@ -242,7 +242,7 @@ struct InlineTaskCard: View {
                 }
             } label: {
                 Image(systemName: task.priority > 0 ? "flag.fill" : "flag")
-                    .frame(width: Self.iconTarget, height: Self.iconTarget)
+                    .frame(width: Self.iconTarget, height: max(Self.iconTarget, Theme.touchTarget))
                     .contentShape(Rectangle())
             }
             .menuStyle(.button)
@@ -269,14 +269,17 @@ struct InlineTaskCard: View {
 
     #if os(macOS)
     private static let iconTarget: CGFloat = 26
+    private static let fieldSpacing: CGFloat = 4
     #else
-    private static let iconTarget: CGFloat = 36
+    /// 40 wide with no gap, not 44: six icons and All details have to fit the narrowest iPhone. They are 44 tall.
+    private static let iconTarget: CGFloat = 40
+    private static let fieldSpacing: CGFloat = 0
     #endif
 
     private func fieldButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .frame(width: Self.iconTarget, height: Self.iconTarget)
+                .frame(width: Self.iconTarget, height: max(Self.iconTarget, Theme.touchTarget))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -308,7 +311,7 @@ struct InlineTaskCard: View {
     }
 
     private func onClose() {
-        withAnimation(.snappy(duration: 0.25)) { inline?.id = nil }
+        withMotion(.snappy(duration: 0.25)) { inline?.id = nil }
     }
 
     /// The full task: the Mac's floating inspector, or the task screen pushed on iOS.

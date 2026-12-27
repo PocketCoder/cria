@@ -144,7 +144,7 @@ struct InspectorEntrance: ViewModifier {
             .offset(x: shown ? 0 : 24)
             .opacity(shown ? 1 : 0)
             .onAppear {
-                withAnimation(.smooth(duration: 0.22)) { shown = true }
+                withMotion(.smooth(duration: 0.22)) { shown = true }
             }
     }
 }

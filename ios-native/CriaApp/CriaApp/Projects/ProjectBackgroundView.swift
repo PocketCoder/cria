@@ -157,7 +157,7 @@ struct ProjectBackgroundView: View {
         }
         services.backgrounds.replace(serverId: serverId, with: nil)
         ProjectBackgroundLoader.forget(serverId)
-        withAnimation { current = nil }
+        withMotion { current = nil }
         NotificationCenter.default.post(name: .criaProjectBackgroundChanged, object: serverId)
     }
 

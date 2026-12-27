@@ -230,7 +230,7 @@ struct RelationsSection: View {
                 Image(systemName: symbol)
                     .foregroundStyle(relation.otherDone ? Color(.primary) : Color(.mutedForeground))
                     .frame(minWidth: 28, minHeight: 28)
-                    .contentShape(Rectangle())
+                    .criaHitTarget(drawn: 28, keepsLayout: true)
             }
             .buttonStyle(.borderless)
             .macPointer()

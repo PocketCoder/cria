@@ -53,6 +53,7 @@ struct RambleProposalRow: View {
                     .font(.system(size: 22))
                     .foregroundStyle(proposal.include ? Color(.primary) : Color(.mutedForeground))
                     .frame(minWidth: 28, minHeight: 28)
+                    .criaHitTarget(drawn: 28, keepsLayout: true)
             }
             .buttonStyle(.plain)
             .macPointer()

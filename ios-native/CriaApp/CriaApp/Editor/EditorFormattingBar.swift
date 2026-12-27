@@ -105,7 +105,7 @@ struct EditorFormattingBar: View {
     private func barButton(_ symbol: String, _ label: String, on isOn: Bool? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(minWidth: 40, minHeight: 40)
+                .frame(minWidth: 44, minHeight: 44)
                 .background(
                     isOn == true ? Color(.primary).opacity(0.15) : Color.clear,
                     in: RoundedRectangle(cornerRadius: Theme.controlRadius)

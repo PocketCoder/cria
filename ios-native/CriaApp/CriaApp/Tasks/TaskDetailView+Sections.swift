@@ -67,7 +67,7 @@ extension TaskDetailView {
         return TaskAddChips(
             task: task, missing: presence(task).missing, apply: { _ = apply($0) }, onPickDate: { editingDate = $0 },
             onEditLabels: { showLabels = true }, onAssign: { state.assigning = true },
-            onReveal: { kind in withAnimation(.snappy) { _ = revealed.insert(kind) } }
+            onReveal: { kind in withMotion(.snappy) { _ = revealed.insert(kind) } }
         )
     }
 
