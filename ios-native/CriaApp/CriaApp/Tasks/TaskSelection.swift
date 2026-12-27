@@ -67,7 +67,7 @@ private struct TaskSelectionHost: ViewModifier {
                         onPriority: { priority in perform { $0.bulkSetPriority($1, priority: priority) } },
                         onDelete: delete
                     )
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .slideTransition()
                 }
             }
             .animation(.snappy, value: selection.isActive)
@@ -81,7 +81,8 @@ private struct TaskSelectionHost: ViewModifier {
                 "Delete \(selection.count) tasks?", isPresented: $confirmingDelete, titleVisibility: .visible
             ) {
                 Button("Delete \(selection.count) tasks", role: .destructive) {
-                    perform { $0.bulkDelete($1, undoWindow: UndoCenter.window) }
+                    let window = UndoCenter.window
+                    perform { $0.bulkDelete($1, undoWindow: window) }
                 }
             }
             .sensoryFeedback(.success, trigger: completions)

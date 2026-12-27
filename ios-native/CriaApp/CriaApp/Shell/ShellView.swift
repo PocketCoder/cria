@@ -83,7 +83,7 @@ struct ShellView: View {
                 onPalette: { showingPalette = true }, onNewTask: { addRequest = QuickAddRequest(title: "") }, onGo: jump
             ))
             .sheet(isPresented: $showingPalette) {
-                IOSCommandPalette(services: services, onChoose: choose)
+                IOSCommandPalette(services: services, onChoose: choose, undoMessage: undoCenter.nextMessage)
             }
             .sheet(item: $addRequest) { request in
                 QuickAddSheet(services: services, contextProjectId: nil, initialLine: request.title)
@@ -117,6 +117,7 @@ struct ShellView: View {
                 }
             }
             .modifier(KeepTabBarVisible())
+            .modifier(IPadSidebar())
         } else {
             TabView(selection: navigation.selection) {
                 ForEach(shown + [.search], id: \.self) { tab in
@@ -186,6 +187,7 @@ struct ShellView: View {
         case .savedFilter(let serverId): navigation.state.open(.savedFilter(serverId), on: .browse)
         case .task(let localId): navigation.state.push(.task(localId))
         case .newTask: addRequest = QuickAddRequest(title: "")
+        case .undo: undoCenter.undo()
         case .ramble: paletteSheet = .ramble
         case .photo: paletteSheet = .photo
         case .settings: paletteSheet = .settings
@@ -213,6 +215,18 @@ private struct KeepTabBarVisible: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             content.tabBarMinimizeBehavior(.never)
+        } else {
+            content
+        }
+    }
+}
+
+/// On the iPad the tab bar can open into a sidebar, for the wide screen. The iPhone keeps the plain bar.
+@available(iOS 18, *)
+private struct IPadSidebar: ViewModifier {
+    func body(content: Content) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            content.tabViewStyle(.sidebarAdaptable)
         } else {
             content
         }
