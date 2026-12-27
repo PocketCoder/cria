@@ -117,11 +117,7 @@ struct InlineTaskCard: View {
         })
         .popover(item: $editing) { field in dateSheet(field) }
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
     }
 
     /// The ring completes the task, the title edits in place, and only the chevron closes the card (or a tap outside

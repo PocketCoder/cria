@@ -119,14 +119,7 @@ struct ConflictSheet: View {
                     Button("Later") { dismiss() }
                 }
             }
-            .alert("Could not resolve the conflict", isPresented: Binding(
-                get: { failure != nil },
-                set: { if !$0 { failure = nil } }
-            )) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert("Could not resolve the conflict", message: $failure)
         }
         .onAppear { prompt.sheetAppeared() }
         .onChange(of: prompt.conflicts.isEmpty) { _, isEmpty in

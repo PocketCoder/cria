@@ -152,11 +152,7 @@ struct KanbanColumnView: View {
             return true
         }))
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
         #if os(macOS)
         .confirmationDialog(
             "Delete \"\(column.bucket.title)\"?", isPresented: $confirmingDelete, titleVisibility: .visible

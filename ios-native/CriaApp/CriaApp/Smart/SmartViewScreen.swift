@@ -216,11 +216,7 @@ struct SmartViewScreen: View {
             Text("Tasks with a due time keep it.")
         }
         .errorHaptic(failure)
-        .alert("Could not reschedule", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert("Could not reschedule", message: $failure)
         .task { await live.run() }
     }
 

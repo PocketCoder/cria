@@ -48,11 +48,7 @@ struct ManageViewsSheet: View {
                 Button("Save") { commitRename() }
                 Button("Cancel", role: .cancel) { renaming = nil }
             }
-            .alert("Can't delete", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(message ?? "")
-            }
+            .failureAlert("Can't delete", message: $message)
         }
     }
 

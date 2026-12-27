@@ -71,11 +71,7 @@ struct OutboxView: View {
         } message: {
             Text("They will not be sent to the server. The items on this device stay as they are.")
         }
-        .alert("Couldn\u{2019}t change the queue", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert("Couldn\u{2019}t change the queue", message: $failure)
         .task { await live.run() }
     }
 

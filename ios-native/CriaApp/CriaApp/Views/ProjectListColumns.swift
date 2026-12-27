@@ -72,11 +72,7 @@ struct ProjectListAddRow: View {
         }
         .font(.system(size: 13))
         .frame(minHeight: 28)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
     }
 
     private func cancel() {

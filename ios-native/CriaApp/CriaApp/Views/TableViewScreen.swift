@@ -159,11 +159,7 @@ struct TableViewScreen: View {
         }
         .errorHaptic(editFailure)
         .sensoryFeedback(.impact(weight: .light), trigger: reorders)
-        .alert("Could not save", isPresented: Binding(get: { editFailure != nil }, set: { if !$0 { editFailure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(editFailure ?? "")
-        }
+        .failureAlert(message: $editFailure)
         .quickAdd(services: services, contextProjectId: projectLocalId)
         .task { await live.run() }
         .task { await assigneeFeed.run() }
