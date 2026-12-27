@@ -43,6 +43,8 @@ struct QuickAddSheet: View {
     /// Clearing the line after "Add another" must not take the project back out with the typed `+project`.
     @State var skipNextFollow = false
     @State var errorMessage: String?
+    /// What is typed is stored as it changes: from the restore on appearing until it is added or discarded.
+    @State var draftIsLive = false
     @FocusState var focused: QuickAddFocus?
     /// Plain-text description, saved as a paragraph.
     @State var note = ""
@@ -84,6 +86,7 @@ struct QuickAddSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .presentationDragIndicator(.visible)
         .onAppear(perform: load)
+        .onChange(of: draft) { _, latest in storeDraft(latest) }
         .onChange(of: line) { old, new in
             // A multi-line field inserts a newline on Return instead of calling onSubmit: strip it and submit.
             if new.contains("\n") {
@@ -251,6 +254,7 @@ struct QuickAddSheet: View {
             let day = DueDates.allDayISO(for: initialDueDate)
             dueISO = defaultDueTime?.applying(to: day) ?? day
         }
+        restoreDraft()
         focusTitle()
     }
 

@@ -177,6 +177,7 @@ final class AppModel {
         do {
             try LocalDataWipe.wipe(root: CriaPaths.dataDirectory())
             LocalDataWipe.forgetAccount()
+            CommentDrafts.shared.reload()
             wipeError = nil
         } catch {
             wipeError = ErrorMessage.text(for: error)
@@ -259,6 +260,7 @@ final class AppModel {
             try database.close()
             try LocalDataWipe.wipe(root: root)
             LocalDataWipe.forgetAccount()
+            CommentDrafts.shared.reload()
             database = try CriaDatabase.open(at: url)
         case .ask(let unsent, let server, let ownerKnown):
             launchLog.info("services: unsent changes from another sign-in, asking")
@@ -284,6 +286,7 @@ final class AppModel {
             } else {
                 try LocalDataWipe.wipe(root: root)
                 LocalDataWipe.forgetAccount()
+                CommentDrafts.shared.reload()
             }
             startupError = nil
         } catch {

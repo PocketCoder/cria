@@ -50,10 +50,7 @@ enum QuickAddHandOff {
 
 extension QuickAddSheet {
     /// Something typed or queued that closing would throw away.
-    private var hasUnsavedInput: Bool {
-        !queue.isEmpty || !subtasks.isEmpty
-            || [line, note, subtaskLine].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    }
+    var hasUnsavedInput: Bool { !draft.isEmpty }
 
     /// Goes to Ramble or List from photo, asking first when that would lose something.
     func requestHandOff(_ next: QuickAddHandOff) {
@@ -61,6 +58,7 @@ extension QuickAddSheet {
     }
 
     func handOff(_ next: QuickAddHandOff) {
+        discardDraft()
         #if os(macOS)
         // The Mac panel swaps itself to the other screen, so only a sheet is closed first.
         if onClose == nil { closeSheet() }

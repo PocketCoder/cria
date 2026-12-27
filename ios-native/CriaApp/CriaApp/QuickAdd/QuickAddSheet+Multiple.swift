@@ -73,7 +73,7 @@ extension QuickAddSheet {
         guard let item = buildItem() else { return }
         do {
             try services.store.persistQuickAddItem(item, parse: parseSubtask)
-            if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeSheet() }
+            if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeAdded() }
         } catch {
             errorMessage = ErrorMessage.text(for: error)
         }
@@ -101,11 +101,16 @@ extension QuickAddSheet {
                 count += try services.store.persistQuickAddItem(entry.item, parse: parseSubtask).count
                 queue.removeAll { $0.id == entry.id }
             }
-            if addAnother { startNext(added: "Added \(count) task\(count == 1 ? "" : "s")") } else { closeSheet() }
+            if addAnother { startNext(added: "Added \(count) task\(count == 1 ? "" : "s")") } else { closeAdded() }
         } catch {
             let done = count > 0 ? "Added \(count) task\(count == 1 ? "" : "s"). " : ""
             errorMessage = done + ErrorMessage.text(for: error)
         }
+    }
+
+    private func closeAdded() {
+        discardDraft()
+        closeSheet()
     }
 
     /// Clears the form for the next task, keeping the project, as desktop's add-and-keep-open does.

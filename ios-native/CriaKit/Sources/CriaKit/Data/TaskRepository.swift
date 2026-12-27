@@ -82,7 +82,7 @@ public struct TaskQuery: Sendable {
 }
 
 /// Fields for a new local task.
-public struct TaskInput: Sendable {
+public struct TaskInput: Codable, Equatable, Sendable {
     public var title: String
     public var projectLocalId: String
     public var description: String?

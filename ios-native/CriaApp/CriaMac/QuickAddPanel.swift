@@ -12,6 +12,8 @@ final class QuickAddPanel {
     private var panel: NSPanel?
     /// The account the open panel adds to.
     private var services: AppServices?
+    /// The open panel holds the stored draft. One opened with its own text (a link) does not.
+    private var holdsDraft = false
 
     private static let width: CGFloat = 640
     private static let topInset: CGFloat = 190
@@ -29,6 +31,8 @@ final class QuickAddPanel {
             refocus()
             guard !initialLine.isEmpty || screen != .add, panel.attachedSheet == nil else { return }
             confirmReplacing(panel) { [weak self] in
+                // As the alert says; else it would come back in the next one.
+                if self?.holdsDraft == true { QuickAddDraft.clear() }
                 self?.close()
                 self?.show(
                     services: services, contextProjectId: contextProjectId, initialLine: initialLine,
@@ -39,6 +43,7 @@ final class QuickAddPanel {
         }
         close()
         self.services = services
+        holdsDraft = initialLine.isEmpty
         let sheet = QuickAddPanelRoot(
             services: services, contextProjectId: contextProjectId, initialLine: initialLine,
             initialDueDate: initialDueDate, onClose: { [weak self] in self?.close() }, screen: screen
@@ -58,22 +63,7 @@ final class QuickAddPanel {
         let host = NSHostingView(rootView: root)
         host.sizingOptions = [.preferredContentSize]
 
-        let panel = QuickAddWindow(
-            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 220),
-            styleMask: [.borderless, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        panel.onCancel = { [weak self] in self?.close() }
-        panel.contentView = host
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.level = .floating
-        panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
-        panel.isReleasedWhenClosed = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let panel = makePanel(host)
         self.panel = panel
         // Fitted before placing, so the top edge lands 190pt down rather than moving when the content sizes itself.
         // The width is fixed: fittingSize can report a narrower width before SwiftUI's first layout, which put the
@@ -82,6 +72,26 @@ final class QuickAddPanel {
         place(panel, over: anchor)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func makePanel(_ content: NSView) -> QuickAddWindow {
+        let panel = QuickAddWindow(
+            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 220),
+            styleMask: [.borderless, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        panel.onCancel = { [weak self] in self?.close() }
+        panel.contentView = content
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.isMovableByWindowBackground = true
+        panel.isReleasedWhenClosed = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        return panel
     }
 
     /// Brings an open panel back to the front, with what it holds. False when none is open.
