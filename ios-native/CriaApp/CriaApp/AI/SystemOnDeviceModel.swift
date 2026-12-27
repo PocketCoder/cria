@@ -1,6 +1,7 @@
 import CriaKit
 import Foundation
 import Observation
+import os
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -8,6 +9,8 @@ import FoundationModels
 /// Apple's on-device model (Foundation Models, iOS 26 with Apple Intelligence). Older systems and devices report
 /// `unsupportedOS`, and the app then shows no AI buttons.
 struct SystemOnDeviceModel: OnDeviceModel {
+    private static let log = Logger(subsystem: "io.cria.app", category: "ai")
+
     func availability() async -> String {
         #if canImport(FoundationModels)
         if #available(iOS 26, macOS 26, *) {
@@ -29,6 +32,7 @@ struct SystemOnDeviceModel: OnDeviceModel {
             } catch is CancellationError {
                 throw AIModelError(message: "cancelled")
             } catch {
+                Self.log.error("generate failed: \(String(describing: error), privacy: .private)")
                 throw AIModelError(message: String(describing: error))
             }
         }
@@ -40,6 +44,13 @@ struct SystemOnDeviceModel: OnDeviceModel {
 struct AIModelError: Error, CustomStringConvertible {
     let message: String
     var description: String { message }
+
+    /// What a screen shows when an AI action fails: the model's own errors by code, anything else (the store, say) as
+    /// elsewhere in the app.
+    static func text(for error: any Error) -> String {
+        guard let error = error as? AIModelError else { return ErrorMessage.text(for: error) }
+        return AIPrompts.errorMessage(error.message)
+    }
 }
 
 /// Whether the AI buttons show. Checked once per launch and again on demand; defaults to hidden until known.

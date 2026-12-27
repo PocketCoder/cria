@@ -272,7 +272,8 @@ public enum AIPrompts {
 
     // MARK: Errors
 
-    /// Native error codes to something a person can act on. Ported from `aiErrorMessage`.
+    /// Native error codes to something a person can act on. Ported from `aiErrorMessage`. An unknown code gets a general
+    /// message; its raw text belongs in the log.
     public static func errorMessage(_ message: String) -> String {
         let table: [(code: String, text: String)] = [
             ("appleIntelligenceNotEnabled", "Turn on Apple Intelligence in Settings to use this."),
@@ -285,6 +286,6 @@ public enum AIPrompts {
         ]
         let lowered = message.lowercased()
         if let hit = table.first(where: { lowered.contains($0.code.lowercased()) }) { return hit.text }
-        return "The on-device model couldn\u{2019}t do that: \(message)"
+        return "The on-device model couldn\u{2019}t do that. Try again, or try something shorter."
     }
 }

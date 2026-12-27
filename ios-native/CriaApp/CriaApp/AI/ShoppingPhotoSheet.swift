@@ -52,7 +52,7 @@ struct ShoppingPhotoSheet: View {
                     }
                 }
                 .padding(16)
-                .animation(.snappy(duration: 0.36), value: items.isEmpty)
+                .motion(.snappy(duration: 0.36), value: items.isEmpty)
             }
             .background(Color(.grouped))
             .navigationTitle("List from photo")
@@ -145,6 +145,7 @@ struct ShoppingPhotoSheet: View {
                             Image(systemName: item.include ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 22))
                                 .foregroundStyle(item.include ? Color(.primary) : Color(.mutedForeground))
+                                .criaHitTarget(drawn: 24, keepsLayout: true)
                         }
                         .buttonStyle(.plain)
                         .macPointer()
@@ -230,7 +231,7 @@ struct ShoppingPhotoSheet: View {
             untidied = before
             errorMessage = nil
         } catch {
-            errorMessage = AIPrompts.errorMessage(String(describing: error))
+            errorMessage = AIModelError.text(for: error)
         }
     }
 

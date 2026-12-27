@@ -51,7 +51,7 @@ struct CommentsSection: View {
         do {
             summary = try await AIStatus.shared.features.summary(of: thread)
         } catch {
-            summary = AIPrompts.errorMessage(String(describing: error))
+            summary = AIModelError.text(for: error)
         }
     }
 

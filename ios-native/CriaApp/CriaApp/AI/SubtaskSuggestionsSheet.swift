@@ -83,6 +83,7 @@ struct SubtaskSuggestionsSheet: View {
                             .font(.system(size: 22))
                             .foregroundStyle(suggestion.include ? Color(.primary) : Color(.mutedForeground))
                             .frame(minWidth: 28, minHeight: 28)
+                            .criaHitTarget(drawn: 28, keepsLayout: true)
                     }
                     .buttonStyle(.plain)
                     .macPointer()
@@ -117,7 +118,7 @@ struct SubtaskSuggestionsSheet: View {
             suggestions = lines.map { Suggestion(title: $0) }
             if lines.isEmpty { errorMessage = "No subtasks suggested. Try adding some notes first." }
         } catch {
-            errorMessage = AIPrompts.errorMessage(String(describing: error))
+            errorMessage = AIModelError.text(for: error)
         }
     }
 
