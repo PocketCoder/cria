@@ -69,7 +69,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.cria.app.swift.share
         PRODUCT_NAME: CriaShare
-        SWIFT_VERSION: "5.0"
+        SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: CriaShare/CriaShare.entitlements
@@ -89,7 +89,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.cria.app.swift.widgets
         PRODUCT_NAME: CriaWidgets
-        SWIFT_VERSION: "5.0"
+        SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: CriaWidgets/CriaWidgets.entitlements
@@ -167,7 +167,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(CRIA_BUNDLE_ID).widgets
         PRODUCT_NAME: CriaWidgetsMac
-        SWIFT_VERSION: "5.0"
+        SWIFT_VERSION: "6.0"
         GENERATE_INFOPLIST_FILE: YES
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: CriaWidgets/CriaWidgetsMac.entitlements

@@ -12,10 +12,12 @@ final class ShareViewController: UIViewController {
         view.backgroundColor = .systemBackground
         label.text = "Adding to Cria…"
         label.textAlignment = .center
+        label.numberOfLines = 0
         label.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(label)
         NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            label.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            label.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
             label.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         ])
     }
@@ -51,13 +53,14 @@ final class ShareViewController: UIViewController {
             CrossProcessSignal.post()
             finish("Added to Cria.", success: true)
         } catch {
-            finish("Could not save: \(error.localizedDescription)", success: false)
+            finish("Could not save. " + ErrorMessage.text(for: error), success: false)
         }
     }
 
     private func finish(_ message: String, success: Bool) {
         label.text = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + (success ? 0.6 : 1.8)) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(success ? 600 : 1_800))
             if success {
                 self.extensionContext?.completeRequest(returningItems: nil)
             } else {
@@ -73,7 +76,7 @@ final class ShareViewController: UIViewController {
 
     private static func load(_ provider: NSItemProvider, type: UTType) async -> Loaded {
         await withCheckedContinuation { continuation in
-            provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { item, _ in
+            provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { @Sendable item, _ in
                 continuation.resume(returning: Loaded(url: item as? URL, text: item as? String))
             }
         }
