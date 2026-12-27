@@ -60,6 +60,11 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
   Newsreader reading face (`ReadingType`, fonts in `CriaApp/Fonts/`, OFL). Due chips turn red only when
   `DueDates.isDeadlinePressing` (today or overdue). A list row opens in place as `InlineTaskCard` through the
   shell's `\.inlineTaskState`; set it to nil where rows must open the task directly (the Mac inspector does).
+- **Accessibility:** animations that move something use `withMotion` or `.motion(_:value:)` (`Design/Motion.swift`), which
+  honour Reduce Motion. Small iOS icon buttons take `criaHitTarget()` for a 44pt tap area. Text on a surface uses the
+  `...Text` tokens; `ThemeTokensTests` holds the contrast minimums, Increase Contrast included.
+- **Notification permission** is asked for only from a user's action, through `NotificationPermission`, never by a scheduler.
+- **Failed saves** from a view use `saveFailureAlert($failure)`, never a bare `try?`.
 - **Linux:** the app cannot be compiled on Linux. `CriaKit` can with a Swift toolchain if the Keychain (`Security`),
   Darwin notifications, `FoundationNetworking` imports and a few CoreFoundation calls are stubbed in a scratch copy;
   macOS CI is the gate.
