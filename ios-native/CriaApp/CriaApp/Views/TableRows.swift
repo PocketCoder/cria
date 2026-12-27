@@ -178,7 +178,7 @@ struct TableCompactRow: View {
     }
 }
 
-/// The wide-screen table: a grid with a header row whose titles sort, scrolling both ways.
+/// The wide-screen table: a header row whose titles sort, then lazy rows in set columns, scrolling both ways.
 struct TableGridView: View {
     let rows: [TaskListItem]
     let columns: [TableViewColumn]
@@ -197,6 +197,7 @@ struct TableGridView: View {
     /// Called when a row is dragged onto another: the dragged task, then the one it landed on.
     var onMove: ((String, String) -> Void)?
     @Environment(\.dateDisplay) private var dateDisplay
+    @ScaledMetric(relativeTo: .caption) private var typeScale: CGFloat = 1
 
     var body: some View {
         GeometryReader { proxy in
@@ -234,56 +235,68 @@ struct TableGridView: View {
     private func isSelected(_ item: TaskListItem) -> Bool { false }
     #endif
 
-    /// The card sits at the top left and is at least as big as the screen; a two-way scroll view would otherwise centre
-    /// a short table, leaving its top cut off.
+    /// The table sits at the top left and is at least as big as the screen; a two-way scroll view would otherwise
+    /// centre a short one, leaving its top cut off. The rows are lazy, so a long project draws only those near the
+    /// screen; that is why columns have set widths, where a Grid would measure every cell to size them.
     private func scroller(minSize: CGSize) -> some View {
         ScrollView([.horizontal, .vertical]) {
-            Grid(alignment: .leading, horizontalSpacing: Self.columnSpacing, verticalSpacing: 0) {
-                // Padding goes on the cells: a modified GridRow would become one cell spanning the grid.
-                GridRow {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Self.columnSpacing) {
                     ForEach(columns, id: \.self) { column in
-                        header(column).padding(.vertical, Self.headerHeight == nil ? 10 : 0)
+                        header(column)
+                            .padding(.vertical, Self.headerHeight == nil ? 10 : 0)
                             .frame(height: Self.headerHeight)
-                            #if os(macOS)
                             .padding(.horizontal, Self.cellSide)
-                            #endif
                     }
                 }
                 TableHairline(strong: true)
                 ForEach(rows, id: \.task.localId) { item in
-                    GridRow {
-                        ForEach(columns, id: \.self) { column in
-                            cell(item, column)
-                                .modifier(TableReorderHandle(id: item.task.localId, isFirst: column == columns.first, onMove: onMove))
-                                .frame(minWidth: width(column), minHeight: Self.rowHeight, alignment: .leading)
-                                .padding(.vertical, Self.rowPadding)
-                                #if os(macOS)
-                                // No alternating stripes: a Grid can only paint them per cell, which broke into a
-                                // checkerboard, and stretching every cell to fill its row made each layout pass slow.
-                                // The dividers separate the rows. Only the selected row's cells stretch to fill it, so
-                                // its 13% primary band is one piece and the cost is one row.
-                                .padding(.horizontal, Self.cellSide)
-                                .modifier(TableSelectedBand(selected: isSelected(item)))
-                                #endif
-                        }
+                    VStack(spacing: 0) {
+                        row(item)
+                        TableHairline(strong: false)
                     }
-                    TableHairline(strong: false)
                 }
             }
-            // Design v2: no card behind the grid, it sits on the canvas with hairlines between rows.
+            .frame(width: tableWidth, alignment: .leading)
+            // Design v2: no card behind the table, it sits on the canvas with hairlines between rows.
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(minWidth: minSize.width, minHeight: minSize.height, alignment: .topLeading)
         }
     }
 
-    private func width(_ column: TableViewColumn) -> CGFloat {
+    private func row(_ item: TaskListItem) -> some View {
+        HStack(spacing: Self.columnSpacing) {
+            ForEach(columns, id: \.self) { column in
+                cell(item, column)
+                    .modifier(TableReorderHandle(id: item.task.localId, isFirst: column == columns.first, onMove: onMove))
+                    .frame(width: width(column), alignment: .leading)
+                    .frame(minHeight: Self.rowHeight)
+                    .padding(.vertical, Self.rowPadding)
+                    .padding(.horizontal, Self.cellSide)
+            }
+        }
+        // The selected row's 13% primary band.
+        .background(isSelected(item) ? Color(.primary).opacity(0.13) : Color.clear)
+    }
+
+    /// Column widths grow with the text size (which the Mac does not have).
+    private func width(_ column: TableViewColumn) -> CGFloat { Self.baseWidth(column) * max(typeScale, 1) }
+
+    private var tableWidth: CGFloat {
+        columns.reduce(0) { $0 + width($1) + 2 * Self.cellSide } + CGFloat(max(columns.count - 1, 0)) * Self.columnSpacing
+    }
+
+    /// Room for the header with its sort arrow and for the usual content; longer text is cut short.
+    static func baseWidth(_ column: TableViewColumn) -> CGFloat {
         switch column {
-        case .title: return 260
-        case .index, .done: return 44
-        case .priority, .percentDone, .commentCount: return 80
-        case .createdBy: return 130
-        default: return 110
+        case .title: return 320
+        case .index: return 80
+        case .done: return 56
+        case .priority, .percentDone, .commentCount: return 100
+        case .labels: return 240
+        case .project: return 170
+        case .createdBy, .assignees, .dueDate, .startDate, .endDate, .updated, .created, .doneAt: return 160
         }
     }
 
@@ -293,7 +306,7 @@ struct TableGridView: View {
             onHeaderTap(column)
         } label: {
             HStack(spacing: 4) {
-                Text(column.label).font(Self.headerFont).foregroundStyle(Self.headerColour)
+                Text(column.label).font(Self.headerFont).foregroundStyle(Self.headerColour).lineLimit(1)
                 if let key {
                     Image(systemName: Self.sortSymbol(key.direction == .asc))
                         .font(Theme.footnote)
@@ -305,7 +318,7 @@ struct TableGridView: View {
         .buttonStyle(.plain)
         .macPointer()
         .disabled(!column.sortable)
-        .frame(minWidth: width(column), alignment: .leading)
+        .frame(width: width(column), alignment: .leading)
         .accessibilityAddTraits(.isHeader)
         .accessibilityValue(key.map { $0.direction == .asc ? "Sorted ascending" : "Sorted descending" } ?? "")
         .accessibilityHint(column.sortable ? "Changes the sort order" : "")
@@ -354,12 +367,14 @@ struct TableGridView: View {
             let text = TableCells.text(task, column, projectTitle: item.projectTitle, now: Date(), display: dateDisplay, extras: extras)
             Text(text ?? (Self.emptyText.isEmpty ? "–" : Self.emptyText))
                 .font(Theme.caption)
+                .lineLimit(1)
                 .foregroundStyle(text == nil ? Self.unknownColour : Color(.foreground))
                 .accessibilityLabel("\(column.label): \(text ?? "unknown")")
         default:
             let text = TableCells.text(task, column, projectTitle: item.projectTitle, now: Date(), display: dateDisplay)
             Text(text ?? Self.emptyText)
                 .font(Theme.caption)
+                .lineLimit(1)
                 .foregroundStyle(text == nil ? Self.emptyColour : Color(.foreground))
                 // Named per cell, so a row read cell by cell still says which column each value is.
                 .accessibilityLabel(text.map { "\(column.label): \($0)" } ?? "")
@@ -378,21 +393,3 @@ extension TableGridView {
         #endif
     }
 }
-
-#if os(macOS)
-/// The selected row's 13% primary band: its cells fill the row's height and their column's width, so the tint has no
-/// gaps. Unselected cells keep their own size (see the stripes note in `TableGridView`).
-private struct TableSelectedBand: ViewModifier {
-    let selected: Bool
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if selected {
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .background(Color(.primary).opacity(0.13))
-        } else {
-            content
-        }
-    }
-}
-#endif
