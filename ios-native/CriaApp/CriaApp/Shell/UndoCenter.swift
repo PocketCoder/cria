@@ -104,6 +104,14 @@ final class UndoCenter {
         }
     }
 
+    /// Shows why an action failed, for screens with nowhere of their own to say so. The last step can still be undone
+    /// with ⌘Z; only its toast makes way.
+    func report(_ message: String) {
+        offer = nil
+        dismissTask?.cancel()
+        failure = message
+    }
+
     func dismiss() {
         offer = nil
         failure = nil
@@ -117,6 +125,25 @@ extension Notification.Name {
 }
 
 extension Optional where Wrapped == UndoCenter {
+    /// Runs an action and shows its error in the toast. False when it failed. For the shell's own content only: a
+    /// sheet covers the toast, so a sheet shows its errors itself.
+    @MainActor @discardableResult
+    func attempt(_ action: () throws -> Void) -> Bool {
+        do {
+            try action()
+            return true
+        } catch {
+            self?.report(ErrorMessage.text(for: error))
+            return false
+        }
+    }
+
+    /// Ticks or unticks a task, with an undo toast.
+    @MainActor @discardableResult
+    func toggleDone(_ services: AppServices, _ task: TaskRecord) -> Bool {
+        attempt { try updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done)) }
+    }
+
     /// Updates a task with an undo toast when the shell provides one (a row in a sheet may have none).
     @MainActor
     func updateTask(_ services: AppServices, localId: String, patch: TaskPatch, message: String? = nil) throws {

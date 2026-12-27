@@ -27,6 +27,8 @@ struct EditorHost: View {
     @State private var photo: PhotosPickerItem?
     @State private var showPhotoPicker = false
     @State private var viewingImage: ImageViewerItem?
+    /// Why the last pasted or picked image was not added.
+    @State private var imageError: String?
     #if os(macOS)
     @State private var mentionPopover = MacMentionPopover()
     @State private var editing = false
@@ -61,6 +63,14 @@ struct EditorHost: View {
             }
             .onChange(of: showLink) { _, showing in
                 if !showing { finishLink() }
+            }
+            .alert(
+                "Can't add the image", isPresented: Binding(get: { imageError != nil }, set: { if !$0 { imageError = nil } }),
+                presenting: imageError
+            ) { _ in
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text($0)
             }
             .onChange(of: photo) { _, item in
                 guard let item else { return }
@@ -172,7 +182,10 @@ struct EditorHost: View {
 
     private func insertPhoto(_ item: PhotosPickerItem) async {
         defer { photo = nil }
-        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            imageError = "The photo could not be read. Try another one."
+            return
+        }
         let type = item.supportedContentTypes.first
         let name = "photo-\(Int(Date().timeIntervalSince1970)).\(type?.preferredFilenameExtension ?? "jpg")"
         await insertImageData(data, name: name, mime: type?.preferredMIMEType ?? "image/jpeg")
@@ -180,9 +193,13 @@ struct EditorHost: View {
 
     /// Queues the bytes as an attachment and puts the image in the text as `cria://pending/{id}` until it uploads.
     private func insertImageData(_ data: Data, name: String, mime: String) async {
-        guard let taskLocalId,
-              let localId = try? services.attachFile(taskLocalId: taskLocalId, fileName: name, mime: mime, data: data) else { return }
-        controller.insertImage(RichImage(src: "cria://pending/\(localId)", alt: name))
+        guard let taskLocalId else { return }
+        do {
+            let localId = try services.attachFile(taskLocalId: taskLocalId, fileName: name, mime: mime, data: data)
+            controller.insertImage(RichImage(src: "cria://pending/\(localId)", alt: name))
+        } catch {
+            imageError = ErrorMessage.text(for: error)
+        }
     }
 }
 

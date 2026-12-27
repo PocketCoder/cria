@@ -246,6 +246,7 @@ private extension View {
 struct MacTaskInspector: View {
     let services: AppServices
     let actions: MacActions
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     var body: some View {
         if let id = actions.openTaskId {
@@ -264,13 +265,22 @@ struct MacTaskInspector: View {
     /// Files dropped on a task's detail are queued as attachments, as the iOS Add file does.
     private func attach(_ urls: [URL], to taskLocalId: String) -> Bool {
         var queued = false
+        var failures: [String] = []
         for url in urls where url.isFileURL {
-            guard let data = try? Data(contentsOf: url) else { continue }
+            let name = url.lastPathComponent
+            guard let data = try? Data(contentsOf: url) else {
+                failures.append("Could not read \(name).")
+                continue
+            }
             let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            if (try? services.attachFile(taskLocalId: taskLocalId, fileName: url.lastPathComponent, mime: mime, data: data)) != nil {
+            do {
+                _ = try services.attachFile(taskLocalId: taskLocalId, fileName: name, mime: mime, data: data)
                 queued = true
+            } catch {
+                failures.append("Could not attach \(name). \(ErrorMessage.text(for: error))")
             }
         }
+        if !failures.isEmpty { undo?.report(failures.joined(separator: " ")) }
         return queued
     }
 }

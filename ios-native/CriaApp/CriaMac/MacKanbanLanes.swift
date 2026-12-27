@@ -57,7 +57,7 @@ struct MacKanbanLanes: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: Theme.checkGap) {
                     PriorityCheck(priority: parent.priority, isDone: parent.done, size: 16) {
-                        _ = try? undo.updateTask(services, localId: parent.localId, patch: TaskPatch(done: !parent.done))
+                        undo.toggleDone(services, parent)
                     }
                     Button { openTask?(parent.localId) } label: {
                         Text(parent.title)

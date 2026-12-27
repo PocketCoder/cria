@@ -225,8 +225,10 @@ struct GanttTray: View {
 
     /// Gives a dateless task a default span starting today.
     private func schedule(_ node: GanttNode) {
-        _ = try? undo.setGanttDates(
-            services, taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
-        )
+        undo.attempt {
+            try undo.setGanttDates(
+                services, taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
+            )
+        }
     }
 }

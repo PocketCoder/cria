@@ -127,7 +127,9 @@ struct GanttChart: View {
                     onReorder: { rows in onReorder(place.taskLocalId, rows) },
                     onOpen: { open(place.taskLocalId) },
                     onCommit: { start, end in
-                        _ = try? undo.setGanttDates(services, taskLocalId: place.taskLocalId, start: start, end: end)
+                        undo.attempt {
+                            try undo.setGanttDates(services, taskLocalId: place.taskLocalId, start: start, end: end)
+                        }
                     }
                 )
                 .offset(
@@ -146,11 +148,13 @@ struct GanttChart: View {
         .dropDestination(for: String.self) { items, location in
             guard let taskId = items.first.flatMap(KanbanPayload.taskId(from:)) else { return false }
             let start = GanttGeometry.day(atX: location.x, range: range, dayWidth: dayWidth)
-            _ = try? undo.setGanttDates(
-                services, taskLocalId: taskId, start: start, end: start + GanttMetrics.defaultSpanDays - 1
-            )
-            trayDrops += 1
-            return true
+            let scheduled = undo.attempt {
+                try undo.setGanttDates(
+                    services, taskLocalId: taskId, start: start, end: start + GanttMetrics.defaultSpanDays - 1
+                )
+            }
+            if scheduled { trayDrops += 1 }
+            return scheduled
         } isTargeted: { dropTargeted = $0 }
         .sensoryFeedback(.impact(weight: .light), trigger: trayDrops)
     }

@@ -13,7 +13,8 @@ extension MacActions {
 
     var hasCommandTarget: Bool { commandTarget != nil }
 
-    /// False when there is no task to act on, or the command needs the open task's pickers.
+    /// False when there is no task to act on, or the command needs the open task's pickers. A command that was tried
+    /// and failed is true: its error is in the undo toast.
     @discardableResult
     func task(_ command: TaskCommand) -> Bool {
         guard let id = commandTarget else { return false }
@@ -23,20 +24,32 @@ extension MacActions {
         }
         guard let services, let task = try? services.store.task(localId: id) else { return false }
         switch command {
-        case .done: return update(id, TaskPatch(done: !task.done), services)
-        case .favourite: return update(id, TaskPatch(isFavorite: !task.isFavorite), services)
+        case .done:
+            undo.toggleDone(services, task)
+            return true
+        case .favourite:
+            undo.attempt { try undo.updateTask(services, localId: id, patch: TaskPatch(isFavorite: !task.isFavorite)) }
+            return true
         case .delete:
-            if let undo {
-                try? undo.deleteTask(localId: id, title: task.title)
-            } else {
-                try? services.store.deleteTask(localId: id)
+            undo.attempt {
+                if let undo {
+                    try undo.deleteTask(localId: id, title: task.title)
+                } else {
+                    try services.store.deleteTask(localId: id)
+                }
             }
             return true
         case .copyLink:
             guard let url = services.taskWebURL(task) else { return false }
             return copy(url.absoluteString)
         case .subscribe:
-            Task { try? await services.setTaskSubscribed(localId: id, subscribed: !task.isSubscribed) }
+            Task {
+                do {
+                    try await services.setTaskSubscribed(localId: id, subscribed: !task.isSubscribed)
+                } catch {
+                    undo?.report(ErrorMessage.text(for: error))
+                }
+            }
             return true
         // The Due, Priority, Labels and Move pickers belong to the open task's detail.
         case .due, .priority, .labels, .move: return false
@@ -57,16 +70,12 @@ extension MacActions {
 
     /// Task > Duplicate: copies the target and opens the copy.
     func duplicateTarget() {
-        guard let id = commandTarget, let copy = try? services?.store.duplicateTask(localId: id) else { return }
-        openTask(copy.localId)
+        guard let id = commandTarget, let services else { return }
+        undo.attempt { openTask(try services.store.duplicateTask(localId: id).localId) }
     }
 
     private func post(_ raw: String, to id: String) {
         NotificationCenter.default.post(name: .criaTaskCommand, object: raw, userInfo: ["task": id])
-    }
-
-    private func update(_ id: String, _ patch: TaskPatch, _ services: AppServices) -> Bool {
-        (try? undo.updateTask(services, localId: id, patch: patch)) != nil
     }
 
     private func copy(_ text: String) -> Bool {

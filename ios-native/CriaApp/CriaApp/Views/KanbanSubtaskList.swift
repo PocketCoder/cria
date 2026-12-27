@@ -64,7 +64,7 @@ struct KanbanSubtaskList: View {
         let task = row.task
         return HStack(spacing: 0) {
             PriorityCheck(priority: task.priority, isDone: task.done, size: 16) {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+                undo.toggleDone(services, task)
             }
             openLink(task.localId) {
                 VStack(alignment: .leading, spacing: 2) {
