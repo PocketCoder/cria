@@ -10,7 +10,7 @@ final class RetrySafetyTests: XCTestCase {
             input: TaskInput(title: "Pack", projectLocalId: project), subtaskTitles: ["Socks", "refused"]
         )
         let parse: (String) -> QuickAddResult = { line in
-            var result = parseQuickAddTask(line, mode: .vikunja)
+            var result = parseQuickAddTask(line, options: QuickAddOptions(mode: .vikunja))
             // A subtask with no title is refused by the store.
             if line == "refused" { result.title = "" }
             return result

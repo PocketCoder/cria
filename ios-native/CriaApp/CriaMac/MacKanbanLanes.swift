@@ -14,6 +14,8 @@ struct MacKanbanLanes: View {
     let lanes: [KanbanLane]
     let labels: [String: [LabelRecord]]
     let subtaskInfo: KanbanSubtaskInfo
+    /// Assignees by task local id, for the cards' avatars.
+    let assignees: [String: [AssigneeRecord]]
     let readOnly: Bool
     /// Moves a task to the end of a column.
     let onMove: (String, KanbanColumn) -> Void
@@ -118,17 +120,14 @@ struct MacKanbanLanes: View {
         })
     }
 
-    @ViewBuilder private func card(_ task: TaskRecord, in column: KanbanColumn) -> some View {
-        let view = KanbanCardView(
+    private func card(_ task: TaskRecord, in column: KanbanColumn) -> some View {
+        KanbanCardView(
             services: services, task: task, labels: labels[task.localId] ?? [],
+            assignees: assignees[task.localId] ?? [],
             moveTargets: readOnly ? [] : columns.filter { $0.bucket.localId != column.bucket.localId },
             onMove: { onMove(task.localId, $0) },
+            onDragStart: readOnly ? nil : {},
             progress: subtaskInfo.progress[task.localId]
         )
-        if readOnly {
-            view
-        } else {
-            view.onDrag { NSItemProvider(object: KanbanPayload.make(task.localId) as NSString) }
-        }
     }
 }

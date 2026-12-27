@@ -50,7 +50,8 @@ extension QuickAddSheet {
         // A task whose project has gone from this device cannot be added.
         queue = draft.queue.filter { item in projects.contains { $0.localId == item.input.projectLocalId } }
             .map { QueuedQuickAdd(item: $0) }
-        let typed = parseQuickAddTask(draft.line, mode: mode).projectTitle.flatMap { findProject(titled: $0, in: projects)?.localId }
+        let typed = parseQuickAddTask(draft.line, options: parseOptions).projectTitle
+            .flatMap { findProject(titled: $0, in: projects)?.localId }
         if let project = draft.pickedProjectId, projects.contains(where: { $0.localId == project }) {
             projectId = project
             picked.insert(.project)

@@ -22,6 +22,8 @@ struct TaskRowLink: View {
     /// Design system v2: a tap opens the row in place as a card. Nil inside a sheet, where the row opens as before.
     @Environment(\.inlineTaskState) private var inline
     @State private var failure: String?
+    /// Add subtask, from the press-and-hold menu.
+    @State private var quickRequest: TaskQuickRequest?
     @State private var scheduling = false
     /// Counts completions made from a swipe or the menu; the ring plays its own haptic for a tap.
     @State private var completions = 0
@@ -86,6 +88,7 @@ struct TaskRowLink: View {
                 repeatValue: RepeatValue(after: item.task.repeatAfter, mode: item.task.repeatMode)
             ) { iso, chosen in schedule(iso, repeatValue: chosen) }
         }
+        .modifier(TaskQuickPrompts(services: services, target: TaskQuickTarget(item.task), request: $quickRequest))
         .contextMenu { menuItems } preview: {
             TaskRowView(item: item, showProject: true) {}
                 .padding()
@@ -185,6 +188,7 @@ struct TaskRowLink: View {
     @ViewBuilder private var iosMenuItems: some View {
         Button(item.task.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") { toggleWithHaptic() }
         Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
+        Button("Add subtask\u{2026}", systemImage: "plus.square.on.square") { quickRequest = .subtask }
         Button("Deadline tomorrow", systemImage: "sunrise") { dueTomorrow() }
         Button("Deadline…", systemImage: "flag") { scheduling = true }
         Menu("Defer", systemImage: "clock.arrow.circlepath") {
@@ -199,7 +203,7 @@ struct TaskRowLink: View {
         }
         SectionMoveMenu(taskLocalId: item.task.localId)
         Divider()
-        Button("Duplicate", systemImage: "plus.square.on.square") { duplicate() }
+        Button("Duplicate", systemImage: "doc.on.doc") { duplicate() }
         // A task that has not synced has no web address yet.
         Button("Copy link", systemImage: "link") { copyLink() }
             .disabled(services.taskWebURL(item.task) == nil)
@@ -256,6 +260,7 @@ extension TaskRowLink {
             onToggleCollapsed: { tree.onToggleCollapsed() },
             onSelect: selection == nil ? nil : { selection?.start(with: item.task.localId) }
         )
+        Button("Add Subtask\u{2026}", systemImage: "plus.square.on.square") { quickRequest = .subtask }
         SectionMoveMenu(taskLocalId: item.task.localId)
     }
 }
@@ -302,9 +307,8 @@ extension TaskRowLink {
         attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }
     }
 
-    /// Undoing a done task saves at once. Completing shows the done state first and saves after about a second (design
-    /// system v2), so the tick and the strikethrough are seen, and a mis-tap can be undone in place, before the row
-    /// leaves a list of open tasks. Leaving the screen or the app inside that second saves at once.
+    /// Undoing a done task saves at once. Completing shows the done state and saves about a second later (design system
+    /// v2), so the tick is seen and a mis-tap can be undone in place. Leaving the screen or the app saves at once.
     private func toggle() {
         let localId = item.task.localId
         pendingSave?.cancel()

@@ -50,3 +50,24 @@ struct KanbanDragPreview: View {
         .shadow(color: .black.opacity(0.35), radius: 16, y: 10)
     }
 }
+
+/// Makes a card draggable, with the card lifted at a slight tilt as the preview. `onDrag` rather than `draggable`, so
+/// the board hears the drag begin.
+struct KanbanCardDrag: ViewModifier {
+    let task: TaskRecord
+    /// Nil leaves the card where it is.
+    let onStart: (() -> Void)?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let onStart {
+            content.onDrag {
+                onStart()
+                return NSItemProvider(object: KanbanPayload.make(task.localId) as NSString)
+            } preview: {
+                KanbanDragPreview(title: task.title)
+            }
+        } else {
+            content
+        }
+    }
+}

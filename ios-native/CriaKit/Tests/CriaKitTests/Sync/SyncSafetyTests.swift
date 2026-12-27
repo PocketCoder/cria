@@ -79,6 +79,7 @@ final class SyncSafetyTests: XCTestCase {
         let other = try seedSyncedTask(store, serverId: 11, title: "other")
         try store.updateTask(localId: local, patch: TaskPatch(title: "again"))
         try store.updateTask(localId: other, patch: TaskPatch(title: "unrelated"))
+        server.json("GET /tasks/11", taskJSON(id: 11, projectId: 1, title: "other"))
         server.json("POST /tasks/11", #"{"id":11,"project_id":1,"title":"unrelated"}"#)
         await drainer(server.api(), store).drain()
         XCTAssertTrue(server.requests.contains { $0.httpMethod == "POST" && $0.url?.path.hasSuffix("/tasks/11") == true })
