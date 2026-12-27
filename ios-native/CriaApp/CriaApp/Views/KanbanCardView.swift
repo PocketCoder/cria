@@ -235,7 +235,10 @@ struct KanbanCardView: View {
             CriaChip(text: "\(progress.done)/\(progress.total)", systemImage: "checklist", tint: Color(.mutedForeground))
         }
         if showsWhen, let start = task.startDate {
-            CriaChip(text: DueDates.label(start, now: Date(), display: dateDisplay), systemImage: "star", tint: Color(.warningText))
+            CriaChip(
+                text: DueDates.label(start, now: Date(), display: dateDisplay),
+                systemImage: TaskSymbol.when, tint: Color(.warningText)
+            )
         }
         if showsDue, let due = task.dueDate {
             CriaChip(
@@ -246,7 +249,7 @@ struct KanbanCardView: View {
         }
         if showsPriority, let name = TableCells.priorityName(task.priority) {
             CriaChip(
-                text: name, systemImage: "flag.fill",
+                text: name, systemImage: TaskSymbol.priority,
                 tint: ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground)
             )
         }
@@ -321,6 +324,15 @@ extension KanbanCardView {
         macProgress != nil || hasChips || task.repeatAfter > 0 || hasNotes || commentCount > 0
     }
 
+    @ViewBuilder private var whenSignal: some View {
+        if showsWhen, let start = task.startDate {
+            MacSignal(
+                systemImage: TaskSymbol.when, text: DueDates.label(start, now: Date(), display: dateDisplay),
+                tint: MacTheme.marigold
+            )
+        }
+    }
+
     /// The Mac card's line: the same quiet glyphs as a Mac row (`MacSignal`), in the same order.
     @ViewBuilder private func macSignals(hasNotes: Bool) -> some View {
         Group {
@@ -330,7 +342,7 @@ extension KanbanCardView {
                 } else {
                     // Opens the subtasks: same-column ones with ticks, then pointers to the cards elsewhere.
                     Button {
-                        withAnimation(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
+                        withMotion(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
                     } label: {
                         HStack(spacing: 3) {
                             MacSignal.subtasks(done: progress.done, total: progress.total)
@@ -346,9 +358,7 @@ extension KanbanCardView {
                     .help(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks")
                 }
             }
-            if showsWhen, let start = task.startDate {
-                MacSignal(systemImage: "star", text: DueDates.label(start, now: Date(), display: dateDisplay), tint: MacTheme.marigold)
-            }
+            whenSignal
             if showsDue, let due = task.dueDate {
                 MacSignal(
                     systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay),
@@ -358,7 +368,7 @@ extension KanbanCardView {
             if task.repeatAfter > 0 { MacSignal(systemImage: "repeat", spoken: "Repeats") }
             if showsPriority, let name = TableCells.priorityName(task.priority) {
                 MacSignal(
-                    systemImage: "flag.fill", text: name,
+                    systemImage: TaskSymbol.priority, text: name,
                     tint: ThemeToken.priority(task.priority).map { Color($0) } ?? MacTheme.label2
                 )
             }

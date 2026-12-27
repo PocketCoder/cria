@@ -112,7 +112,7 @@ public struct TaskUndoStep: Equatable, Sendable, Codable {
         let subject = count == 1 ? "Task" : "\(count) tasks"
         if let done = patch.done { return "\(subject) \(done ? "completed" : "reopened")" }
         if patch.projectLocalId != nil { return "\(subject) moved" }
-        if let due = patch.dueDate { return due.isEmpty ? "Due date cleared" : "\(subject) rescheduled" }
+        if let due = patch.dueDate { return due.isEmpty ? "Deadline cleared" : "\(subject) rescheduled" }
         if patch.priority != nil { return "Priority changed" }
         if patch.isFavorite != nil { return "Favourite changed" }
         return "\(subject) updated"

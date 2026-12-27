@@ -151,8 +151,7 @@ struct TableCompactRow: View {
             return Color(.mutedForeground)
         case .priority:
             return ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground)
-        default:
-            return Color(.mutedForeground)
+        default: return Color(.mutedForeground)
         }
     }
 
@@ -160,9 +159,10 @@ struct TableCompactRow: View {
         switch column {
         case .index: return "number"
         case .project: return "folder"
-        case .priority: return "flag"
+        case .priority: return TaskSymbol.priority
         case .percentDone: return "chart.pie"
-        case .dueDate, .startDate, .endDate: return "calendar"
+        case .dueDate: return "flag"
+        case .startDate, .endDate: return TaskSymbol.when
         case .updated, .created: return "clock"
         case .doneAt: return "checkmark"
         case .createdBy: return "person"

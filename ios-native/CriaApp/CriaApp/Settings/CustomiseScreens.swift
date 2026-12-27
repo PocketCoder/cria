@@ -123,7 +123,7 @@ struct DatesAndTasksSettingsView: View {
             } header: {
                 Text("Smart date recognition")
             } footer: {
-                Text("Quick add turns words like “tomorrow at 5pm” into the due date. Off, they stay in the title.")
+                Text("Quick add turns words like “tomorrow at 5pm” into the deadline. Off, they stay in the title.")
             }
             Section("Date phrases") {
                 Picker("Interpret “next week” as", selection: $prefs.value.custom.nextWeekDay) {
@@ -195,7 +195,7 @@ extension QuickAddAction {
     var symbol: String {
         switch self {
         case .date: return "flag"
-        case .priority: return "exclamationmark.2"
+        case .priority: return TaskSymbol.priority
         case .reminders: return "bell"
         case .labels: return "tag"
         }

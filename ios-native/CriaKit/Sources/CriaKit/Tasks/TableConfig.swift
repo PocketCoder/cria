@@ -194,7 +194,7 @@ public enum TableCells {
         }
     }
 
-    /// The text for the sort in force, such as "Due Date, earliest first", or nil for no sort.
+    /// The text for the sort in force, such as "Deadline, earliest first", or nil for no sort.
     public static func sortSummary(_ keys: [TableSortKey]) -> String? {
         guard let key = keys.first else { return nil }
         let order: String

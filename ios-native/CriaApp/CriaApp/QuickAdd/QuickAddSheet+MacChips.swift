@@ -41,7 +41,7 @@ extension QuickAddSheet {
         .accessibilityLabel("Project")
     }
 
-    /// When (design v2): the start date, a marigold star once set.
+    /// When (design v2): the start date, a marigold calendar once set.
     private var panelWhenMenu: some View {
         Menu {
             Button("Today") { whenISO = presetISO(for: Date()) }
@@ -55,7 +55,7 @@ extension QuickAddSheet {
         } label: {
             CriaChip(
                 text: whenISO.isEmpty ? "When" : DueDates.label(whenISO, now: Date(), display: dateDisplay),
-                systemImage: "star", tint: whenISO.isEmpty ? Self.unsetTint : Color(.warningText)
+                systemImage: TaskSymbol.when, tint: whenISO.isEmpty ? Self.unsetTint : Color(.warningText)
             )
         }
         .macChipMenu()
@@ -104,7 +104,7 @@ extension QuickAddSheet {
             .pickerStyle(.inline)
         } label: {
             CriaChip(
-                text: priority == 0 ? "Priority" : "P\(priority)", systemImage: "flag",
+                text: priority == 0 ? "Priority" : "P\(priority)", systemImage: TaskSymbol.priority,
                 tint: priority == 0 ? Self.unsetTint : Color(.primary)
             )
         }

@@ -25,12 +25,13 @@ enum SearchFilterChips {
         }
         if let priority = query.priority {
             chips.append(SearchFilterChip(
-                id: "priority", text: "Priority \(name(priority))", systemImage: "flag", tint: Color(.warningText)
+                id: "priority", text: "Priority \(name(priority))", systemImage: TaskSymbol.priority, tint: Color(.warningText)
             ))
         }
         if let minimum = query.minimumPriority {
             chips.append(SearchFilterChip(
-                id: "minimumPriority", text: "\(name(minimum)) priority or above", systemImage: "flag", tint: Color(.warningText)
+                id: "minimumPriority", text: "\(name(minimum)) priority or above", systemImage: TaskSymbol.priority,
+                tint: Color(.warningText)
             ))
         }
         let text = query.text.trimmingCharacters(in: .whitespacesAndNewlines)

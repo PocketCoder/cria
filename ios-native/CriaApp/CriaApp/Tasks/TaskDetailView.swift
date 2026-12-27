@@ -195,7 +195,7 @@ struct TaskDetailView: View {
             form(task).formStyle(.grouped)
                 .onChange(of: sheets.jumpToComment) { _, target in
                     guard let target else { return }
-                    withAnimation { proxy.scrollTo(CommentAnchor.id(target), anchor: .top) }
+                    withMotion { proxy.scrollTo(CommentAnchor.id(target), anchor: .top) }
                     sheets.jumpToComment = nil
                 }
         }

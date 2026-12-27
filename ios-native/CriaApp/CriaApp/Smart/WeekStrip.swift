@@ -29,7 +29,7 @@ struct WeekStrip: View {
             }
             expandToggle
         }
-        .animation(.snappy(duration: 0.25), value: expanded)
+        .motion(.snappy(duration: 0.25), value: expanded)
     }
 
     private var expandToggle: some View {

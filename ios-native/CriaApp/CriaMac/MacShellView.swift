@@ -44,7 +44,7 @@ struct MacShellView: View {
             if actions.openTaskId != nil {
                 actions.openTaskId = nil
             } else {
-                withAnimation(.snappy(duration: 0.25)) { inlineTask.id = nil }
+                withMotion(.snappy(duration: 0.25)) { inlineTask.id = nil }
             }
         }
         .onChange(of: actions.searchRequest) { searchFocused = true }
