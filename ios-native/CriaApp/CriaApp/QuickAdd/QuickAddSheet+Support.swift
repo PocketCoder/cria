@@ -33,6 +33,64 @@ extension QuickAddSheet {
     }
 }
 
+extension QuickAddSheet {
+    var addedLine: some View {
+        Group {
+            if let addedTitle {
+                Text(addedTitle).font(Theme.caption).foregroundStyle(Color(.mutedForeground))
+            }
+        }
+    }
+}
+
+/// The sheets quick add gives way to.
+enum QuickAddHandOff {
+    case ramble, photo
+}
+
+extension QuickAddSheet {
+    /// Something typed or queued that closing would throw away.
+    var hasUnsavedInput: Bool { !draft.isEmpty }
+
+    /// Goes to Ramble or List from photo, asking first when that would lose something.
+    func requestHandOff(_ next: QuickAddHandOff) {
+        if hasUnsavedInput { pendingHandOff = next } else { handOff(next) }
+    }
+
+    func handOff(_ next: QuickAddHandOff) {
+        discardDraft()
+        #if os(macOS)
+        // The Mac panel swaps itself to the other screen, so only a sheet is closed first.
+        if onClose == nil { closeSheet() }
+        #else
+        closeSheet()
+        #endif
+        switch next {
+        case .ramble: onRamble?()
+        case .photo: onPhoto?()
+        }
+    }
+}
+
+/// Asks before Ramble or List from photo replaces quick add. An alert, as a dialog would hang off the whole sheet.
+struct QuickAddDiscardAlert: ViewModifier {
+    @Binding var pending: QuickAddHandOff?
+    let queued: Int
+    let onDiscard: (QuickAddHandOff) -> Void
+
+    func body(content: Content) -> some View {
+        content.alert(
+            queued > 0 ? "Discard your task list?" : "Discard this task?",
+            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending
+        ) { next in
+            Button("Discard", role: .destructive) { onDiscard(next) }
+            Button("Keep editing", role: .cancel) {}
+        } message: { _ in
+            Text(queued > 0 ? "The queued tasks have not been added yet." : "It has not been added yet.")
+        }
+    }
+}
+
 enum QuickAddFocus: Hashable {
     case title, description, subtask
 }

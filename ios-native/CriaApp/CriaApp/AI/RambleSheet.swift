@@ -260,20 +260,27 @@ struct RambleSheet: View {
         proposals = []
         finish()
     }
+}
 
+extension RambleSheet {
+    /// Each task leaves the list once it exists, so after a failure only what is left stays and Add makes no duplicates.
     func save() {
+        let batch = chosen
+        var added = 0
         do {
             let store = services.store
             guard let fallback = try store.captureProjectId() else {
                 errorMessage = "Create a project first."
                 return
             }
-            for proposal in chosen {
+            for proposal in batch {
                 try store.createTask(from: proposal, fallbackProjectId: fallback)
+                proposals.removeAll { $0.id == proposal.id }
+                added += 1
             }
             finish()
         } catch {
-            errorMessage = ErrorMessage.text(for: error)
+            errorMessage = (added > 0 ? "Added \(added) of \(batch.count). " : "") + ErrorMessage.text(for: error)
         }
     }
 

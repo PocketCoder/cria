@@ -11,7 +11,10 @@ extension ShoppingPhotoSheet {
             MacPanelHeader(title: "From photo", onBack: finish) { EmptyView() }
             Divider()
             if items.isEmpty {
-                PhotoDropZone(working: working, onData: { data in Task { await recognise(data) } }, onPaste: pasteImage)
+                PhotoDropZone(
+                    working: working, onData: { data in Task { await recognise(data) } }, onPaste: pasteImage,
+                    onUnreadable: { errorMessage = "Could not open that photo." }
+                )
                     .padding(18)
                 if let errorMessage {
                     Text(errorMessage).font(.system(size: 12)).foregroundStyle(Color(.destructive)).padding(.horizontal, 18)
@@ -75,6 +78,8 @@ struct PhotoDropZone: View {
     let working: Bool
     let onData: (Data) -> Void
     let onPaste: () -> Void
+    /// The dropped or chosen file could not be read.
+    let onUnreadable: () -> Void
     @State private var choosing = false
     @State private var targeted = false
 
@@ -104,7 +109,11 @@ struct PhotoDropZone: View {
                 .foregroundStyle(targeted ? Color(.primary) : MacTheme.label3)
         )
         .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first, let data = try? Data(contentsOf: url) else { return false }
+            guard let url = urls.first else { return false }
+            guard let data = try? Data(contentsOf: url) else {
+                onUnreadable()
+                return false
+            }
             onData(data)
             return true
         } isTargeted: { targeted = $0 }
@@ -112,7 +121,7 @@ struct PhotoDropZone: View {
             guard case .success(let url) = result else { return }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            if let data = try? Data(contentsOf: url) { onData(data) }
+            if let data = try? Data(contentsOf: url) { onData(data) } else { onUnreadable() }
         }
     }
 }

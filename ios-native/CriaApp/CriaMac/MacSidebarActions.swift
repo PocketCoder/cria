@@ -79,7 +79,8 @@ final class MacSidebarActions {
         do { try work() } catch { fail(title, error) }
     }
 
-    private func fail(_ title: String, _ error: any Error) {
+    /// Shows an alert on the window, also for actions outside the sidebar (task keys, dropped files, board lanes).
+    func fail(_ title: String, _ error: any Error) {
         failureTitle = title
         failure = ErrorMessage.text(for: error)
     }

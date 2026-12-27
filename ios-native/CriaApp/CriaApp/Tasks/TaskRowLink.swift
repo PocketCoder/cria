@@ -29,6 +29,8 @@ struct TaskRowLink: View {
     @State private var completions = 0
     /// Ticked and waiting to be saved, so the tick, strikethrough and fade show before the row leaves the list.
     @State private var completing = false
+    /// The save waiting for the tick to be seen; nil once it is written or taken back.
+    @State private var pendingSave: Task<Void, Never>?
     /// Double-click (or Rename in the menu) on the Mac: the title is a field until Return, Esc or a click elsewhere.
     @State private var renaming = false
     @State private var draftTitle = ""
@@ -61,12 +63,8 @@ struct TaskRowLink: View {
         .onChange(of: item.task.done) { _, done in
             if !done { recent?.forget(item.task.localId) }
         }
-        #endif
-        #if os(macOS)
         // A run of subtasks sits in one soft rounded box under its parent, in place of guide lines.
         .background { if tree.groupRole != .none { MacSubtaskGroupBackground(role: tree.groupRole) } }
-        #endif
-        #if os(macOS)
         // One look in every list (Today, Inbox, projects, labels, search): no separators, which the Mac draws from the
         // title rather than the ring, and the same insets, with room for the open and hover washes.
         .listRowSeparator(.hidden)
@@ -74,6 +72,7 @@ struct TaskRowLink: View {
             top: 1, leading: 10, bottom: tree.groupRole == .end ? TaskGroupRole.endGap : 1, trailing: 10
         ))
         #endif
+        .modifier(SaveBeforeLeaving(save: commitCompletion))
         .errorHaptic(failure)
         .failureAlert(message: $failure)
     }
@@ -308,11 +307,12 @@ extension TaskRowLink {
         attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }
     }
 
-    /// Undoing a done task saves at once. Completing shows the done state first and saves after about a second (design
-    /// system v2), so the tick and the strikethrough are seen, and a mis-tap can be undone in place, before the row
-    /// leaves a list of open tasks.
+    /// Undoing a done task saves at once. Completing shows the done state and saves about a second later (design system
+    /// v2), so the tick is seen and a mis-tap can be undone in place. Leaving the screen or the app saves at once.
     private func toggle() {
         let localId = item.task.localId
+        pendingSave?.cancel()
+        pendingSave = nil
         #if os(macOS)
         // A row kept after completing still holds the open snapshot: unticking it reopens the task.
         if let recent, recent.contains(localId) {
@@ -343,16 +343,23 @@ extension TaskRowLink {
         #else
         let delay = 1_200
         #endif
-        Task { @MainActor in
+        pendingSave = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(delay))
-            guard completing else { return }
-            attempt { try undo.updateTask(services, localId: localId, patch: TaskPatch(done: true)) }
-            if failure != nil {
-                #if os(macOS)
-                recent?.forget(localId)
-                #endif
-                withMotion { completing = false }
-            }
+            if !Task.isCancelled { commitCompletion() }
+        }
+    }
+
+    /// Writes the waiting completion, once; does nothing when none is waiting.
+    private func commitCompletion() {
+        guard let pendingSave else { return }
+        pendingSave.cancel()
+        self.pendingSave = nil
+        attempt { try undo.updateTask(services, localId: item.task.localId, patch: TaskPatch(done: true)) }
+        if failure != nil {
+            #if os(macOS)
+            recent?.forget(item.task.localId)
+            #endif
+            withMotion { completing = false }
         }
     }
 

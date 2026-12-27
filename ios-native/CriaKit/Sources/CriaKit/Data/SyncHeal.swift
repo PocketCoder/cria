@@ -30,12 +30,12 @@ extension CriaStore {
                  WHERE (dirty = 1 OR deleted = 1) AND server_id IS NOT NULL
                    AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity_local_id = tasks.local_id)
                    AND NOT EXISTS (SELECT 1 FROM outbox_dead_letter d WHERE d.entity_local_id = tasks.local_id)
+                   AND (deleted = 1 OR NOT EXISTS (SELECT 1 FROM conflicts c WHERE c.entity_type = 'task'
+                                      AND c.entity_local_id = tasks.local_id AND c.resolved_at IS NULL))
                    AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity_type = 'project' AND o.op = 'delete'
                                       AND o.entity_local_id = tasks.project_local_id)
                    AND NOT EXISTS (SELECT 1 FROM outbox_dead_letter d WHERE d.entity_type = 'project' AND d.op = 'delete'
                                       AND d.entity_local_id = tasks.project_local_id)
-                   AND NOT EXISTS (SELECT 1 FROM conflicts c WHERE c.entity_type = 'task' AND c.resolved_at IS NULL
-                                      AND c.entity_local_id = tasks.local_id)
                 """)
             healed += connection.changesCount
             for (table, entity) in [("projects", OutboxEntity.project), ("labels", .label)] {
@@ -44,8 +44,8 @@ extension CriaStore {
                      WHERE (dirty = 1 OR deleted = 1) AND server_id IS NOT NULL
                        AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity_local_id = \(table).local_id)
                        AND NOT EXISTS (SELECT 1 FROM outbox_dead_letter d WHERE d.entity_local_id = \(table).local_id)
-                       AND NOT EXISTS (SELECT 1 FROM conflicts c WHERE c.entity_type = '\(entity.rawValue)' AND c.resolved_at IS NULL
-                                          AND c.entity_local_id = \(table).local_id)
+                       AND (deleted = 1 OR NOT EXISTS (SELECT 1 FROM conflicts c WHERE c.entity_type = '\(entity.rawValue)'
+                                          AND c.entity_local_id = \(table).local_id AND c.resolved_at IS NULL))
                     """)
                 healed += connection.changesCount
             }

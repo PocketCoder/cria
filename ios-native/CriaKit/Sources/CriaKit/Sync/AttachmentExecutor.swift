@@ -57,13 +57,28 @@ public struct AttachmentExecutor: OutboxExecutor {
             reply = cached
         } else {
             let bytes = try queuedBytes(payload)
-            reply = try await api.uploadAttachment(taskId: taskServerId, fileName: payload.fileName, mime: payload.mime, bytes: bytes)
+            reply = try await send(bytes, payload, op, taskServerId: taskServerId, api, store)
             try store.cacheUploadResult(opId: op.id, payload: op.payloadObject, uploaded: reply)
         }
         guard let uploaded = try? JSONDecoder().decode(TaskAttachmentResponse.self, from: reply) else {
             throw ApiError(status: 0, code: nil, message: "task_attachment: unreadable upload response", retryable: false)
         }
         return uploaded
+    }
+
+    /// The attachment an earlier, unanswered upload left on the server, else the result of uploading now.
+    private func send(
+        _ bytes: Data, _ payload: Parsed, _ op: OutboxRow, taskServerId: Int, _ api: ApiClient, _ store: CriaStore
+    ) async throws -> Data {
+        let found = try await api.recoverCreate(
+            op, text: payload.fileName, table: "task_attachments", in: store, path: "/tasks/\(taskServerId)/attachments"
+        ) { object in
+            // A file of the same name but another size is a different file.
+            guard let file = object["file"] as? [String: Any], file["size"] as? Int == bytes.count else { return nil }
+            return file["name"] as? String
+        }
+        if let found { return found }
+        return try await api.uploadAttachment(taskId: taskServerId, fileName: payload.fileName, mime: payload.mime, bytes: bytes)
     }
 
     private func queuedBytes(_ payload: Parsed) throws -> Data {

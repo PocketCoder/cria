@@ -31,12 +31,12 @@ jobs:
       matrix:
         platform: [ios, mac]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/apple-setup
       - name: Take the screenshots
         run: scripts/screenshots.sh ${{ matrix.platform }} out
       # Also after a failure: the scenes taken before it help to see what went wrong.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: screenshots-${{ matrix.platform }}

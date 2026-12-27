@@ -144,9 +144,7 @@ struct KanbanCardView: View {
     /// and delete are actions. The subtask disclosure below it stays a separate element.
     private var header: some View {
         HStack(alignment: Self.headerAlignment, spacing: Theme.checkGap) {
-            PriorityCheck(priority: task.priority, isDone: task.done, size: Self.ringSize) {
-                toggleDone(task)
-            }
+            PriorityCheck(priority: task.priority, isDone: task.done, size: Self.ringSize) { toggleDone(task) }
             // The 44pt touch target makes the margin on iOS; the Mac's smaller target needs it set.
             .padding(.leading, Theme.cardRingInset)
             #if os(macOS)
@@ -196,9 +194,7 @@ struct KanbanCardView: View {
         }
         // Dragging is not available to VoiceOver, so each column is also an action on the card.
         .accessibilityActions {
-            Button(task.done ? "Mark not done" : "Mark done") {
-                _ = toggleDone(task)
-            }
+            Button(task.done ? "Mark not done" : "Mark done") { _ = toggleDone(task) }
             ForEach(moveTargets, id: \.bucket.localId) { target in
                 Button("Move to \(target.bucket.title)") { onMove(target) }
             }
@@ -315,9 +311,7 @@ extension KanbanCardView {
             .buttonStyle(.plain)
             .macPointer()
             // Command-click toggles done instead of opening the card (a plain click still opens it).
-            .highPriorityGesture(TapGesture().modifiers(.command).onEnded {
-                _ = toggleDone(task)
-            })
+            .highPriorityGesture(TapGesture().modifiers(.command).onEnded { _ = toggleDone(task) })
             let notes = hasNotes
             if macHasSignals(hasNotes: notes) {
                 ChipFlowLayout(spacing: 10) { macSignals(hasNotes: notes) }

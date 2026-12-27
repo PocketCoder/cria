@@ -55,7 +55,7 @@ final class ShareViewController: UIViewController {
             CrossProcessSignal.post()
             finish("Added to Cria.", success: true)
         } catch {
-            finish("Could not save: \(ErrorMessage.text(for: error))", success: false)
+            finish("Could not save. " + ErrorMessage.text(for: error), success: false)
         }
     }
 

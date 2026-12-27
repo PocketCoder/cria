@@ -113,6 +113,40 @@ final class AuthSessionTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 
+    private func burst(refreshStatus: Int, rounds: Int = 1) async throws -> AuthStatus {
+        let transport = StubTransport { request, _ in
+            request.url?.path.contains("refresh") == true ? (refreshStatus, "", [:]) : (401, "{}", [:])
+        }
+        let (session, _) = try await makeSession(transport, creds: password)
+        let api = ApiClient(session: session, core: HTTPCore(transport: transport))
+        for _ in 0..<rounds {
+            await withTaskGroup(of: Void.self) { group in
+                for index in 0..<3 { group.addTask { _ = try? await api.send(.get, "/x\(index)") } }
+            }
+        }
+        return await session.status
+    }
+
+    /// A sync sends several requests at once; a refresh the server could not answer says nothing about the session.
+    func testARefreshTheServerCouldNotAnswerNeverSignsOut() async throws {
+        let status = try await burst(refreshStatus: 503, rounds: 3)
+        XCTAssertEqual(status, .authenticated(password))
+    }
+
+    func testARefusedRefreshStillSignsOutInTheEnd() async throws {
+        let status = try await burst(refreshStatus: 401, rounds: 4)
+        XCTAssertEqual(status, .unauthenticated)
+    }
+
+    func testStatusChangesReportASignOutNobodyAskedFor() async throws {
+        let transport = StubTransport { _, _ in (200, "{}", [:]) }
+        let (session, _) = try await makeSession(transport, creds: password)
+        var changes = await session.statusChanges().makeAsyncIterator()
+        for _ in 0..<3 { await session.noteUnauthorized() }
+        let next = await changes.next()
+        XCTAssertEqual(next, .unauthenticated)
+    }
+
     func testSuccessResetsUnauthorizedStreak() async throws {
         let transport = StubTransport { _, _ in (200, "{}", [:]) }
         let (session, _) = try await makeSession(transport, creds: password)

@@ -60,6 +60,8 @@ public actor SyncCoordinator {
     private var periodic: PeriodicSync?
     private var outboxObserver: Task<Void, Never>?
     private var isTicking = false
+    /// The project on screen, whose views and board every tick refreshes.
+    private var openProject: String?
     /// Callers of `forceSync` that arrived while a cycle was running; they resume when it ends.
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
@@ -107,11 +109,26 @@ public actor SyncCoordinator {
         await periodic?.setActive(isActive)
     }
 
+    /// A project screen opened (its local id) or closed (nil). Its views and board are pulled at once, then every tick.
+    public func setOpenProject(_ localId: String?) async {
+        guard openProject != localId else { return }
+        openProject = localId
+        guard let localId, periodic != nil else { return }
+        _ = try? await puller.pullViewsAndBuckets(projectLocalId: localId)
+        store.bus.notify(.views)
+    }
+
+    /// Closes `localId` unless another project's screen has opened since.
+    public func closeProject(_ localId: String) {
+        if openProject == localId { openProject = nil }
+    }
+
     // MARK: Cycles
 
     /// One periodic cycle: drain the outbox (so the circuit breaker is clean and a failed push gets a retry), then
     /// pull projects, saved filters, labels, every task (delta-filtered, or the full list every
-    /// `deletionCheckInterval`), views and buckets. A step failing never stops the next. Overlapping ticks collapse
+    /// `deletionCheckInterval`), then the open project's views and columns (every project's each
+    /// `viewsRefreshInterval`: that takes several requests per project). A step failing never stops the next. Overlapping ticks collapse
     /// into one.
     public func tick() async {
         guard !isTicking else { return }
@@ -228,8 +245,12 @@ public actor SyncCoordinator {
             await step("Fetching tasks…") { try await pullTasks(full: checkDeletions) }
         }
         await step("Fetching views…") {
-            try await puller.pullAllViews()
-            try await puller.pullAllBuckets()
+            if track || viewsAreDue() {
+                try await puller.pullAllViews()
+                try await puller.pullAllBuckets()
+            } else {
+                try await puller.pullViews(openProject: openProject)
+            }
             store.bus.notify(.views)
         }
         if fullReconcile {
@@ -247,6 +268,14 @@ public actor SyncCoordinator {
 
 /// Timing state kept across launches.
 extension SyncCoordinator {
+    /// How often the periodic tick re-reads every project's views and columns.
+    static let viewsRefreshInterval: TimeInterval = 15 * 60
+
+    private func viewsAreDue(now: Date = Date()) -> Bool {
+        guard let stamp = try? store.syncStamp(.views), let last = DueDates.parse(stamp) else { return true }
+        return now.timeIntervalSince(last) >= Self.viewsRefreshInterval
+    }
+
     static let lastReconcileKey = "cria.lastReconcileAt"
     static let lastDeletionCheckKey = "cria.lastDeletionCheckAt"
     /// How often the periodic tick reads the full task list instead of the delta (one request per 50 tasks).

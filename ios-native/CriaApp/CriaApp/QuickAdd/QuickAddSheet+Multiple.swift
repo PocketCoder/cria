@@ -71,9 +71,9 @@ extension QuickAddSheet {
     func submit() {
         guard let item = buildItem() else { return }
         do {
-            try services.store.persistQuickAddBatch([item], parse: parseSubtask)
+            try services.store.persistQuickAddItem(item, parse: parseSubtask)
             askAboutReminders([item])
-            if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeSheet() }
+            if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeAdded() }
         } catch {
             errorMessage = ErrorMessage.text(for: error)
         }
@@ -91,7 +91,8 @@ extension QuickAddSheet {
         startNext(added: nil)
     }
 
-    /// Queues what is typed, then adds every queued task.
+    /// Queues what is typed, then adds every queued task. Each leaves the queue once it is saved, so after a failure
+    /// only what is left stays and send can be pressed again without making duplicates.
     func submitAll() {
         if canSubmit {
             errorMessage = nil
@@ -99,14 +100,23 @@ extension QuickAddSheet {
             guard errorMessage == nil else { return }
         }
         guard !queue.isEmpty else { return }
+        var count = 0
         do {
-            let created = try services.store.persistQuickAddBatch(queue.map(\.item), parse: parseSubtask)
-            askAboutReminders(queue.map(\.item))
-            queue = []
-            if addAnother { startNext(added: "Added \(created.count) task\(created.count == 1 ? "" : "s")") } else { closeSheet() }
+            for entry in queue {
+                count += try services.store.persistQuickAddItem(entry.item, parse: parseSubtask).count
+                queue.removeAll { $0.id == entry.id }
+                askAboutReminders([entry.item])
+            }
+            if addAnother { startNext(added: "Added \(count) task\(count == 1 ? "" : "s")") } else { closeAdded() }
         } catch {
-            errorMessage = ErrorMessage.text(for: error)
+            let done = count > 0 ? "Added \(count) task\(count == 1 ? "" : "s"). " : ""
+            errorMessage = done + ErrorMessage.text(for: error)
         }
+    }
+
+    private func closeAdded() {
+        discardDraft()
+        closeSheet()
     }
 
     /// Clears the form for the next task, keeping the project, as desktop's add-and-keep-open does.

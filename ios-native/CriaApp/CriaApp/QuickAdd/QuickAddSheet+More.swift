@@ -12,8 +12,15 @@ extension QuickAddSheet {
                 }
             }
             Toggle("Keep open after adding", isOn: $addAnother)
-            if let onPhoto {
-                Button("List from photo", systemImage: "camera") { closeSheet(); onPhoto() }
+            if onPhoto != nil {
+                Button("List from photo", systemImage: "camera") { requestHandOff(.photo) }
+            }
+            // Closing keeps what is typed for next time, so there has to be a way to be rid of it.
+            if hasUnsavedInput {
+                Button("Clear", systemImage: "trash", role: .destructive) {
+                    queue = []
+                    startNext(added: nil)
+                }
             }
             Section("Type to set") {
                 if let hint = syntaxHint { Text(hint) }

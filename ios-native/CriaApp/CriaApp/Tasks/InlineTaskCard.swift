@@ -72,8 +72,10 @@ struct InlineTaskCard: View {
     @State private var failure: String?
     /// The labels or people editor, the same one the table's cells open.
     @State private var cellEdit: TableCellEdit?
-    /// The title as typed; saved on Return or when the field loses focus.
+    /// The title as typed; saved on Return, when the field loses focus, and when the card or the app goes away.
     @State private var title = ""
+    /// The stored title the field last took over. While the two match, the user has changed nothing.
+    @State private var loadedTitle = ""
     @FocusState private var titleFocused: Bool
 
     private enum DateField: String, Identifiable {
@@ -116,6 +118,7 @@ struct InlineTaskCard: View {
             inline?.cardId = task.localId
         })
         .popover(item: $editing) { field in dateSheet(field) }
+        .modifier(SaveBeforeLeaving(save: commitTitle))
         .errorHaptic(failure)
         .failureAlert(message: $failure)
     }
@@ -147,7 +150,7 @@ struct InlineTaskCard: View {
                 .submitLabel(.done)
                 .onSubmit(commitTitle)
                 .onChange(of: titleFocused) { _, focused in if !focused { commitTitle() } }
-                .onChange(of: task.title, initial: true) { _, latest in if !titleFocused { title = latest } }
+                .onChange(of: task.title, initial: true) { _, latest in followStoredTitle(latest) }
                 .accessibilityLabel("Task title")
             Button(action: onClose) {
                 Image(systemName: "chevron.up")
@@ -166,14 +169,21 @@ struct InlineTaskCard: View {
         }
     }
 
+    /// Saves the title only when the user changed it, so an untouched field cannot put an old title back over one that
+    /// has just synced.
     private func commitTitle() {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            title = task.title
-            return
-        }
-        guard trimmed != task.title else { return }
-        save(TaskPatch(title: trimmed))
+        guard title != loadedTitle else { return }
+        var trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { trimmed = task.title }
+        guard trimmed == task.title || save(TaskPatch(title: trimmed)) else { return }
+        title = trimmed
+        loadedTitle = trimmed
+    }
+
+    /// The stored title changed: show it, unless the user has typed something different.
+    private func followStoredTitle(_ latest: String) {
+        if title == loadedTitle { title = latest }
+        loadedTitle = latest
     }
 
     #if os(macOS)
@@ -325,67 +335,18 @@ struct InlineTaskCard: View {
             navigation?.state.push(.task(task.localId))
         }
     }
-
-    private func save(_ patch: TaskPatch) {
-        do {
-            try undo.updateTask(services, localId: task.localId, patch: patch)
-        } catch {
-            failure = ErrorMessage.text(for: error)
-        }
-    }
 }
 
-/// Chips that wrap onto a new line instead of truncating.
-private struct FlowChips: Layout {
-    var spacing: CGFloat = 6
-    /// Between wrapped lines: wider on touch, where each chip's tap area reaches past the chip.
-    #if os(iOS)
-    var lineSpacing: CGFloat = 14
-    #else
-    var lineSpacing: CGFloat = 6
-    #endif
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
-        let height = rows.last.map { $0.maxY } ?? 0
-        let width = rows.map(\.width).max() ?? 0
-        return CGSize(width: proposal.width ?? width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let rows = arrange(width: bounds.width, subviews: subviews)
-        for row in rows {
-            var cursor = bounds.minX
-            for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: cursor, y: bounds.minY + row.minY), proposal: ProposedViewSize(size))
-                cursor += size.width + spacing
-            }
+extension InlineTaskCard {
+    /// False (with the error shown) when the save failed.
+    @discardableResult
+    private func save(_ patch: TaskPatch) -> Bool {
+        do {
+            try undo.updateTask(services, localId: task.localId, patch: patch)
+            return true
+        } catch {
+            failure = ErrorMessage.text(for: error)
+            return false
         }
-    }
-
-    private struct Row {
-        var indices: [Int] = []
-        var minY: CGFloat = 0
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-        var maxY: CGFloat { minY + height }
-    }
-
-    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
-        var rows: [Row] = [Row()]
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            var row = rows[rows.count - 1]
-            if !row.indices.isEmpty, row.width + spacing + size.width > width {
-                rows.append(Row(minY: row.maxY + lineSpacing))
-                row = rows[rows.count - 1]
-            }
-            row.width += (row.indices.isEmpty ? 0 : spacing) + size.width
-            row.height = max(row.height, size.height)
-            row.indices.append(index)
-            rows[rows.count - 1] = row
-        }
-        return rows.filter { !$0.indices.isEmpty }
     }
 }

@@ -32,7 +32,9 @@ enum RichTextImages {
     /// uploads and http(s) addresses open; anything else (a `data:` image) stays plain.
     static func openableSource(of tag: String) -> String? {
         guard let src = value(of: "src", in: tag) else { return nil }
-        let source = src.isEmpty || src == "#" ? (value(of: "data-src", in: tag) ?? src) : src
+        let written = src.isEmpty || src == "#" ? (value(of: "data-src", in: tag) ?? src) : src
+        // The address itself, not its HTML spelling: `&amp;` in the attribute is `&` in the address.
+        let source = HTMLAttributeText.decode(written)
         let lower = source.lowercased()
         return source.hasPrefix(pendingPrefix) || lower.hasPrefix("https://") || lower.hasPrefix("http://") ? source : nil
     }

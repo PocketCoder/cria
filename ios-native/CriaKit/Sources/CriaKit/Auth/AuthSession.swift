@@ -13,14 +13,17 @@ public actor AuthSession: SessionProviding {
     /// stray 401 is transient, so only this many in a row with no success between sign the user out.
     static let maxConsecutiveAuthFailures = 3
 
-    public private(set) var status: AuthStatus = .unknown
+    public private(set) var status: AuthStatus = .unknown {
+        didSet { for listener in statusListeners.values { listener.yield(status) } }
+    }
+    private var statusListeners: [UUID: AsyncStream<AuthStatus>.Continuation] = [:]
 
     private let store: CredentialStore
     private let core: HTTPCore
     private let resolver: VersionResolver?
     private let onSignOut: @Sendable () async -> Void
     private var consecutiveAuthFailures = 0
-    private var refreshTask: Task<String?, Never>?
+    private var refreshTask: Task<RefreshOutcome, Never>?
     /// A refreshed session the Keychain did not take. The server has already rotated the refresh token, so the old
     /// one on disk is dead: keep retrying the save, or the next cold launch would be signed out.
     private var unsavedCredentials = false
@@ -95,6 +98,21 @@ public actor AuthSession: SessionProviding {
         await onSignOut()
     }
 
+    /// Every status change from now on. The session can end by itself (a revoked token), which the app has to hear.
+    public func statusChanges() -> AsyncStream<AuthStatus> {
+        let (stream, continuation) = AsyncStream.makeStream(of: AuthStatus.self)
+        let id = UUID()
+        statusListeners[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeStatusListener(id) }
+        }
+        return stream
+    }
+
+    private func removeStatusListener(_ id: UUID) {
+        statusListeners[id] = nil
+    }
+
     // MARK: SessionProviding
 
     public func snapshot() -> (serverURL: String, token: String)? {
@@ -122,30 +140,42 @@ public actor AuthSession: SessionProviding {
     }
 
     public func refreshSession(ifTokenIs used: String) async -> String? {
-        if let current = snapshot()?.token, current != used { return current }
-        return await refreshSession()
+        guard case .refreshed(let token) = await refreshOutcome(ifTokenIs: used) else { return nil }
+        return token
+    }
+
+    public func refreshOutcome(ifTokenIs used: String) async -> RefreshOutcome {
+        if let current = snapshot()?.token, current != used { return .refreshed(current) }
+        return await sharedRefresh()
+    }
+
+    public func refreshSession() async -> String? {
+        guard case .refreshed(let token) = await sharedRefresh() else { return nil }
+        return token
     }
 
     /// Single-flight: concurrent callers (a sync hits several endpoints at once) share one request.
     /// A second refresh would reuse the already-rotated refresh token and kill the session.
-    public func refreshSession() async -> String? {
+    private func sharedRefresh() async -> RefreshOutcome {
         if let refreshTask { return await refreshTask.value }
-        let task = Task { () -> String? in
-            let token = await self.performRefresh()
+        let task = Task { () -> RefreshOutcome in
+            let outcome = await self.performRefresh()
+            // Once per refresh, however many requests were waiting on it.
+            if outcome == .rejected { await self.noteUnauthorized() }
             self.refreshTask = nil
-            return token
+            return outcome
         }
         refreshTask = task
         return await task.value
     }
 
-    private func performRefresh() async -> String? {
+    private func performRefresh() async -> RefreshOutcome {
         guard case .authenticated(let credentials) = status, credentials.authMethod == .password,
-              let refreshToken = credentials.refreshToken else { return nil }
+              let refreshToken = credentials.refreshToken else { return .unavailable }
         // The same version login used (the cookie may be scoped to that version's refresh path).
         let version = await resolver?.version(forServer: credentials.serverURL, core: core) ?? .apiV1
         let base = "\(normalizeBase(credentials.serverURL))\(version.basePath)"
-        guard let url = URL(string: "\(base)/user/token/refresh") else { return nil }
+        guard let url = URL(string: "\(base)/user/token/refresh") else { return .unavailable }
         do {
             // Don't leak the refresh token over plaintext (same rule as bearer tokens).
             try guardDestination(base)
@@ -153,17 +183,18 @@ public actor AuthSession: SessionProviding {
             request.httpMethod = HTTPMethod.post.rawValue
             request.setValue("\(refreshCookieName)=\(refreshToken)", forHTTPHeaderField: "Cookie")
             let response = try await core.fetchOnce(request)
+            if [400, 401, 403].contains(response.status) { return .rejected }
             guard response.isSuccess,
                   let body = try? JSONDecoder().decode(RefreshBody.self, from: response.data),
-                  let token = body.token, !token.isEmpty else { return nil }
+                  let token = body.token, !token.isEmpty else { return .unavailable }
             // The user may have signed out, or into another server, while the request was in flight: the new tokens
             // belong to the old session and must not be written into the new one.
             guard case .authenticated(let current) = status, current.serverURL == credentials.serverURL,
-                  current.refreshToken == refreshToken else { return nil }
+                  current.refreshToken == refreshToken else { return .unavailable }
             updateSession(token: token, refreshToken: response.refreshCookie ?? refreshToken)
-            return token
+            return .refreshed(token)
         } catch {
-            return nil
+            return .unavailable
         }
     }
 

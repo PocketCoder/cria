@@ -71,11 +71,15 @@ final class TaskDetailPresentation {
         }
     }
 
-    func attempt(_ work: () throws -> Void) {
+    /// False (with the error shown) when `work` failed.
+    @discardableResult
+    func attempt(_ work: () throws -> Void) -> Bool {
         do {
             try work()
+            return true
         } catch {
             failure = ErrorMessage.text(for: error)
+            return false
         }
     }
 }
@@ -128,7 +132,7 @@ struct TaskDetailSheets: ViewModifier {
                 CommentComposerSheet(
                     services: services, taskLocalId: taskLocalId, title: "New comment", initialHTML: ""
                 ) { html in
-                    state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html) }
+                    _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html)
                 }
             }
             .sheet(item: $state.replyingTo) { replySheet($0) }
@@ -136,7 +140,7 @@ struct TaskDetailSheets: ViewModifier {
                 CommentComposerSheet(
                     services: services, taskLocalId: taskLocalId, title: "Edit comment", initialHTML: comment.comment
                 ) { html in
-                    state.attempt { try services.store.updateComment(localId: comment.localId, comment: html) }
+                    try services.store.updateComment(localId: comment.localId, comment: html)
                 }
             }
             .sheet(isPresented: $state.addingRelativeReminder) {
@@ -176,7 +180,7 @@ struct TaskDetailSheets: ViewModifier {
             quote: CommentComposerQuote(author: parent.authorName ?? "You", html: parent.comment)
         ) { html in
             let reply = CommentQuote.reply(quoting: parent.comment, commentId: parent.serverId, body: html)
-            state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: reply) }
+            _ = try services.store.createComment(taskLocalId: taskLocalId, comment: reply)
         }
     }
 

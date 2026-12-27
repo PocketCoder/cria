@@ -3,21 +3,21 @@ import XCTest
 @testable import CriaKit
 
 final class MigrationTests: XCTestCase {
-    func testBundleContainsTwentyOneMigrationsInOrder() throws {
+    func testBundleContainsTwentyTwoMigrationsInOrder() throws {
         let sources = try CriaMigrations.sources()
-        XCTAssertEqual(sources.count, 21)
+        XCTAssertEqual(sources.count, 22)
         XCTAssertEqual(sources.first?.id, "001_initial")
-        XCTAssertEqual(sources.last?.id, "021_task_unread")
+        XCTAssertEqual(sources.last?.id, "022_account_owner")
     }
 
-    func testFreshDatabaseReachesVersionTwentyOne() throws {
+    func testFreshDatabaseReachesVersionTwentyTwo() throws {
         let queue = try DatabaseQueue()
         try CriaMigrations.migrate(queue)
         let applied = try queue.read { database in
             try CriaMigrations.migrator().appliedMigrations(database)
         }
-        XCTAssertEqual(applied.count, 21)
-        XCTAssertEqual(applied.last, "021_task_unread")
+        XCTAssertEqual(applied.count, 22)
+        XCTAssertEqual(applied.last, "022_account_owner")
     }
 
     /// 020: the search index follows title and description edits only.

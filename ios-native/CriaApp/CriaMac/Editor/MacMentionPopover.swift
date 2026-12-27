@@ -3,12 +3,16 @@ import CriaKit
 import SwiftUI
 
 /// The mention picker on the Mac: a popover at the caret instead of the sheet iOS uses. Search users, Return picks the
-/// first match, a click picks any, Escape or a click elsewhere closes it.
+/// first match for what is typed, a click picks any, Escape or a click elsewhere closes it.
 struct MacMentionPopoverView: View {
     let services: AppServices
     let onPick: (String) -> Void
     @State private var query = ""
     @State private var results: [UserResponse] = []
+    /// The text `results` were found for. Results trail the typing, so Return must not pick from an older search.
+    @State private var searched: String?
+    /// Return came before the results did: the first one is picked when they arrive.
+    @State private var picksFirst = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -16,7 +20,8 @@ struct MacMentionPopoverView: View {
             TextField("Mention someone", text: $query)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
-                .onSubmit { if let first = results.first { onPick(first.username) } }
+                .onSubmit { if searched == query { pickFirst() } else { picksFirst = true } }
+                .onChange(of: query) { picksFirst = false }
                 .padding(10)
             Divider()
             List(results, id: \.id) { user in
@@ -38,8 +43,19 @@ struct MacMentionPopoverView: View {
         .task(id: query) {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            results = await services.searchUsers(query)
+            let found = await services.searchUsers(query)
+            guard !Task.isCancelled else { return }
+            results = found
+            searched = query
+            if picksFirst {
+                picksFirst = false
+                pickFirst()
+            }
         }
+    }
+
+    private func pickFirst() {
+        if let first = results.first { onPick(first.username) }
     }
 }
 

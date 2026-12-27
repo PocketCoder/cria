@@ -27,7 +27,8 @@ public enum LocalDataWipe {
     /// and, in the App Group, the capture project.
     static let accountDefaultsKeys = [
         "cria.userNames", "cria.timezone", "cria.weekStart", "cria.quickAddMagicMode", "cria.manualProgress",
-        "cria.lastReconcileAt", RecentServers.usernamesKey, UnreadFromNotifications.defaultsKey
+        "cria.lastReconcileAt", "cria.lastDeletionCheckAt", QuickAddDraft.defaultsKey, CommentDraftStore.defaultsKey,
+        RecentServers.usernamesKey, UnreadFromNotifications.defaultsKey
     ]
     static let sharedAccountDefaultsKeys = ["cria.captureProjectLocalId"]
 

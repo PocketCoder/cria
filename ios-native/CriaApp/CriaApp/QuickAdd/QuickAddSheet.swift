@@ -36,11 +36,15 @@ struct QuickAddSheet: View {
     /// Fields set with a picker: the typed line no longer changes them.
     @State var picked: Set<QuickAddField> = []
     @State var pickerSheet: QuickAddPickerSheet?
+    /// Ramble or the photo sheet, waiting for the user to agree to lose what is here.
+    @State var pendingHandOff: QuickAddHandOff?
     @State var addAnother = false
     @State var addedTitle: String?
     /// Clearing the line after "Add another" must not take the project back out with the typed `+project`.
     @State var skipNextFollow = false
     @State var errorMessage: String?
+    /// What is typed is stored as it changes: from the restore on appearing until it is added or discarded.
+    @State var draftIsLive = false
     @FocusState var focused: QuickAddFocus?
     /// Plain-text description, saved as a paragraph.
     @State var note = ""
@@ -78,10 +82,12 @@ struct QuickAddSheet: View {
 
     var body: some View {
         form
+        .modifier(QuickAddDiscardAlert(pending: $pendingHandOff, queued: queue.count, onDiscard: handOff))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fitContent($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .presentationDragIndicator(.visible)
         .onAppear(perform: load)
+        .onChange(of: draft) { _, latest in storeDraft(latest) }
         .onChange(of: line) { old, new in
             // A multi-line field inserts a newline on Return instead of calling onSubmit: strip it and submit.
             if new.contains("\n") {
@@ -249,6 +255,7 @@ struct QuickAddSheet: View {
             let day = DueDates.allDayISO(for: initialDueDate)
             dueISO = defaultDueTime?.applying(to: day) ?? day
         }
+        restoreDraft()
         focusTitle()
     }
 
@@ -295,8 +302,8 @@ extension QuickAddSheet {
             .accessibilityLabel("Project")
             Spacer(minLength: 8)
             multipleToggle
-            if let onRamble, aiStatus.isOfferable {
-                Button { closeSheet(); onRamble() } label: {
+            if onRamble != nil, aiStatus.isOfferable {
+                Button { requestHandOff(.ramble) } label: {
                     Image(systemName: "waveform")
                         .font(.body.weight(.semibold))
                         .frame(width: Theme.roundButton, height: Theme.roundButton)
@@ -319,14 +326,6 @@ extension QuickAddSheet {
             .macPointer()
             .disabled(!canSend)
             .accessibilityLabel(sendLabel)
-        }
-    }
-
-    var addedLine: some View {
-        Group {
-            if let addedTitle {
-                Text(addedTitle).font(Theme.caption).foregroundStyle(Color(.mutedForeground))
-            }
         }
     }
 

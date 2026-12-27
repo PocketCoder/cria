@@ -27,7 +27,7 @@ public final class Puller: Sendable {
         try await flights.run("pullProjects") { [self] in
             // Archived projects are left out by default; they are listed under Archived projects, so ask for them.
             let started = isoNow()
-            let raws = try await api.fetchAllPages("/projects", query: ["is_archived": "true"])
+            let raws = try await api.fetchAllPages("/projects", query: ["is_archived": "true"], complete: true)
             let rows: [(payload: ProjectResponse, rawJSON: String)] = readableRows(raws, as: .project)
             let collected = rows.filter { $0.payload.id != -1 }  // the Favorites pseudo-project
             for item in collected {
@@ -237,6 +237,16 @@ public final class Puller: Sendable {
         }
     }
 
+    /// The periodic tick's share of `pullAllViews` and `pullAllBuckets`: the project on screen, and any project whose
+    /// views have never arrived.
+    func pullViews(openProject: String?) async throws {
+        var wanted = try store.projectsWithoutViews()
+        if let openProject, !wanted.contains(openProject) { wanted.append(openProject) }
+        for localId in wanted {
+            _ = try? await pullViewsAndBuckets(projectLocalId: localId)  // one failing must not block the rest
+        }
+    }
+
     /// Pulls a project's views, then the buckets of its kanban views.
     @discardableResult
     public func pullViewsAndBuckets(projectLocalId: String) async throws -> Int {
@@ -318,7 +328,7 @@ extension Puller {
     public func pullLabels() async throws -> Int {
         try await flights.run("pullLabels") { [self] in
             let started = isoNow()
-            let raws = try await api.fetchAllPages("/labels")
+            let raws = try await api.fetchAllPages("/labels", complete: true)
             let labels: [(payload: LabelResponse, rawJSON: String)] = readableRows(raws, as: .label)
             for label in labels {
                 try store.upsertLabelFromServer(label.payload, rawJSON: label.rawJSON)

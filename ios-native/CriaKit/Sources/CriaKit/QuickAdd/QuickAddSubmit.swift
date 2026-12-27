@@ -174,7 +174,7 @@ public enum QuickAddDatePreset: String, CaseIterable, Sendable {
 
 /// A reminder chosen or typed in quick add. Every kind that follows the due date is stored as a relative reminder, so
 /// it moves when the date does.
-public enum QuickAddReminder: Hashable, Sendable {
+public enum QuickAddReminder: Codable, Hashable, Sendable {
     /// An offset before the due date (0 = at the due time).
     case beforeDue(seconds: Int)
     /// A fixed instant (ISO).
@@ -230,7 +230,7 @@ public enum QuickAddReminder: Hashable, Sendable {
 }
 
 /// One task queued in quick add's multiple mode. A subtask belongs to the nearest queued task above it that is not one.
-public struct QuickAddBatchItem: Sendable {
+public struct QuickAddBatchItem: Codable, Equatable, Sendable {
     public var input: TaskInput
     public var labelTitles: [String]
     public var assigneeUsernames: [String]
