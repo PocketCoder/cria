@@ -31,6 +31,11 @@ struct MacSignal: View {
         return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// The number of comments, with the speech-bubble glyph.
+    static func comments(_ count: Int) -> MacSignal {
+        MacSignal(systemImage: "bubble.left", text: "\(count)", spoken: count == 1 ? "1 comment" : "\(count) comments")
+    }
+
     /// "1/3" subtasks done, with the indented-list glyph.
     static func subtasks(done: Int, total: Int) -> MacSignal {
         MacSignal(systemImage: "list.bullet.indent", text: "\(done)/\(total)", spoken: "\(done) of \(total) subtasks done")
