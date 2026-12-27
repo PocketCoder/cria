@@ -10,14 +10,16 @@
       "subtitle": "Native iOS client for Vikunja",
       "localizedDescription": "Automated build of the native iOS app from the latest dev push. Prerelease.",
       "iconURL": "https://raw.githubusercontent.com/PocketCoder/cria/dev/ios-native/CriaApp/CriaApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+      "screenshots": [],
+      "screenshotURLs": [],
       "versions": [
         {
-          "version": "0.16.576",
-          "buildVersion": "576",
-          "date": "2026-12-22T07:53:42Z",
-          "size": 15062359,
+          "version": "0.16.598",
+          "buildVersion": "598",
+          "date": "2026-12-27T17:41:39Z",
+          "size": 15285515,
           "downloadURL": "https://github.com/PocketCoder/cria/releases/download/nightly/Cria-iOS-Nightly-unsigned.ipa",
-          "localizedDescription": "dev @ 1e5ad9d"
+          "localizedDescription": "dev @ 200311e"
         }
       ]
     }
