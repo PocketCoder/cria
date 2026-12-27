@@ -19,6 +19,7 @@ struct MacKanbanLanes: View {
     let onMove: (String, KanbanColumn) -> Void
     @Environment(\.taskOpener) private var openTask
     @Environment(UndoCenter.self) private var undo: UndoCenter?
+    @Environment(\.macSidebarActions) private var sheets
 
     var body: some View {
         ScrollView([.horizontal, .vertical]) {
@@ -57,7 +58,7 @@ struct MacKanbanLanes: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: Theme.checkGap) {
                     PriorityCheck(priority: parent.priority, isDone: parent.done, size: 16) {
-                        _ = try? undo.updateTask(services, localId: parent.localId, patch: TaskPatch(done: !parent.done))
+                        toggleDone(parent)
                     }
                     Button { openTask?(parent.localId) } label: {
                         Text(parent.title)
@@ -87,6 +88,14 @@ struct MacKanbanLanes: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(MacTheme.label2)
                 .padding(.top, 8)
+        }
+    }
+
+    private func toggleDone(_ parent: TaskRecord) {
+        do {
+            try undo.updateTask(services, localId: parent.localId, patch: TaskPatch(done: !parent.done))
+        } catch {
+            sheets?.fail("Could not save", error)
         }
     }
 

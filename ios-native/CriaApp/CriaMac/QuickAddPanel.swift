@@ -5,11 +5,13 @@ import SwiftUI
 /// Quick add as a floating panel, as Spotlight is: 640pt wide, centred 190pt from the top of the screen, above every
 /// app. ⌘N and the global hotkey open it through `MacActions.addRequest`, and each list's New Task row opens it
 /// directly with its day or project: one quick add everywhere. It hosts the shared `QuickAddSheet` in its Mac layout.
-/// Esc or adding the task closes it.
+/// Esc or adding the task closes it; asking for it while it is open brings it forward with its draft.
 @MainActor
 final class QuickAddPanel {
     static let shared = QuickAddPanel()
     private var panel: NSPanel?
+    /// The account the open panel adds to.
+    private var services: AppServices?
 
     private static let width: CGFloat = 640
     private static let topInset: CGFloat = 190
@@ -21,7 +23,22 @@ final class QuickAddPanel {
         // Read before the panel takes key: opened from the app (⌘N), it sits over that window; from another app (the
         // global shortcut), over the screen.
         let anchor = NSApp.keyWindow ?? NSApp.mainWindow
+        // The open panel may hold a task half typed. A plain "new task" goes back to it; a request that brings its own
+        // text or screen would replace it, so that asks first.
+        if let panel, self.services === services {
+            refocus()
+            guard !initialLine.isEmpty || screen != .add, panel.attachedSheet == nil else { return }
+            confirmReplacing(panel) { [weak self] in
+                self?.close()
+                self?.show(
+                    services: services, contextProjectId: contextProjectId, initialLine: initialLine,
+                    initialDueDate: initialDueDate, screen: screen
+                )
+            }
+            return
+        }
         close()
+        self.services = services
         let sheet = QuickAddPanelRoot(
             services: services, contextProjectId: contextProjectId, initialLine: initialLine,
             initialDueDate: initialDueDate, onClose: { [weak self] in self?.close() }, screen: screen
@@ -67,9 +84,31 @@ final class QuickAddPanel {
         panel.makeKeyAndOrderFront(nil)
     }
 
+    /// Brings an open panel back to the front, with what it holds. False when none is open.
+    @discardableResult
+    func refocus() -> Bool {
+        guard let panel else { return false }
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        return true
+    }
+
     func close() {
         panel?.orderOut(nil)
         panel = nil
+        services = nil
+    }
+
+    /// A sheet on the panel, not a modal loop: requests arrive from SwiftUI update handlers.
+    private func confirmReplacing(_ panel: NSPanel, onReplace: @escaping () -> Void) {
+        let alert = NSAlert()
+        alert.messageText = "Replace what is in quick add?"
+        alert.informativeText = "Quick add is already open. Anything typed there and not added is lost."
+        alert.addButton(withTitle: "Replace")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: panel) { response in
+            if response == .alertFirstButtonReturn { onReplace() }
+        }
     }
 
     /// Centred over the app's window when it was opened from there (120pt below its top), else on the screen with the

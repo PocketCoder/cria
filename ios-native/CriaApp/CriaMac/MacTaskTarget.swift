@@ -22,21 +22,32 @@ extension MacActions {
             return true
         }
         guard let services, let task = try? services.store.task(localId: id) else { return false }
+        // A refused change (an archived project, say) still counts as handled: the alert is the answer to the key.
         switch command {
         case .done: return update(id, TaskPatch(done: !task.done), services)
         case .favourite: return update(id, TaskPatch(isFavorite: !task.isFavorite), services)
         case .delete:
-            if let undo {
-                try? undo.deleteTask(localId: id, title: task.title)
-            } else {
-                try? services.store.deleteTask(localId: id)
+            do {
+                if let undo {
+                    try undo.deleteTask(localId: id, title: task.title)
+                } else {
+                    try services.store.deleteTask(localId: id)
+                }
+            } catch {
+                sidebar.fail("Could not delete", error)
             }
             return true
         case .copyLink:
             guard let url = services.taskWebURL(task) else { return false }
             return copy(url.absoluteString)
         case .subscribe:
-            Task { try? await services.setTaskSubscribed(localId: id, subscribed: !task.isSubscribed) }
+            Task {
+                do {
+                    try await services.setTaskSubscribed(localId: id, subscribed: !task.isSubscribed)
+                } catch {
+                    sidebar.fail(task.isSubscribed ? "Could not unsubscribe" : "Could not subscribe", error)
+                }
+            }
             return true
         // The Due, Priority, Labels and Move pickers belong to the open task's detail.
         case .due, .priority, .labels, .move: return false
@@ -57,8 +68,12 @@ extension MacActions {
 
     /// Task > Duplicate: copies the target and opens the copy.
     func duplicateTarget() {
-        guard let id = commandTarget, let copy = try? services?.store.duplicateTask(localId: id) else { return }
-        openTask(copy.localId)
+        guard let id = commandTarget, let services else { return }
+        do {
+            openTask(try services.store.duplicateTask(localId: id).localId)
+        } catch {
+            sidebar.fail("Could not duplicate", error)
+        }
     }
 
     private func post(_ raw: String, to id: String) {
@@ -66,7 +81,12 @@ extension MacActions {
     }
 
     private func update(_ id: String, _ patch: TaskPatch, _ services: AppServices) -> Bool {
-        (try? undo.updateTask(services, localId: id, patch: patch)) != nil
+        do {
+            try undo.updateTask(services, localId: id, patch: patch)
+        } catch {
+            sidebar.fail("Could not save", error)
+        }
+        return true
     }
 
     private func copy(_ text: String) -> Bool {

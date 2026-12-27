@@ -51,6 +51,9 @@ final class MacBackground {
     }
 
     func stop() {
+        // An open quick add would add to the account that signed out. Not on the first start, which a cria://add link
+        // may have opened it for.
+        if running != nil { QuickAddPanel.shared.close() }
         tasks.forEach { $0.cancel() }
         tasks = []
         running = nil
@@ -77,11 +80,16 @@ enum MacWindows {
         if let window = mainWindow {
             window.makeKeyAndOrderFront(nil)
         } else if let url = URL(string: link) {
-            NSWorkspace.shared.open(url)
+            // To this app by path: stable and nightly both claim cria://, and macOS may pick the other one.
+            NSWorkspace.shared.open(
+                [url], withApplicationAt: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration()
+            )
         }
     }
 
     static func requestQuickAdd() {
+        // Already open, perhaps behind another app: back to it, with what was typed.
+        if QuickAddPanel.shared.refocus() { return }
         if mainWindow != nil {
             // The shell opens the floating quick-add panel, which activates the app itself; the window stays put.
             NotificationCenter.default.post(name: .criaQuickAdd, object: nil)
@@ -113,6 +121,20 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     /// Keeps running in the menu bar when the last window closes, unless Settings says to quit.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         !UserDefaults.standard.bool(forKey: MacPrefs.closeToMenuBar)
+    }
+
+    /// ⌘Q and a Sparkle relaunch destroy no view, so nothing typed would be saved. Ending the edit in every window makes
+    /// each editor save as it does when it loses the keyboard. Notes save at once; a SwiftUI field learns of the lost
+    /// focus on its next update, so quitting waits a moment for it.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let editing = sender.windows.filter { $0.firstResponder is NSText }
+        guard !editing.isEmpty else { return .terminateNow }
+        for window in editing { window.makeFirstResponder(nil) }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     private func updateActivationPolicy() {

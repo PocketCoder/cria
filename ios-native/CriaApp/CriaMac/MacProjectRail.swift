@@ -74,8 +74,6 @@ struct MacProjectRail: View {
     let services: AppServices
     let summary: ProjectRailSummary
     @Binding var labelFilter: String?
-    @State private var aboutDraft = ""
-    @FocusState private var editingAbout: Bool
     /// The project's shares, for People's roles. Online only; empty until loaded or when offline.
     @State private var shares: [UserShare] = []
     @Environment(\.dateDisplay) private var dateDisplay
@@ -86,7 +84,7 @@ struct MacProjectRail: View {
     var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 12) {
-                card("About") { aboutField }
+                card("About", action: editAbout) { aboutText }
                 card("Progress") { MacRailProgress(done: summary.done, total: summary.total, overdue: summary.overdue) }
                 if !summary.comingUp.isEmpty {
                     card("Coming up", action: RailAction(title: "Upcoming") { actions?.go(.upcoming) }) { comingUpRows }
@@ -98,8 +96,6 @@ struct MacProjectRail: View {
             .padding(.bottom, 16)
         }
         .scrollIndicators(.hidden)
-        .onAppear { aboutDraft = about }
-        .onChange(of: about) { _, text in if !editingAbout { aboutDraft = text } }
         .task(id: summary.project?.serverId) { await loadShares() }
     }
 
@@ -127,43 +123,30 @@ struct MacProjectRail: View {
 
     // MARK: About
 
+    /// The description without its formatting, for reading only. It is never written back: that would strip the
+    /// project's links, images, lists and headings.
     private var about: String {
-        AIPrompts.stripHtml(summary.project?.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        AIPrompts.stripHtml(summary.project?.description ?? "")
     }
 
-    /// Edited in place; saved when the field loses focus or on Return.
-    private var aboutField: some View {
-        TextField("Add a description", text: $aboutDraft, axis: .vertical)
-            .textFieldStyle(.plain)
-            .font(.system(size: 13))
-            .foregroundStyle(Color(.foreground))
-            .lineLimit(1...8)
-            .focused($editingAbout)
-            .onSubmit { saveAbout() }
-            .onChange(of: editingAbout) { _, now in if !now { saveAbout() } }
-            .onExitCommand {
-                aboutDraft = about
-                editingAbout = false
-            }
-            .disabled(summary.project == nil)
+    /// Opens the project editor, whose rich text editor keeps the formatting.
+    private var editAbout: RailAction? {
+        guard let sheets, let project = summary.project else { return nil }
+        return RailAction(title: "Edit") { sheets.projectEditor = .edit(project) }
     }
 
-    /// The description is HTML: each line of the plain text becomes an escaped paragraph.
-    private func saveAbout() {
-        let text = aboutDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let project = summary.project, text != about else { return }
-        let html = text.split(separator: "\n", omittingEmptySubsequences: true).map { line in
-            "<p>" + line.replacingOccurrences(of: "&", with: "&amp;")
-                .replacingOccurrences(of: "<", with: "&lt;")
-                .replacingOccurrences(of: ">", with: "&gt;") + "</p>"
-        }.joined()
-        var patch = ProjectPatch()
-        patch.description = .set(html.isEmpty ? nil : html)
-        do {
-            _ = try services.store.updateProject(localId: project.localId, patch: patch)
-        } catch {
-            sheets?.failureTitle = "Could not save"
-            sheets?.failure = ErrorMessage.text(for: error)
+    @ViewBuilder private var aboutText: some View {
+        if about.isEmpty {
+            // Text is not all a description can hold: one that is only an image is not empty.
+            Text(summary.project?.description?.contains("<img") == true ? "Image" : "No description")
+                .font(.system(size: 13))
+                .foregroundStyle(MacTheme.label2)
+        } else {
+            Text(about)
+                .font(.system(size: 13))
+                .foregroundStyle(Color(.foreground))
+                .lineLimit(8)
+                .textSelection(.enabled)
         }
     }
 

@@ -265,10 +265,17 @@ struct MacTaskInspector: View {
     private func attach(_ urls: [URL], to taskLocalId: String) -> Bool {
         var queued = false
         for url in urls where url.isFileURL {
-            guard let data = try? Data(contentsOf: url) else { continue }
+            guard let data = try? Data(contentsOf: url) else {
+                actions.sidebar.failureTitle = "Could not attach"
+                actions.sidebar.failure = "Cria could not read \u{201C}\(url.lastPathComponent)\u{201D}. Folders cannot be attached."
+                continue
+            }
             let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            if (try? services.attachFile(taskLocalId: taskLocalId, fileName: url.lastPathComponent, mime: mime, data: data)) != nil {
+            do {
+                _ = try services.attachFile(taskLocalId: taskLocalId, fileName: url.lastPathComponent, mime: mime, data: data)
                 queued = true
+            } catch {
+                actions.sidebar.fail("Could not attach", error)
             }
         }
         return queued
