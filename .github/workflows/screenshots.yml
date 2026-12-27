@@ -14,6 +14,7 @@ on:
       - .github/workflows/screenshots.yml
       - scripts/screenshots.sh
       - scripts/virtual-display.m
+      - ios-native/CriaApp/project.yml
       - ios-native/CriaApp/CriaApp/Marketing/**
       - ios-native/CriaApp/CriaMac/MarketingStage.swift
       - ios-native/CriaKit/Sources/CriaKit/Demo/**

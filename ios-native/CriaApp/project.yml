@@ -6,6 +6,12 @@ options:
   deploymentTarget:
     iOS: "17.0"
     macOS: "15.0"
+# Defaults for local and capture builds; CI passes the real numbers on the command line. Without them the generated
+# Info.plist files have no version and the simulator refuses to install the widget extension.
+settings:
+  base:
+    MARKETING_VERSION: "0.0.0"
+    CURRENT_PROJECT_VERSION: "1"
 packages:
   CriaKit:
     path: ../CriaKit
