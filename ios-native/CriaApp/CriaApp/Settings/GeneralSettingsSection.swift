@@ -7,7 +7,7 @@ import SwiftUI
 /// server's stored language is left as it is.
 struct GeneralSettingsSection: View {
     let model: SettingsModel
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     let projects: [ProjectRecord]
     /// False for a link-share session, which has no account settings to save.
     var serverEditable = true
