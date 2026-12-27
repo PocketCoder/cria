@@ -1,15 +1,19 @@
 import CriaKit
 import SwiftUI
 
-/// The Gantt view: a scrolling timeline with day and week zoom, task bars you drag to change dates, a today
-/// marker and dependency arrows. Tasks with no dates wait in a tray: tap one to open it, or drag it onto the chart.
+/// The Gantt view: a scrolling timeline with day, week and month zoom, task bars you drag to change dates, a today
+/// marker and dependency arrows, under the project's section headings when its list has them. Tasks with no dates wait
+/// in a tray: tap one to open it, or drag it onto the chart.
 struct GanttScreen: View {
     let services: AppServices
     let projectLocalId: String
     /// The project's colour, for bars without one of their own (the Mac's bars).
     var projectColour: String?
-    @State private var live: LiveValue<GanttData>
-    @AppStorage("cria.gantt.weekZoom") private var weekZoom = false
+    @State private var live: LiveValue<GanttScreenData>
+    @AppStorage("cria.gantt.zoom") private var zoom = GanttZoom.days
+    /// Bumped by the Today button.
+    @State private var todayRequests = 0
+    @Environment(\.preferences) private var preferences
     /// Off by default, as in the web app: finished tasks clutter the timeline.
     @AppStorage("cria.gantt.showDone") private var showDone = false
     /// Date range and the no-dates tray, kept on this device (see `GanttFilters`).
@@ -30,25 +34,24 @@ struct GanttScreen: View {
         self.projectLocalId = projectLocalId
         self.projectColour = projectColour
         let store = services.store
-        _live = State(initialValue: LiveValue(initial: GanttData(nodes: [], edges: [])) {
-            observeStore(store, kinds: [.tasks, .projects]) { reading in
-                try reading.ganttData(projectLocalId: projectLocalId, includeDone: true)
+        _live = State(initialValue: LiveValue(initial: GanttScreenData()) {
+            observeStore(store, kinds: [.tasks, .projects, .views]) { reading in
+                try GanttScreenData.read(reading, projectLocalId: projectLocalId)
             }
         })
     }
 
     private var dayWidth: Double {
         #if os(macOS)
-        // The Mac design's 56pt day columns.
-        weekZoom ? GanttMetrics.weekZoomDayWidth : 56
+        zoom.dayWidth(wideDays: true)
         #else
-        weekZoom ? GanttMetrics.weekZoomDayWidth : GanttMetrics.dayWidth
+        zoom.dayWidth(wideDays: false)
         #endif
     }
     private var today: Int { GanttTree.localDay(of: Date()) }
     /// The loaded data without finished tasks unless "Show done" is on. The range and arrows follow what is shown.
     private var shown: GanttData {
-        showDone ? live.value : GanttData(nodes: live.value.nodes.filter { !$0.done }, edges: live.value.edges)
+        showDone ? live.value.gantt : GanttData(nodes: live.value.gantt.nodes.filter { !$0.done }, edges: live.value.gantt.edges)
     }
     private var filters: GanttFilters { GanttFilters.from(stored: filtersText) }
     /// The range the tasks alone would give. A date range chosen in the filters replaces it.
@@ -62,6 +65,14 @@ struct GanttScreen: View {
         let stored = storedDatedNodes
         let siblings = GanttTree.siblingIds(of: optimisticParent, in: stored)
         return GanttTree.reorderSiblingBlocks(stored, parent: optimisticParent, order: optimistic.resolve(siblings))
+    }
+    /// The rows as drawn: under the list's section headings when the project has sections on (`Customisation.listSections`).
+    private var chartRows: (nodes: [GanttNode], rows: GanttRows) {
+        let nodes = datedNodes
+        guard let project = live.value.project,
+              let key = preferences.custom.listSectionsBoard(serverId: project.serverId, localId: project.localId),
+              let board = live.value.boards.first(where: { $0.key == key }) else { return (nodes, GanttRows(count: nodes.count)) }
+        return GanttRows.sectioned(nodes, sectionOf: board.columnOf, titles: board.columns.map(\.title))
     }
     /// Tasks with no dates at all, whatever the tray filter says.
     private var undated: [GanttNode] { shown.nodes.filter { $0.startDay == nil && $0.endDay == nil } }
@@ -84,9 +95,12 @@ struct GanttScreen: View {
             } else if let triage {
                 GanttTriage(services: services, nodes: triage, today: today) { self.triage = nil }
             } else {
+                timelineBar
+                let drawn = chartRows
                 GanttChart(
-                    services: services, data: shown, nodes: datedNodes, range: range,
-                    dayWidth: dayWidth, weekZoom: weekZoom, projectColour: projectColour, reordering: reordering,
+                    services: services, data: shown, nodes: drawn.nodes, rows: drawn.rows, range: range,
+                    dayWidth: dayWidth, weekZoom: zoom.isWeekly, todayRequests: todayRequests,
+                    projectColour: projectColour, reordering: reordering,
                     onReorder: { id, rows in reorder(id, by: rows) }
                 )
                 if !datelessNodes.isEmpty {
@@ -98,10 +112,6 @@ struct GanttScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Gantt options", systemImage: "ellipsis.circle") {
-                    Picker("Zoom", selection: $weekZoom) {
-                        Label("Days", systemImage: "calendar.day.timeline.left").tag(false)
-                        Label("Weeks", systemImage: "calendar").tag(true)
-                    }
                     Toggle("Show done", isOn: $showDone)
                     #if os(iOS)
                     Toggle("Reorder rows", systemImage: "arrow.up.arrow.down", isOn: $reordering)
@@ -119,10 +129,35 @@ struct GanttScreen: View {
         .task { await live.run() }
     }
 
+    /// Zoom and Today, above the days they act on.
+    private var timelineBar: some View {
+        HStack(spacing: 12) {
+            Picker("Zoom", selection: $zoom) {
+                ForEach(GanttZoom.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 280)
+            Spacer(minLength: 0)
+            Button("Today") { todayRequests += 1 }
+                .font(Theme.chip)
+                .buttonStyle(.bordered)
+                .macPointer()
+                // A date range chosen in the filters can leave today out of the chart.
+                .disabled(!(range.low...range.high).contains(range.today))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
     /// Drops a row `rows` places up or down among its siblings (a subtask stays under its parent) and writes the
     /// positions the way the list view does.
     private func reorder(_ movedId: String, by rows: Int) {
-        guard let change = GanttTree.siblingOrder(afterMoving: movedId, rowOffset: rows, in: datedNodes) else { return }
+        let drawn = chartRows
+        guard let index = drawn.nodes.firstIndex(where: { $0.taskLocalId == movedId }),
+              let change = GanttTree.siblingOrder(
+                  afterMoving: movedId, rowOffset: drawn.rows.nodeOffset(from: index, rowOffset: rows), in: drawn.nodes
+              ) else { return }
         optimisticParent = change.parent
         optimistic.set(change.order, over: GanttTree.siblingIds(of: change.parent, in: storedDatedNodes))
         do {
@@ -135,98 +170,18 @@ struct GanttScreen: View {
     }
 }
 
-/// Tasks with no dates. Tapping one opens it to set dates; dragging one onto the chart schedules it from the day it
-/// lands on.
-struct GanttTray: View {
-    let services: AppServices
-    let nodes: [GanttNode]
-    let today: Int
-    /// Opens the "No dates" mode.
-    let onTriage: () -> Void
-    @Environment(UndoCenter.self) private var undo: UndoCenter?
+/// What the Gantt reads in one go: the chart, and the project's boards for its section headings.
+struct GanttScreenData: Equatable, Sendable {
+    var gantt = GanttData(nodes: [], edges: [])
+    var project: ProjectRecord?
+    var boards: [ProjectListBoard] = []
 
-    var body: some View {
-        #if os(macOS)
-        // A floating card of chips: drag one onto a day, or click it to open the task.
-        HStack(spacing: 8) {
-            Text("No dates \u{00B7} \(nodes.count)")
-                .font(Theme.chip.weight(.semibold))
-                .foregroundStyle(Color(.mutedForeground))
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(nodes, id: \.taskLocalId) { node in chip(node) }
-                }
-            }
-            .scrollIndicators(.hidden)
-            Text("Drag onto a day to schedule")
-                .font(Theme.caption)
-                .foregroundStyle(Color(.mutedForeground))
-                .fixedSize()
-            Button("Date \(nodes.count == 1 ? "It" : "All")", action: onTriage)
-                .font(Theme.chip)
-                .buttonStyle(.borderless)
-                .macPointer()
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(MacTheme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border)) }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 16)
-        #else
-        // A pill that opens the "No dates" mode, where each task gets its dates in turn.
-        Button(action: onTriage) {
-            HStack(spacing: 10) {
-                Text("\(nodes.count) without dates")
-                    .font(Theme.rowTitle.weight(.semibold))
-                    .foregroundStyle(Color(.foreground))
-                Text(nodes.prefix(3).map(\.title).joined(separator: ", "))
-                    .font(Theme.caption)
-                    .foregroundStyle(Color(.mutedForeground))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(Theme.caption)
-                    .foregroundStyle(Color(.mutedForeground))
-            }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 52)
-            .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border)) }
-            .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Gives each task without dates its start and end in turn")
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
-        #endif
-    }
-
-    private func chip(_ node: GanttNode) -> some View {
-        NavigationLink(value: Route.task(node.taskLocalId)) {
-            Text(node.title)
-                .font(Theme.chip)
-                .lineLimit(1)
-                .foregroundStyle(Color(.foreground))
-                .padding(.horizontal, 10)
-                .frame(minHeight: 28)
-                .background(Color(.muted), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .macPointer()
-        .draggable(KanbanPayload.make(node.taskLocalId))
-        .contextMenu {
-            Button("Schedule from today", systemImage: "calendar") { schedule(node) }
-        }
-        .accessibilityHint("Opens the task so you can set its dates")
-        .accessibilityAction(named: "Schedule from today") { schedule(node) }
-    }
-
-    /// Gives a dateless task a default span starting today.
-    private func schedule(_ node: GanttNode) {
-        _ = try? undo.setGanttDates(
-            services, taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
+    static func read(_ reading: CriaStore, projectLocalId: String) throws -> GanttScreenData {
+        GanttScreenData(
+            gantt: try reading.ganttData(projectLocalId: projectLocalId, includeDone: true),
+            project: try reading.project(localId: projectLocalId),
+            boards: try reading.views(forProject: projectLocalId).filter { $0.viewKind == .kanban }
+                .map { try ProjectListBoard.read(reading, view: $0) }
         )
     }
 }

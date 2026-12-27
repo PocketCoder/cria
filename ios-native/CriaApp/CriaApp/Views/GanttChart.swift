@@ -7,15 +7,21 @@ struct GanttChart: View {
     let services: AppServices
     let data: GanttData
     let nodes: [GanttNode]
+    /// The chart row of each node, and the section headings between them.
+    let rows: GanttRows
     let range: GanttDayRange
     let dayWidth: Double
     let weekZoom: Bool
+    /// Bumped by the Today button to bring today back into view.
+    var todayRequests = 0
     /// The project's colour, which the Mac's bars use when a task has none of its own.
     var projectColour: String?
     /// iOS row reorder mode: bars drag up and down instead of changing dates. `onReorder` gets the row offset.
     var reordering = false
     var onReorder: (String, Int) -> Void = { _, _ in }
     @State private var drag: GanttDrag?
+    /// iOS: a row is lifted to reorder it.
+    @State private var rowLifted = false
     @State private var dropTargeted = false
     /// Counts bars dropped in from the no-dates tray, for the drop haptic.
     @State private var trayDrops = 0
@@ -51,7 +57,7 @@ struct GanttChart: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let height = Layout.chartHeight(rows: nodes.count, minimum: geometry.size.height)
+            let height = Layout.chartHeight(rows: rows.total, minimum: geometry.size.height)
             ScrollViewReader { scroller in
                 scrollers(height: height)
                 // Open on today, not the earliest date. Waiting a tick lets the content lay out first.
@@ -61,6 +67,11 @@ struct GanttChart: View {
                 }
                 .onChange(of: dayWidth) { _, _ in
                     scroller.scrollTo(Self.todayId, anchor: UnitPoint(x: 0.5, y: 0))
+                }
+                .onChange(of: todayRequests) { _, _ in
+                    withAnimation(.snappy(duration: 0.35)) {
+                        scroller.scrollTo(Self.todayId, anchor: UnitPoint(x: 0.5, y: 0))
+                    }
                 }
             }
         }
@@ -81,7 +92,7 @@ struct GanttChart: View {
         // The task column scrolls up and down with the rows but stays put while the days scroll sideways.
         ScrollView(.vertical) {
             HStack(alignment: .top, spacing: 0) {
-                GanttTaskColumn(nodes: nodes, height: height, onOpen: open, onReorder: onReorder)
+                GanttTaskColumn(nodes: nodes, rows: rows, height: height, onOpen: open, onReorder: onReorder)
                 Divider()
                 ScrollView(.horizontal) { chart(height: height) }
                     .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport = $1 })
@@ -89,12 +100,16 @@ struct GanttChart: View {
             }
         }
         #else
+        // A lifted bar keeps the chart still, or the drag would scroll it as well.
+        let holds = drag != nil || rowLifted
         if #available(iOS 18, *) {
             ScrollView([.horizontal, .vertical]) { chart(height: height) }
+                .scrollDisabled(holds)
                 .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport = $1 })
                 .overlay(alignment: .topLeading) { edgeLabels(followsRows: true) }
         } else {
             ScrollView([.horizontal, .vertical]) { chart(height: height) }
+                .scrollDisabled(holds)
         }
         #endif
     }
@@ -106,6 +121,12 @@ struct GanttChart: View {
 
     private func open(_ taskLocalId: String) {
         navigation.state.push(.task(taskLocalId))
+    }
+
+    /// A dragged diamond moves the task's deadline and gives it no start or end.
+    private func moveDeadline(_ node: GanttNode, by days: Int) {
+        guard let due = node.dueDate, let moved = DueDates.shifted(due, days: days) else { return }
+        _ = try? undo.updateTask(services, localId: node.taskLocalId, patch: TaskPatch(dueDate: moved))
     }
 
     private func chart(height: Double) -> some View {
@@ -120,21 +141,11 @@ struct GanttChart: View {
             .accessibilityHidden(true)
             todayAnchor
             ForEach(Array(placements.enumerated()), id: \.element.taskLocalId) { index, place in
-                GanttBar(
-                    place: place, node: nodes[index], dayWidth: dayWidth, drag: $drag,
-                    height: Layout.bar, fallbackColour: projectColour,
-                    reordering: reordering,
-                    onReorder: { rows in onReorder(place.taskLocalId, rows) },
-                    onOpen: { open(place.taskLocalId) },
-                    onCommit: { start, end in
-                        _ = try? undo.setGanttDates(services, taskLocalId: place.taskLocalId, start: start, end: end)
-                    }
-                )
-                .offset(
-                    x: nodes[index].isMilestone ? place.left + place.width - dayWidth : place.left,
-                    y: Layout.header + Layout.barTop(index)
-                )
+                bar(place, index: index)
             }
+            #if os(iOS)
+            sectionHeadings
+            #endif
         }
         .frame(width: chartWidth, height: height, alignment: .topLeading)
         // The header and rows are drawn at fixed heights, so text stops growing before it would overlap them.
@@ -155,6 +166,45 @@ struct GanttChart: View {
         .sensoryFeedback(.impact(weight: .light), trigger: trayDrops)
     }
 
+    private func bar(_ place: GanttPlacement, index: Int) -> some View {
+        GanttBar(
+            services: services, place: place, node: nodes[index], dayWidth: dayWidth, drag: $drag,
+            height: Layout.bar, fallbackColour: projectColour,
+            reordering: reordering,
+            onReorder: { moved in onReorder(place.taskLocalId, moved) },
+            onLiftRow: { rowLifted = $0 },
+            onOpen: { open(place.taskLocalId) },
+            onCommit: { start, end in
+                if nodes[index].isMilestone {
+                    moveDeadline(nodes[index], by: end - place.resolved.end)
+                    return
+                }
+                _ = try? undo.setGanttDates(services, taskLocalId: place.taskLocalId, start: start, end: end)
+            }
+        )
+        .offset(
+            x: nodes[index].isMilestone
+                ? place.left + place.width - dayWidth / 2 - GanttBar.milestoneWidth(dayWidth) / 2 : place.left,
+            y: Layout.header + Layout.barTop(rows.row(of: index))
+        )
+        // The bar in hand, and its dates, stay above the rows below it.
+        .zIndex(drag?.taskLocalId == place.taskLocalId ? 1 : 0)
+    }
+
+    #if os(iOS)
+    /// Section names over their bars, kept at the screen's left edge as the days scroll (iOS 18; before that they sit
+    /// at the chart's start). The Mac names them in its task column.
+    private var sectionHeadings: some View {
+        ForEach(rows.headings, id: \.row) { heading in
+            GanttHeadingLabel(heading: heading)
+                .padding(.horizontal, 16)
+                .frame(height: Layout.row, alignment: .bottom)
+                .offset(x: max(viewport.minX, 0), y: Layout.header + Double(heading.row) * Layout.row)
+                .allowsHitTesting(false)
+        }
+    }
+    #endif
+
     /// An invisible one-day marker at today's column. Its layout frame (not an offset) is what `scrollTo` uses.
     private var todayAnchor: some View {
         HStack(spacing: 0) {
@@ -165,6 +215,11 @@ struct GanttChart: View {
         .accessibilityHidden(true)
     }
 
+}
+
+// MARK: Drawing
+
+extension GanttChart {
     private var ticks: [GanttTick] {
         GanttGeometry.dayTicks(
             low: range.low, totalDays: range.totalDays, dayWidth: dayWidth, weekly: weekZoom,
@@ -187,6 +242,10 @@ struct GanttChart: View {
         }
         for month in GanttGeometry.monthGroups(low: range.low, totalDays: range.totalDays, dayWidth: dayWidth) {
             context.fill(Path(CGRect(x: month.left, y: 0, width: 1, height: height)), with: .color(line))
+        }
+        for heading in rows.headings {
+            let bottom = Layout.header + Double(heading.row + 1) * Layout.row
+            context.fill(Path(CGRect(x: 0, y: bottom - 1, width: chartWidth, height: 1)), with: .color(Color(.border)))
         }
         let rule = Path(CGRect(x: 0, y: Layout.header - 0.5, width: chartWidth, height: 0.5))
         context.fill(rule, with: .color(Color(.border)))
@@ -228,7 +287,7 @@ struct GanttChart: View {
         let shown = Array(placements.enumerated())
         return ZStack(alignment: .topLeading) {
             ForEach(shown, id: \.element.taskLocalId) { index, place in
-                let rowY = Layout.header + Layout.barTop(index) - (followsRows ? viewport.minY : 0)
+                let rowY = Layout.header + Layout.barTop(rows.row(of: index)) - (followsRows ? viewport.minY : 0)
                 if viewport.width > 0, rowY >= (followsRows ? 0 : Layout.header - 4) {
                     if place.left + place.width < viewport.minX {
                         edgeLabel("\u{2039} \(nodes[index].title)", id: place.taskLocalId, leading: true)
@@ -265,11 +324,12 @@ struct GanttChart: View {
     }
 
     private func drawArrows(_ context: inout GraphicsContext) {
-        let rows = Dictionary(
-            placements.enumerated().map { ($0.element.taskLocalId, ($0.element, $0.offset)) }, uniquingKeysWith: { first, _ in first }
+        let bars = Dictionary(
+            placements.enumerated().map { ($0.element.taskLocalId, ($0.element, rows.row(of: $0.offset))) },
+            uniquingKeysWith: { first, _ in first }
         )
         for edge in data.edges {
-            guard let from = rows[edge.fromLocalId], let target = rows[edge.toLocalId] else { continue }
+            guard let from = bars[edge.fromLocalId], let target = bars[edge.toLocalId] else { continue }
             var path = Path()
             let startPoint = CGPoint(x: from.0.left + from.0.width, y: Layout.header + Layout.barTop(from.1) + Layout.bar / 2)
             let endPoint = CGPoint(x: target.0.left - 3, y: Layout.header + Layout.barTop(target.1) + Layout.bar / 2)
@@ -288,58 +348,3 @@ struct GanttChart: View {
         }
     }
 }
-
-#if os(macOS)
-/// The task column beside the timeline (design v2): the list's priority rings and titles, one 40pt row per bar.
-private struct GanttTaskColumn: View {
-    let nodes: [GanttNode]
-    let height: Double
-    let onOpen: (String) -> Void
-    /// A row dragged onto another: the moved task and how many rows it travelled.
-    let onReorder: (String, Int) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Color.clear.frame(height: GanttChart.Layout.header)
-            ForEach(Array(nodes.enumerated()), id: \.element.taskLocalId) { index, node in
-                Button { onOpen(node.taskLocalId) } label: {
-                    HStack(spacing: 10) {
-                        ring(node)
-                        Text(node.title)
-                            .font(.system(size: 13.5))
-                            .strikethrough(node.done)
-                            .foregroundStyle(node.done ? MacTheme.label2 : Color(.foreground))
-                            .lineLimit(1)
-                    }
-                    .padding(.leading, 20 + Double(node.indentLevel) * 14)
-                    .padding(.trailing, 12)
-                    .frame(maxWidth: .infinity, minHeight: GanttChart.Layout.row, maxHeight: GanttChart.Layout.row, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .macPointer()
-                // Dragging a row onto another moves it there among its siblings; a parent's subtasks ride along with it.
-                .draggable(KanbanPayload.make(node.taskLocalId))
-                .dropDestination(for: String.self) { items, _ in
-                    guard let movedId = items.first.flatMap(KanbanPayload.taskId(from:)),
-                          let from = nodes.firstIndex(where: { $0.taskLocalId == movedId }), from != index else { return false }
-                    onReorder(movedId, index - from)
-                    return true
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(width: GanttChart.Layout.taskColumn, height: height, alignment: .top)
-    }
-
-    /// The list's ring: the priority colour, filled with the accent once done. Completing happens in the list.
-    private func ring(_ node: GanttNode) -> some View {
-        let colour = ThemeToken.priority(node.priority).map { Color($0) } ?? Color(.mutedForeground)
-        return Circle()
-            .strokeBorder(node.done ? Color(.primary) : colour, lineWidth: 1.5)
-            .background(Circle().fill(node.done ? Color(.primary) : .clear))
-            .frame(width: 16, height: 16)
-            .accessibilityHidden(true)
-    }
-}
-#endif

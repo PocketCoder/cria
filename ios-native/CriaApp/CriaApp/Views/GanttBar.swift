@@ -3,12 +3,13 @@ import SwiftUI
 
 /// One task bar (design v2): a soft tint with the title inside when it fits and beside it when not, progress filling
 /// from the left, a deadline flag at the end (red once pressing) and, for a deadline-only task, a diamond on its day.
-/// Dragging the body moves it; the end handles resize, and a readout under it gives the new dates. A plain tap opens
-/// the task.
+/// Press and hold lifts it: dragging then moves it, with a readout of the new dates under it, and on iOS holding still
+/// opens the task's actions (a right-click on the Mac). The end handles resize. A plain tap opens the task.
 struct GanttBar: View {
     /// Handles are 16pt each, so a bar narrower than this has no room for them beside its body.
     private static let minimumWidthForHandles: Double = 48
 
+    let services: AppServices
     let place: GanttPlacement
     let node: GanttNode
     let dayWidth: Double
@@ -19,6 +20,8 @@ struct GanttBar: View {
     var fallbackColour: String?
     var reordering = false
     var onReorder: (Int) -> Void = { _ in }
+    /// Told when the bar's row is lifted to reorder and let go, so the chart stops scrolling meanwhile.
+    var onLiftRow: (Bool) -> Void = { _ in }
     let onOpen: () -> Void
     let onCommit: (Int, Int) -> Void
     /// When a gesture last moved the bar. A tap within `tapSuppression` of it is the lift of that drag, not a tap.
@@ -28,6 +31,13 @@ struct GanttBar: View {
     @State private var commits = 0
     /// The vertical drag of this bar's row while reordering, in points.
     @State private var rowDrag: Double = 0
+    /// True while a press has lifted the bar. A gesture state, so it falls back even when the gesture is cancelled.
+    @GestureState private var lifted = false
+    @GestureState private var rowLifted = false
+    /// The lifted bar has been dragged, so letting go is a drop and not a request for the menu.
+    @State private var moved = false
+    @State private var showsActions = false
+    @State private var quickRequest: TaskQuickRequest?
     private static let tapSuppression: TimeInterval = 0.5
 
     var body: some View {
@@ -42,13 +52,13 @@ struct GanttBar: View {
         }
         .overlay(alignment: .leading) {
             if !titleFits {
-                title.fixedSize().offset(x: node.isMilestone ? dayWidth / 2 + 14 : place.width + 8)
+                title.fixedSize().offset(x: (node.isMilestone ? Self.milestoneWidth(dayWidth) / 2 + 14 : place.width + 8))
                     .allowsHitTesting(false)
             }
         }
         .overlay(alignment: .topLeading) { if let readout { readoutView(readout) } }
-        // A milestone is one day wide (the chart sets it on its day), so only the diamond's day takes taps.
-        .frame(width: node.isMilestone ? dayWidth : place.width, height: height)
+        // A milestone is a day wide, or a fingertip when days are narrower (the chart centres it on its day).
+        .frame(width: node.isMilestone ? Self.milestoneWidth(dayWidth) : place.width, height: height)
         .contentShape(Rectangle())
         .macPointer()
         .onTapGesture {
@@ -57,13 +67,8 @@ struct GanttBar: View {
         }
         // A long press first, so a scroll that starts on a bar scrolls instead of moving it and changing its dates.
         .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.25)
-                .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
-                .onChanged { value in
-                    if case .second(true, let moving?) = value { update(.move, translation: moving.translation.width) }
-                }
-                .onEnded { _ in finish() },
-            including: canReorder || node.isMilestone ? .none : .all
+            liftGesture,
+            including: canReorder ? .none : .all
         )
         .simultaneousGesture(reorderGesture, including: canReorder ? .all : .none)
         .offset(y: rowDrag)
@@ -73,6 +78,14 @@ struct GanttBar: View {
         // A tick as this bar's dates move by a whole day while it is dragged, a light impact when it is let go.
         .sensoryFeedback(trigger: movingDays) { old, new in old != nil && new != nil ? SensoryFeedback.selection : nil }
         .sensoryFeedback(.impact(weight: .light), trigger: commits)
+        .sensoryFeedback(trigger: lifted || rowLifted) { _, now in now ? SensoryFeedback.impact(weight: .medium) : nil }
+        .onChange(of: lifted) { _, now in liftChanged(now) }
+        .onChange(of: rowLifted) { _, now in
+            onLiftRow(now)
+            if !now { Task { rowDrag = 0 } }
+        }
+        .task(id: lifted) { await openActionsIfHeld() }
+        .modifier(actions)
         .ganttKeyNudge { direction, edge in
             if let next = GanttGeometry.nudge(place.resolved, direction: direction, edge: edge) {
                 onCommit(next.start, next.end)
@@ -86,6 +99,7 @@ struct GanttBar: View {
         .accessibilityActions {
             Button("Move row up") { onReorder(-1) }
             Button("Move row down") { onReorder(1) }
+            Button("Add subtask") { quickRequest = .subtask }
             if !place.resolved.dateless {
                 Button("Move a day earlier") { shift(-1) }
                 Button("Move a day later") { shift(1) }
@@ -100,6 +114,9 @@ struct GanttBar: View {
     private var reorderGesture: some Gesture {
         LongPressGesture(minimumDuration: 0.25)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($rowLifted) { value, state, _ in
+                if case .second(true, _) = value { state = true }
+            }
             .onChanged { value in
                 if case .second(true, let moving?) = value {
                     lastDragAt = Date()
@@ -205,7 +222,8 @@ struct GanttBar: View {
     private var readout: String? {
         guard let drag, isDragging else { return nil }
         let days = GanttGeometry.apply(drag)
-        return GanttGeometry.readout(start: days.start, end: days.end)
+        // A diamond is one day, its deadline.
+        return GanttGeometry.readout(start: node.isMilestone ? days.end : days.start, end: days.end)
     }
 
     private func readoutView(_ text: String) -> some View {
@@ -240,7 +258,7 @@ struct GanttBar: View {
             .onEnded { _ in finish() }
     }
 
-    private func update(_ mode: GanttDragMode, translation: Double) {
+    func update(_ mode: GanttDragMode, translation: Double) {
         lastDragAt = Date()
         drag = GanttDrag(
             taskLocalId: place.taskLocalId, mode: mode, originalStart: place.resolved.start,
@@ -248,7 +266,7 @@ struct GanttBar: View {
         )
     }
 
-    private func finish() {
+    func finish() {
         defer { drag = nil }
         guard let finished = drag else { return }
         lastDragAt = Date()
@@ -256,6 +274,122 @@ struct GanttBar: View {
         if days.start != finished.originalStart || days.end != finished.originalEnd {
             commits += 1
             onCommit(days.start, days.end)
+        }
+    }
+}
+
+// MARK: Press and hold
+
+extension GanttBar {
+    /// A diamond's frame: its day, but never narrower than a fingertip can find.
+    static func milestoneWidth(_ dayWidth: Double) -> Double { max(dayWidth, 28) }
+
+    /// A long press first, so a scroll that starts on a bar scrolls instead of moving it and changing its dates.
+    private var liftGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.25)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($lifted) { value, state, _ in
+                if case .second(true, _) = value { state = true }
+            }
+            .onChanged { value in
+                guard case .second(true, let moving?) = value, !showsActions else { return }
+                let travel = max(abs(moving.translation.width), abs(moving.translation.height))
+                if travel > GanttMetrics.dragThreshold { moved = true }
+                if moved { update(.move, translation: moving.translation.width) }
+            }
+            .onEnded { _ in
+                if moved { finish() } else { openActions() }
+            }
+    }
+
+    /// Lifting shows the bar's outline and dates, and holds the chart still (it does not scroll while `drag` is set).
+    private func liftChanged(_ now: Bool) {
+        if now {
+            moved = false
+            update(.move, translation: 0)
+        } else {
+            // A cancelled gesture sends no `onEnded`. One that did end has already cleared the drag by the next tick.
+            Task { if !lifted && isDragging && drag?.mode == .move { drag = nil } }
+        }
+    }
+
+    private func openActionsIfHeld() async {
+        guard lifted else { return }
+        try? await Task.sleep(for: .milliseconds(550))
+        if !Task.isCancelled && lifted && !moved { openActions() }
+    }
+
+    private func openActions() {
+        #if os(iOS)
+        lastDragAt = Date()
+        drag = nil
+        showsActions = true
+        #else
+        finish()
+        #endif
+    }
+
+    private var actions: some ViewModifier {
+        GanttBarActions(
+            services: services, target: TaskQuickTarget(node), isPresented: $showsActions, request: $quickRequest,
+            onOpen: onOpen
+        )
+    }
+}
+
+/// A bar's actions: a sheet on iOS (see `TaskQuickSheet`), the context menu on the Mac, and the prompts both lead to.
+private struct GanttBarActions: ViewModifier {
+    let services: AppServices
+    let target: TaskQuickTarget
+    @Binding var isPresented: Bool
+    @Binding var request: TaskQuickRequest?
+    let onOpen: () -> Void
+    /// Asked for in the sheet, and shown once that has closed.
+    @State private var next: TaskQuickRequest?
+    @State private var opensNext = false
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
+
+    func body(content: Content) -> some View {
+        content
+            #if os(iOS)
+            .sheet(isPresented: $isPresented, onDismiss: showNext) {
+                TaskQuickSheet(
+                    services: services, target: target, onOpen: { opensNext = true }, onDelete: delete,
+                    onRequest: { next = $0 }
+                )
+            }
+            #else
+            .contextMenu {
+                TaskQuickActions(
+                    services: services, target: target, onOpen: onOpen, onDelete: delete, onRequest: { request = $0 }
+                )
+            }
+            #endif
+            .modifier(TaskQuickPrompts(services: services, target: target, request: $request))
+    }
+
+    private func showNext() {
+        request = next
+        next = nil
+        if opensNext {
+            opensNext = false
+            onOpen()
+        }
+    }
+
+    /// Deletes straight away; the Undo toast takes it back.
+    private func delete() {
+        do {
+            if let undo {
+                try undo.deleteTask(localId: target.localId, title: target.title)
+            } else {
+                try services.store.deleteTask(localId: target.localId)
+            }
+        } catch {
+            next = .failed(ErrorMessage.text(for: error))
+            #if os(macOS)
+            showNext()
+            #endif
         }
     }
 }

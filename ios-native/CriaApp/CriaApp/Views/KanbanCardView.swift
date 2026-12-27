@@ -21,6 +21,8 @@ struct KanbanCardView: View {
     var onMove: (KanbanColumn) -> Void = { _ in }
     /// Deletes the card with an Undo toast; nil on a read-only board.
     var onDelete: (() -> Void)?
+    /// Told about a subtask added from the card's menu, so the board can put it in this column.
+    var onSubtask: (TaskRecord) -> Void = { _ in }
     /// Subtasks in this card's column, listed inside the card instead of as cards of their own.
     var subtasks: [KanbanSubtaskRow] = []
     /// The parent's title when it is on the board in another column: shown as "↳ Parent".
@@ -35,6 +37,7 @@ struct KanbanCardView: View {
     /// same-column ones when the Mac card's count is opened.
     var subtaskPointers: [KanbanSubtaskPointer] = []
     var isExpanded: Binding<Bool> = .constant(false)
+    @State private var quickRequest: TaskQuickRequest?
 
     #if os(macOS)
     /// Design v2 board: cards take the card radius.
@@ -99,19 +102,16 @@ struct KanbanCardView: View {
         }
         #endif
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+        // Press and hold (a right-click on the Mac); keep moving after the hold and the card drags instead.
         .contextMenu {
-            if !moveTargets.isEmpty {
-                Menu("Move to", systemImage: "arrow.right") {
-                    ForEach(moveTargets, id: \.bucket.localId) { target in
-                        Button(target.bucket.title) { onMove(target) }
-                    }
-                }
-            }
-            if let onDelete {
-                Divider()
-                Button("Delete", systemImage: "trash", role: .destructive) { onDelete() }
-            }
+            TaskQuickActions(
+                services: services, target: TaskQuickTarget(task), columns: moveTargets, onMove: onMove, onDelete: onDelete,
+                onRequest: { quickRequest = $0 }
+            )
         }
+        .modifier(TaskQuickPrompts(
+            services: services, target: TaskQuickTarget(task), request: $quickRequest, onSubtask: onSubtask
+        ))
     }
 
     @ViewBuilder private func openLink<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -187,6 +187,7 @@ struct KanbanCardView: View {
             if !subtaskPointers.isEmpty || !subtasks.isEmpty {
                 Button(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks") { isExpanded.wrappedValue.toggle() }
             }
+            Button("Add subtask") { quickRequest = .subtask }
             if let onDelete {
                 Button("Delete") { onDelete() }
             }

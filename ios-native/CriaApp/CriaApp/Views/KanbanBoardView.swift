@@ -13,16 +13,9 @@ struct KanbanBoardView: View {
     @State private var limitNotice = false
     @State private var failure: String?
     @State private var filtering = false
-    /// A card is being dragged: the columns shrink to headers so all of them fit on screen.
-    @State private var dragging = false
+    /// The card being dragged; nil when none is.
+    @State private var draggedId: String?
     @State private var dragStartedAt: Date?
-    /// The column the dragged card came from. A drag starts as a reorder in that column; once the card leaves it, every
-    /// column shrinks to a header (`leftSource`) so any of them can be picked without scrolling, and the column the card
-    /// is over (`hoverColumn`) opens to show its cards, to choose where in it the card goes.
-    @State private var dragSource: String?
-    @State private var leftSource = false
-    @State private var sourceWasTargeted = false
-    @State private var hoverColumn: String?
     @State private var expandedCards: Set<String> = []
     /// iPhone: the column in view, which the tabs above the board follow and set.
     @State private var shownColumn: String?
@@ -106,7 +99,8 @@ struct KanbanBoardView: View {
                 MacKanbanLanes(
                     services: services, columns: columns,
                     lanes: KanbanLanes.plan(columns: columns, children: live.value.children, shows: shows),
-                    labels: live.value.labels, subtaskInfo: live.value.subtaskInfo, readOnly: readOnly,
+                    labels: live.value.labels, subtaskInfo: live.value.subtaskInfo, assignees: live.value.assignees,
+                    readOnly: readOnly,
                     onMove: { taskId, target in drop(taskId, into: target, before: nil) }
                 )
             } else {
@@ -176,9 +170,15 @@ extension KanbanBoardView {
     private func columnsBoard(_ plan: KanbanBoardPlan) -> some View {
         VStack(spacing: 0) {
             #if os(iOS)
-            KanbanColumnTabs(columns: columns, shown: $shownColumn)
+            KanbanColumnTabs(columns: columns, shown: $shownColumn, takesDrops: !readOnly) { taskId, column in
+                endDrag()
+                drop(taskId, into: column, before: nil)
+            }
             #endif
             columnsScroller(plan)
+                #if os(iOS)
+                .overlay { if draggedId != nil { KanbanEdgePager(turn: turnPage) } }
+                #endif
         }
     }
 
@@ -197,11 +197,10 @@ extension KanbanBoardView {
                         subtaskInfo: live.value.subtaskInfo,
                         assignees: live.value.assignees,
                         readOnly: readOnly,
-                        compact: collapsesColumns && (sortByDue || hoverColumn != column.bucket.localId),
+                        draggedId: draggedId,
                         collapsed: collapsedIds.contains(column.bucket.localId),
                         onToggleCollapse: { toggleCollapsed(column.bucket.localId) },
-                        onDragStart: { beginDrag(from: column.bucket.localId) },
-                        onOver: { columnOver(column.bucket.localId, $0) },
+                        onDragStart: { beginDrag($0) },
                         onDragEnd: { endDrag() },
                         onDrop: { taskId, beforeId in
                             endDrag()
@@ -212,10 +211,11 @@ extension KanbanBoardView {
                         onSetRole: { role in setRole(role, of: column.bucket) }
                     )
                     .containerRelativeFrame(.horizontal) { length, _ in
-                        collapsedIds.contains(column.bucket.localId) ? KanbanCollapsedStrip.width : width(length)
+                        collapsedIds.contains(column.bucket.localId) ? KanbanCollapsedStrip.width
+                            : KanbanColumnWidth.of(length, typeSize: typeSize)
                     }
                 }
-                if !readOnly && !collapsesColumns { addBucketButton }
+                if !readOnly { addBucketButton }
             }
             .scrollTargetLayout()
         }
@@ -224,7 +224,6 @@ extension KanbanBoardView {
         .scrollPosition(id: $shownColumn, anchor: .leading)
         // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
         .scrollIndicators(Theme.horizontalScrollIndicators)
-        .animation(.snappy(duration: 0.25), value: dragging)
         .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in endStaleDrag() })
     }
 
@@ -305,21 +304,12 @@ extension KanbanBoardView {
 // MARK: Drag state
 
 extension KanbanBoardView {
-    /// Columns shrink to headers while a card is dragged out of its own column. A touch behaviour: the Mac has room
-    /// for every column and a pointer to aim with.
-    private var collapsesColumns: Bool {
-        #if os(macOS)
-        false
-        #else
-        dragging && leftSource
-        #endif
-    }
-
-    /// While a card is dragged every column shares the screen, so any of them can be reached without scrolling.
-    private func width(_ available: CGFloat) -> CGFloat {
-        guard collapsesColumns else { return KanbanColumnWidth.of(available, typeSize: typeSize) }
-        let count = CGFloat(max(columns.count, 1))
-        return max(88, (available - 32 - 12 * (count - 1)) / count)
+    /// One column left (-1) or right (1), from the edge a dragged card is held at.
+    private func turnPage(_ step: Int) {
+        let ids = columns.map(\.bucket.localId)
+        let current = shownColumn.flatMap { ids.firstIndex(of: $0) } ?? 0
+        guard ids.indices.contains(current + step) else { return }
+        withAnimation(.snappy(duration: 0.3)) { shownColumn = ids[current + step] }
     }
 
     /// The cards a column draws: its own order, or soonest due first when that setting is on.
@@ -330,15 +320,10 @@ extension KanbanBoardView {
 
     private var sortByDue: Bool { preferences.custom.kanbanSortByDue }
 
-    private func beginDrag(from columnId: String) {
+    private func beginDrag(_ taskId: String) {
         let started = Date.now
         dragStartedAt = started
-        dragSource = columnId
-        // With the cards in due-date order there is nothing to reorder, so go straight to choosing a column.
-        leftSource = sortByDue
-        sourceWasTargeted = false
-        hoverColumn = nil
-        dragging = true
+        draggedId = taskId
         // Backstop for a drag that ends with no event at all (dropped outside the board): see `endStaleDrag`.
         Task {
             try? await Task.sleep(for: .seconds(30))
@@ -347,31 +332,14 @@ extension KanbanBoardView {
     }
 
     private func endDrag() {
-        dragging = false
-        dragSource = nil
-        leftSource = false
-        sourceWasTargeted = false
-        hoverColumn = nil
+        draggedId = nil
         dragStartedAt = nil
-    }
-
-    /// A column reports the dragged card entering or leaving it. Leaving the column it came from, or entering another,
-    /// switches from reordering to choosing a column.
-    private func columnOver(_ id: String, _ isOver: Bool) {
-        guard dragging else { return }
-        if isOver {
-            hoverColumn = id
-            if id == dragSource { sourceWasTargeted = true } else { leftSource = true }
-        } else {
-            if hoverColumn == id { hoverColumn = nil }
-            if id == dragSource && sourceWasTargeted { leftSource = true }
-        }
     }
 
     /// A drag that was cancelled (dropped on nothing) sends no event, so the next touch on the board ends it. Not within
     /// a second of the start: that is the touch that lifted the card.
     private func endStaleDrag() {
-        guard dragging, let started = dragStartedAt, Date.now.timeIntervalSince(started) > 1 else { return }
+        guard draggedId != nil, let started = dragStartedAt, Date.now.timeIntervalSince(started) > 1 else { return }
         endDrag()
     }
 }

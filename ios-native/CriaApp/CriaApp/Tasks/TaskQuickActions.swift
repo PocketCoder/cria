@@ -1,0 +1,242 @@
+import CriaKit
+import SwiftUI
+
+/// The task a quick menu acts on: what its items need to know, from a board card or a Gantt row.
+struct TaskQuickTarget: Equatable {
+    let localId: String
+    let title: String
+    let done: Bool
+    let priority: Int
+    let dueDate: String?
+    /// Nil leaves Star out, where the caller does not know it.
+    var isFavorite: Bool?
+
+    init(_ task: TaskRecord) {
+        localId = task.localId
+        title = task.title
+        done = task.done
+        priority = task.priority
+        dueDate = task.dueDate
+        isFavorite = task.isFavorite
+    }
+
+    init(_ node: GanttNode) {
+        localId = node.taskLocalId
+        title = node.title
+        done = node.done
+        priority = node.priority
+        dueDate = node.dueDate
+    }
+}
+
+/// What a quick menu item asks for next: a prompt on top of the board or chart, or a failure to show.
+enum TaskQuickRequest: Equatable {
+    case subtask, date
+    case failed(String)
+}
+
+/// The actions behind press and hold on a board card or a Gantt bar (a right-click on the Mac). Used as menu content
+/// and as the rows of `TaskQuickSheet`.
+struct TaskQuickActions: View {
+    let services: AppServices
+    let target: TaskQuickTarget
+    /// The board's other columns; empty leaves Move to out.
+    var columns: [KanbanColumn] = []
+    var onMove: (KanbanColumn) -> Void = { _ in }
+    var onOpen: (() -> Void)?
+    /// Nil leaves Delete out (a read-only board).
+    var onDelete: (() -> Void)?
+    /// Drawn as list rows rather than in a menu, where dividers would be rows of their own.
+    var asRows = false
+    /// Called after an item has acted, so a sheet of these can close.
+    var onFinish: () -> Void = {}
+    let onRequest: (TaskQuickRequest) -> Void
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
+
+    var body: some View {
+        if let onOpen {
+            Button("Open", systemImage: "arrow.up.forward.square") { finish(onOpen) }
+        }
+        Button(target.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") {
+            write(TaskPatch(done: !target.done))
+        }
+        Button("Add subtask\u{2026}", systemImage: "plus.square.on.square") { onRequest(.subtask) }
+        if let isFavorite = target.isFavorite {
+            Button(isFavorite ? "Unstar" : "Star", systemImage: "star") { write(TaskPatch(isFavorite: !isFavorite)) }
+        }
+        Menu("Deadline", systemImage: "flag") {
+            ForEach(QuickAddDatePreset.allCases, id: \.self) { preset in
+                Button(preset.title) { write(TaskPatch(dueDate: preset.isoWithDefaultTime)) }
+            }
+            Divider()
+            Button("Pick a date\u{2026}") { onRequest(.date) }
+            // An empty value clears the date, as the task's own date rows do.
+            Button("No date") { write(TaskPatch(dueDate: "")) }.disabled(target.dueDate == nil)
+        }
+        Menu("Priority", systemImage: "exclamationmark.circle") {
+            ForEach(TableCells.priorityNames.indices.reversed(), id: \.self) { level in
+                Button {
+                    write(TaskPatch(priority: level))
+                } label: {
+                    if target.priority == level {
+                        Label(TableCells.priorityNames[level], systemImage: "checkmark")
+                    } else {
+                        Text(TableCells.priorityNames[level])
+                    }
+                }
+            }
+        }
+        if !columns.isEmpty {
+            Menu("Move to", systemImage: "arrow.right") {
+                ForEach(columns, id: \.bucket.localId) { column in
+                    Button(column.bucket.title) { finish { onMove(column) } }
+                }
+            }
+        }
+        if !asRows { Divider() }
+        Button("Duplicate", systemImage: "doc.on.doc") {
+            attempt { _ = try services.store.duplicateTask(localId: target.localId) }
+        }
+        Button("Copy link", systemImage: "link") { copyLink() }
+        if let onDelete {
+            if !asRows { Divider() }
+            Button("Delete", systemImage: "trash", role: .destructive) { finish(onDelete) }
+        }
+    }
+
+    private func finish(_ work: () -> Void) {
+        work()
+        onFinish()
+    }
+
+    private func write(_ patch: TaskPatch) {
+        attempt { try undo.updateTask(services, localId: target.localId, patch: patch) }
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do {
+            try work()
+            onFinish()
+        } catch {
+            onRequest(.failed(ErrorMessage.text(for: error)))
+        }
+    }
+
+    private func copyLink() {
+        guard let task = try? services.store.task(localId: target.localId), let url = services.taskWebURL(task) else {
+            onRequest(.failed("This task has no link yet. It gets one once it has synced."))
+            return
+        }
+        Pasteboard.copy(url.absoluteString)
+        Haptics.success()
+        onFinish()
+    }
+}
+
+/// The prompts a quick menu opens: a subtask's name, the deadline sheet, and an alert when something did not save.
+struct TaskQuickPrompts: ViewModifier {
+    let services: AppServices
+    let target: TaskQuickTarget
+    @Binding var request: TaskQuickRequest?
+    /// Told about a new subtask, so a board can put it in its parent's column.
+    var onSubtask: (TaskRecord) -> Void = { _ in }
+    @State private var subtaskTitle = ""
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Add subtask", isPresented: showing(.subtask)) {
+                TextField("Subtask", text: $subtaskTitle)
+                Button("Add") { addSubtask() }
+                Button("Cancel", role: .cancel) { subtaskTitle = "" }
+            } message: {
+                Text("Under \u{2018}\(target.title)\u{2019}")
+            }
+            .sheet(isPresented: showing(.date)) {
+                DateSheet(title: "Deadline", iso: target.dueDate) { iso, _ in
+                    attempt { try undo.updateTask(services, localId: target.localId, patch: TaskPatch(dueDate: iso)) }
+                }
+            }
+            .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { clear { $0.isFailure } } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(failure ?? "")
+            }
+    }
+
+    private var failure: String? {
+        if case .failed(let text)? = request { return text }
+        return nil
+    }
+
+    private func showing(_ wanted: TaskQuickRequest) -> Binding<Bool> {
+        Binding(get: { request == wanted }, set: { if !$0 { clear { $0 == wanted } } })
+    }
+
+    /// Closing one prompt must not drop a request made while it closed (a failure to show).
+    private func clear(if matches: (TaskQuickRequest) -> Bool) {
+        if let request, matches(request) { self.request = nil }
+    }
+
+    /// Read as quick add reads it: "Icing tomorrow !2" gets its date and priority.
+    private func addSubtask() {
+        let line = subtaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        subtaskTitle = ""
+        guard !line.isEmpty else { return }
+        attempt {
+            onSubtask(try services.store.createSubtask(parentLocalId: target.localId, parsed: parseQuickAddLine(line)))
+        }
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do {
+            try work()
+        } catch {
+            request = .failed(ErrorMessage.text(for: error))
+        }
+    }
+}
+
+extension TaskQuickRequest {
+    fileprivate var isFailure: Bool {
+        if case .failed = self { return true }
+        return false
+    }
+}
+
+#if os(iOS)
+/// The quick actions as a sheet, for a Gantt bar: press and hold there starts a drag, so holding still opens this
+/// in place of the system's menu, which would take the drag's touch.
+struct TaskQuickSheet: View {
+    let services: AppServices
+    let target: TaskQuickTarget
+    let onOpen: () -> Void
+    let onDelete: () -> Void
+    /// Runs once the sheet has gone, so the next prompt has somewhere to appear.
+    let onRequest: (TaskQuickRequest) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                TaskQuickActions(
+                    services: services, target: target, onOpen: onOpen, onDelete: onDelete, asRows: true,
+                    onFinish: { dismiss() },
+                    onRequest: { request in
+                        onRequest(request)
+                        dismiss()
+                    }
+                )
+            }
+            .criaSurface()
+            .contentMargins(.top, 8, for: .scrollContent)
+            .navigationTitle(target.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+#endif
