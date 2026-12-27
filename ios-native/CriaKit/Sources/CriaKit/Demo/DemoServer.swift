@@ -60,7 +60,9 @@ public struct DemoServer: HTTPTransport {
     }
 
     private func tasks(_ path: [String]) -> Any? {
-        if path.count == 1 { return DemoContent.tasks.map { $0.json(now: now) } }
+        // Newest first: a relation is linked as its task is stored, so the tasks that parents and blockers point to (which
+        // have higher ids) have to be stored before them.
+        if path.count == 1 { return DemoContent.tasks.sorted { $0.id > $1.id }.map { $0.json(now: now) } }
         guard path.count == 2, let task = DemoContent.tasks.first(where: { "\($0.id)" == path[1] }) else { return nil }
         return task.json(now: now)
     }
