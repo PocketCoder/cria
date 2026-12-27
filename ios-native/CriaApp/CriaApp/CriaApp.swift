@@ -18,6 +18,9 @@ struct CriaApp: App {
 
     var body: some Scene {
         WindowGroup {
+            if let screen = UserDefaults.standard.string(forKey: "gestureDemo") {
+                GestureDemo(api: model.api, screen: screen).tint(Color(.primary))
+            } else {
             RootView(model: model)
                 .tint(Color(.primary))
                 .task { await model.start() }
@@ -29,6 +32,7 @@ struct CriaApp: App {
                     // Sync pulls do not notify the store, so recount the summary notifications on foreground.
                     if scenePhase == .active { NotificationCenter.default.post(name: .criaRefreshSchedules, object: nil) }
                 }
+            }
         }
     }
 }
