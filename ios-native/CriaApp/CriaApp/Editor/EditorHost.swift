@@ -27,7 +27,8 @@ struct EditorHost: View {
     @State private var photo: PhotosPickerItem?
     @State private var showPhotoPicker = false
     @State private var viewingImage: ImageViewerItem?
-    @State private var failure: String?
+    /// Why the last pasted or picked image was not added.
+    @State private var imageError: String?
     #if os(macOS)
     @State private var mentionPopover = MacMentionPopover()
     @State private var editing = false
@@ -63,14 +64,13 @@ struct EditorHost: View {
             .onChange(of: showLink) { _, showing in
                 if !showing { finishLink() }
             }
+            .failureAlert("Could not add the image", message: $imageError)
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 Task { await insertPhoto(item) }
             }
             .fullScreenCover(item: $viewingImage) { ImageViewer(item: $0, services: services) }
             .onAppear { configureController() }
-            .errorHaptic(failure)
-            .failureAlert(message: $failure)
     }
 
     @ViewBuilder private var editor: some View {
@@ -176,7 +176,7 @@ struct EditorHost: View {
     private func insertPhoto(_ item: PhotosPickerItem) async {
         defer { photo = nil }
         guard let data = try? await item.loadTransferable(type: Data.self) else {
-            failure = "Could not read that photo."
+            imageError = "The photo could not be read. Try another one."
             return
         }
         let type = item.supportedContentTypes.first
@@ -191,7 +191,7 @@ struct EditorHost: View {
             let localId = try services.attachFile(taskLocalId: taskLocalId, fileName: name, mime: mime, data: data)
             controller.insertImage(RichImage(src: "cria://pending/\(localId)", alt: name))
         } catch {
-            failure = ErrorMessage.text(for: error)
+            imageError = ErrorMessage.text(for: error)
         }
     }
 }

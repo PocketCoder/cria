@@ -14,56 +14,13 @@ public struct AttachmentExecutor: OutboxExecutor {
     }
 
     public func execute(_ op: OutboxRow, api: ApiClient, store: CriaStore) async throws {
-        guard op.op == OutboxOp.upload.rawValue else { return }
+        guard try op.operation() == .upload else { throw op.unsupported }
         let payload = try Self.parse(op.payloadObject)
-
-        let pending = try store.pushInt(
-            "SELECT pending FROM task_attachments WHERE local_id = ?", payload.attachmentLocalId
-        )
-        // Removed by the user, or finalised by an earlier run that stopped before the drain deleted this op.
-        // Either way only the bytes are left to tidy.
-        guard let pending, pending == 1 else {
+        guard let taskServerId = try uploadTarget(payload, store) else {
             dropBytes(payload.bytesPath)
             return
         }
-        guard let task = try store.pushRow(
-            "SELECT server_id, deleted FROM tasks WHERE local_id = ?", payload.taskLocalId
-        ) else {
-            try store.discardPendingAttachment(localId: payload.attachmentLocalId)
-            dropBytes(payload.bytesPath)
-            return
-        }
-        // The task is about to be deleted: there is nothing to attach to.
-        if task["deleted"] as Bool {
-            try store.discardPendingAttachment(localId: payload.attachmentLocalId)
-            dropBytes(payload.bytesPath)
-            return
-        }
-        guard let taskServerId: Int = task["server_id"] else {
-            throw ApiError.blocked("task_attachment: task not synced yet")
-        }
-
-        var uploadedJSON = payload.cachedUpload
-        if uploadedJSON == nil {
-            let bytes: Data
-            do {
-                bytes = try blobs.read(payload.bytesPath)
-            } catch is BlobMissingError {
-                throw ApiError(status: 0, code: nil,
-                               message: "task_attachment: the bytes of \"\(payload.fileName)\" are missing from the local store",
-                               retryable: false)
-            } catch {
-                throw ApiError(status: 0, code: nil, message: "task_attachment: could not read queued bytes: \(error)", retryable: true)
-            }
-            let created = try await upload(bytes, payload, op, taskServerId: taskServerId, api, store)
-            uploadedJSON = created
-            // Crash idempotency: if the app dies before the op is deleted, the retry finalises from this
-            // instead of uploading the file a second time.
-            try store.cacheUploadResult(opId: op.id, payload: op.payloadObject, uploaded: created)
-        }
-        guard let uploadedJSON, let uploaded = try? JSONDecoder().decode(TaskAttachmentResponse.self, from: uploadedJSON) else {
-            throw ApiError(status: 0, code: nil, message: "task_attachment: unreadable upload response", retryable: false)
-        }
+        let uploaded = try await upload(op, payload, taskServerId, api, store)
         let base = await api.serverBase() ?? ""
         let prefix = await api.currentVersion().basePath
         try store.finaliseAttachmentUpload(
@@ -73,8 +30,44 @@ public struct AttachmentExecutor: OutboxExecutor {
         dropBytes(payload.bytesPath)
     }
 
-    /// The attachment an earlier, unanswered upload left on the server, else the result of uploading now.
+    /// The server id of the task to attach to, or nil when there is nothing left to upload and only the bytes need
+    /// tidying: the attachment was removed by the user or finalised by an earlier run that stopped before the drain
+    /// deleted this op, or its task is gone or about to be.
+    private func uploadTarget(_ payload: Parsed, _ store: CriaStore) throws -> Int? {
+        let pending = try store.pushInt("SELECT pending FROM task_attachments WHERE local_id = ?", payload.attachmentLocalId)
+        guard pending == 1 else { return nil }
+        let task = try store.pushRow("SELECT server_id, deleted FROM tasks WHERE local_id = ?", payload.taskLocalId)
+        guard let task, !(task["deleted"] as Bool) else {
+            try store.discardPendingAttachment(localId: payload.attachmentLocalId)
+            return nil
+        }
+        guard let taskServerId: Int = task["server_id"] else {
+            throw ApiError.blocked("task_attachment: task not synced yet")
+        }
+        return taskServerId
+    }
+
+    /// Uploads the bytes, or reuses the reply of an earlier run: if the app dies before the op is deleted, the retry
+    /// finalises from the cached reply instead of uploading the file a second time.
     private func upload(
+        _ op: OutboxRow, _ payload: Parsed, _ taskServerId: Int, _ api: ApiClient, _ store: CriaStore
+    ) async throws -> TaskAttachmentResponse {
+        let reply: Data
+        if let cached = payload.cachedUpload {
+            reply = cached
+        } else {
+            let bytes = try queuedBytes(payload)
+            reply = try await send(bytes, payload, op, taskServerId: taskServerId, api, store)
+            try store.cacheUploadResult(opId: op.id, payload: op.payloadObject, uploaded: reply)
+        }
+        guard let uploaded = try? JSONDecoder().decode(TaskAttachmentResponse.self, from: reply) else {
+            throw ApiError(status: 0, code: nil, message: "task_attachment: unreadable upload response", retryable: false)
+        }
+        return uploaded
+    }
+
+    /// The attachment an earlier, unanswered upload left on the server, else the result of uploading now.
+    private func send(
         _ bytes: Data, _ payload: Parsed, _ op: OutboxRow, taskServerId: Int, _ api: ApiClient, _ store: CriaStore
     ) async throws -> Data {
         let found = try await api.recoverCreate(
@@ -86,6 +79,18 @@ public struct AttachmentExecutor: OutboxExecutor {
         }
         if let found { return found }
         return try await api.uploadAttachment(taskId: taskServerId, fileName: payload.fileName, mime: payload.mime, bytes: bytes)
+    }
+
+    private func queuedBytes(_ payload: Parsed) throws -> Data {
+        do {
+            return try blobs.read(payload.bytesPath)
+        } catch is BlobMissingError {
+            throw ApiError(status: 0, code: nil,
+                           message: "task_attachment: the bytes of \"\(payload.fileName)\" are missing from the local store",
+                           retryable: false)
+        } catch {
+            throw ApiError(status: 0, code: nil, message: "task_attachment: could not read queued bytes: \(error)", retryable: true)
+        }
     }
 
     struct Parsed {
@@ -128,6 +133,6 @@ extension CriaStore {
 
 public extension OutboxDrainer {
     func registerAttachmentExecutor(blobs: any BlobStoring) {
-        register("task_attachment", AttachmentExecutor(blobs: blobs))
+        register(.taskAttachment, AttachmentExecutor(blobs: blobs))
     }
 }

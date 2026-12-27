@@ -25,6 +25,14 @@ public struct OutboxRow: Equatable, Sendable {
         createdAt = row["created_at"]
     }
 
+    /// The typed operation. Throws for one this build does not know.
+    func operation() throws -> OutboxOp {
+        guard let operation = OutboxOp(rawValue: op) else { throw unsupported }
+        return operation
+    }
+
+    var unsupported: OutboxError { .unsupportedOperation(entityType: entityType, operation: op) }
+
     /// The payload as a JSON object, or empty when it is not one.
     public var payloadObject: [String: Any] {
         (try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any]) ?? [:]

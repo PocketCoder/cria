@@ -43,19 +43,9 @@ extension CriaStore {
                 sql: "UPDATE \(table) SET server_id = ?, synced_at = ?, last_synced = COALESCE(?, last_synced) WHERE local_id = ?",
                 arguments: [serverId, now, lastSynced, localId]
             )
-            var sql = "UPDATE \(table) SET dirty = 0"
-            var arguments: [(any DatabaseValueConvertible)?] = []
-            if let updatedAt {
-                sql += ", updated_at = ?"
-                arguments.append(updatedAt)
-            }
-            sql += " WHERE local_id = ?"
-            arguments.append(localId)
-            if let onlyIfUnchangedSince {
-                sql += " AND updated_at = ?"
-                arguments.append(onlyIfUnchangedSince)
-            }
-            try connection.execute(sql: sql, arguments: StatementArguments(arguments))
+            try CriaStore.settle(
+                connection, PushedRow(table: table, localId: localId, updatedAt: updatedAt, onlyIfUnchangedSince: onlyIfUnchangedSince)
+            )
         }
     }
 
@@ -68,21 +58,44 @@ extension CriaStore {
             if let lastSynced {
                 try connection.execute(sql: "UPDATE \(table) SET last_synced = ? WHERE local_id = ?", arguments: [lastSynced, localId])
             }
-            var sql = "UPDATE \(table) SET synced_at = ?, dirty = 0"
-            var arguments: [(any DatabaseValueConvertible)?] = [now]
-            if let updatedAt {
-                sql += ", updated_at = ?"
-                arguments.append(updatedAt)
-            }
-            sql += " WHERE local_id = ?"
-            arguments.append(localId)
-            if let onlyIfUnchangedSince {
-                sql += " AND updated_at = ?"
-                arguments.append(onlyIfUnchangedSince)
-            }
-            try connection.execute(sql: sql, arguments: StatementArguments(arguments))
+            try CriaStore.settle(
+                connection, PushedRow(table: table, localId: localId, updatedAt: updatedAt, onlyIfUnchangedSince: onlyIfUnchangedSince),
+                setting: [("synced_at", now)]
+            )
         }
     }
+
+    /// Clears `dirty` and writes `columns` on a pushed row, unless it was edited after `onlyIfUnchangedSince`.
+    static func settle(
+        _ connection: Database, _ row: PushedRow, setting columns: [(name: String, value: (any DatabaseValueConvertible)?)] = []
+    ) throws {
+        var assignments = ["dirty = 0"]
+        var arguments: [(any DatabaseValueConvertible)?] = []
+        for column in columns {
+            assignments.append("\(column.name) = ?")
+            arguments.append(column.value)
+        }
+        if let updatedAt = row.updatedAt {
+            assignments.append("updated_at = ?")
+            arguments.append(updatedAt)
+        }
+        var sql = "UPDATE \(row.table) SET \(assignments.joined(separator: ", ")) WHERE local_id = ?"
+        arguments.append(row.localId)
+        if let unchangedSince = row.onlyIfUnchangedSince {
+            sql += " AND updated_at = ?"
+            arguments.append(unchangedSince)
+        }
+        try connection.execute(sql: sql, arguments: StatementArguments(arguments))
+    }
+}
+
+/// A row the server has accepted. `updatedAt` is the server's new time, when it gave one; `onlyIfUnchangedSince` is the
+/// local time the row had when it was sent, or nil to settle it whatever happened since.
+struct PushedRow {
+    let table: String
+    let localId: String
+    let updatedAt: String?
+    let onlyIfUnchangedSince: String?
 }
 
 func stripHash(_ color: String?) -> String? {

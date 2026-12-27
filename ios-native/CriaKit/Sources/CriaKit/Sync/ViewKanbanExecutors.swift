@@ -32,60 +32,76 @@ public struct ViewExecutor: OutboxExecutor {
     }
 
     public func execute(_ op: OutboxRow, api: ApiClient, store: CriaStore) async throws {
-        let localId = op.entityLocalId
         guard let row = try store.pushRow("""
             SELECT \(CriaStore.viewColumns), deleted FROM project_views WHERE local_id = ?
-            """, localId) else { return }
-        let view = ViewRecord(row: row)
-        let deleted: Bool = row["deleted"]
-        let projectServerId = try store.pushInt("SELECT server_id FROM projects WHERE local_id = ?", view.projectLocalId)
+            """, op.entityLocalId) else { return }
+        let item = PushItem(record: ViewRecord(row: row), deleted: row["deleted"])
+        switch try op.operation() {
+        case .create: try await create(op, item, api, store)
+        case .update: try await update(item, api, store)
+        case .delete: try await delete(item.record, api, store)
+        case .upload, .add, .remove: throw op.unsupported
+        }
+    }
 
-        switch op.op {
-        case "create":
-            if deleted {
-                try store.dropRow(table: "project_views", localId: localId, announcing: [.views])
-                return
-            }
-            if view.serverId != nil { return }
-            if let cached = cachedCreateResponse(op.payload) {
-                try store.markCreated(table: "project_views", localId: localId, serverId: cached, updatedAt: nil,
-                                      onlyIfUnchangedSince: nil, announcing: .views)
-                return
-            }
-            guard let projectServerId else { throw ApiError.blocked("view: parent project not synced yet") }
-            let createdId = try await create(view, op, projectServerId: projectServerId, api, store)
-            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: createdId)
-            try store.markCreated(table: "project_views", localId: localId, serverId: createdId, updatedAt: nil,
-                                  onlyIfUnchangedSince: nil, announcing: .views)
-        case "update":
-            if deleted { return }
-            if view.serverId == nil {
-                // A create would sit ahead of this op (FIFO). With none queued the view is a placeholder, no
-                // server id is coming, and waiting would stall the whole outbox.
-                let hasCreate = try store.pushInt("""
-                    SELECT id FROM outbox WHERE entity_type = 'view' AND entity_local_id = ? AND op = 'create' LIMIT 1
-                    """, localId) != nil
-                if !hasCreate {
-                    throw ApiError(status: 0, code: nil,
-                                   message: "view: never synced, so this edit has nothing to update", retryable: false)
-                }
-            }
-            guard let serverId = view.serverId, let projectServerId else { throw ApiError.blocked("view: not synced yet") }
-            _ = try await api.updateView(projectId: projectServerId, id: serverId, body(view))
-            try store.markPushed(table: "project_views", localId: localId, updatedAt: nil, onlyIfUnchangedSince: nil, announcing: .views)
-        case "delete":
-            if let serverId = view.serverId, let projectServerId {
-                try await api.performIgnoring404(.delete, "/projects/\(projectServerId)/views/\(serverId)")
-            }
-            try store.dropRow(table: "project_views", localId: localId, announcing: [.views])
-        default:
+    private func projectServerId(of view: ViewRecord, _ store: CriaStore) throws -> Int? {
+        try store.pushInt("SELECT server_id FROM projects WHERE local_id = ?", view.projectLocalId)
+    }
+
+    private func create(_ op: OutboxRow, _ item: PushItem<ViewRecord>, _ api: ApiClient, _ store: CriaStore) async throws {
+        let view = item.record
+        if item.deleted {
+            try store.dropRow(table: "project_views", localId: view.localId, announcing: [.views])
             return
         }
+        if view.serverId != nil { return }
+        if let cached = cachedCreateResponse(op.payload) {
+            try store.markCreated(table: "project_views", localId: view.localId, serverId: cached, updatedAt: nil,
+                                  onlyIfUnchangedSince: nil, announcing: .views)
+            return
+        }
+        guard let projectId = try projectServerId(of: view, store) else {
+            throw ApiError.blocked("view: parent project not synced yet")
+        }
+        let createdId = try await send(view, op, projectServerId: projectId, api, store)
+        try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: createdId)
+        try store.markCreated(table: "project_views", localId: view.localId, serverId: createdId, updatedAt: nil,
+                              onlyIfUnchangedSince: nil, announcing: .views)
+    }
+
+    private func update(_ item: PushItem<ViewRecord>, _ api: ApiClient, _ store: CriaStore) async throws {
+        let view = item.record
+        if item.deleted { return }
+        if view.serverId == nil { try requireQueuedCreate(view, store) }
+        guard let serverId = view.serverId, let projectId = try projectServerId(of: view, store) else {
+            throw ApiError.blocked("view: not synced yet")
+        }
+        _ = try await api.updateView(projectId: projectId, id: serverId, body(view))
+        try store.markPushed(table: "project_views", localId: view.localId, updatedAt: nil, onlyIfUnchangedSince: nil, announcing: .views)
+    }
+
+    /// A create would sit ahead of an update (FIFO). With none queued the view is a placeholder, no server id is
+    /// coming, and waiting would stall the whole outbox.
+    private func requireQueuedCreate(_ view: ViewRecord, _ store: CriaStore) throws {
+        let createId = try store.pushInt("""
+            SELECT id FROM outbox WHERE entity_type = 'view' AND entity_local_id = ? AND op = 'create' LIMIT 1
+            """, view.localId)
+        if createId == nil {
+            throw ApiError(status: 0, code: nil, message: "view: never synced, so this edit has nothing to update", retryable: false)
+        }
+    }
+
+    private func delete(_ view: ViewRecord, _ api: ApiClient, _ store: CriaStore) async throws {
+        if let serverId = view.serverId, let projectId = try projectServerId(of: view, store) {
+            try await api.performIgnoring404(.delete, "/projects/\(projectId)/views/\(serverId)")
+        }
+        try store.dropRow(table: "project_views", localId: view.localId, announcing: [.views])
     }
 }
 
 private extension ViewExecutor {
-    func create(_ view: ViewRecord, _ op: OutboxRow, projectServerId: Int, _ api: ApiClient, _ store: CriaStore) async throws -> Int {
+    /// The view an earlier, unanswered create left on the server, else the result of creating it now.
+    func send(_ view: ViewRecord, _ op: OutboxRow, projectServerId: Int, _ api: ApiClient, _ store: CriaStore) async throws -> Int {
         if let found = try await api.recoverCreate(op, text: view.title, table: "project_views", in: store,
                                                    path: "/projects/\(projectServerId)/views") {
             return try createdServerId(found)
@@ -100,7 +116,6 @@ struct ViewContext {
 }
 
 extension CriaStore {
-    /// Server ids of a view and its project. Either is nil while unsynced.
     /// True when any of the named rows no longer exists locally (an empty id is not checked).
     func anyRowMissing(task: String, bucket: String = "", view: String) throws -> Bool {
         for (table, localId) in [("tasks", task), ("buckets", bucket), ("project_views", view)] where !localId.isEmpty {
@@ -123,6 +138,7 @@ extension CriaStore {
         }
     }
 
+    /// Server ids of a view and its project. Either is nil while unsynced.
     func viewContext(viewLocalId: String) throws -> ViewContext {
         try database.writer.read { connection in
             let row = try Row.fetchOne(connection, sql: """
@@ -139,53 +155,64 @@ public struct BucketExecutor: OutboxExecutor {
     public init() {}
 
     public func execute(_ op: OutboxRow, api: ApiClient, store: CriaStore) async throws {
-        let localId = op.entityLocalId
         guard let row = try store.pushRow("""
             SELECT \(CriaStore.bucketColumns), deleted FROM buckets WHERE local_id = ?
-            """, localId) else { return }
-        let bucket = BucketRecord(row: row)
-        let deleted: Bool = row["deleted"]
-        let context = try store.viewContext(viewLocalId: bucket.viewLocalId)
+            """, op.entityLocalId) else { return }
+        let item = PushItem(record: BucketRecord(row: row), deleted: row["deleted"])
+        switch try op.operation() {
+        case .create: try await create(op, item, api, store)
+        case .update: try await update(item, api, store)
+        case .delete: try await delete(item.record, api, store)
+        case .upload, .add, .remove: throw op.unsupported
+        }
+    }
 
-        switch op.op {
-        case "create":
-            if deleted { return try drop(localId, store) }
-            if bucket.serverId != nil { return }
-            if let cached = cachedCreateResponse(op.payload) {
-                try store.markCreated(table: "buckets", localId: localId, serverId: cached, updatedAt: nil,
-                                      onlyIfUnchangedSince: nil, announcing: .views)
-                return
-            }
-            guard let projectId = context.projectServerId, let viewId = context.viewServerId else {
-                throw ApiError.blocked("bucket: parent view not synced yet")
-            }
-            let createdId: Int
-            if let found = try await api.recoverCreate(op, text: bucket.title, table: "buckets", in: store,
-                                                       path: "/projects/\(projectId)/views/\(viewId)/buckets") {
-                createdId = try createdServerId(found)
-            } else {
-                createdId = try await api.createBucket(projectId: projectId, viewId: viewId, body(bucket)).id
-            }
-            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: createdId)
-            try store.markCreated(table: "buckets", localId: localId, serverId: createdId, updatedAt: nil,
+    /// Server ids of the board the bucket is on. Throws while either is still to come.
+    private func board(of bucket: BucketRecord, _ store: CriaStore) throws -> (projectId: Int, viewId: Int) {
+        let context = try store.viewContext(viewLocalId: bucket.viewLocalId)
+        guard let projectId = context.projectServerId, let viewId = context.viewServerId else {
+            throw ApiError.blocked("bucket: parent view not synced yet")
+        }
+        return (projectId, viewId)
+    }
+
+    private func create(_ op: OutboxRow, _ item: PushItem<BucketRecord>, _ api: ApiClient, _ store: CriaStore) async throws {
+        let bucket = item.record
+        if item.deleted { return try drop(bucket.localId, store) }
+        if bucket.serverId != nil { return }
+        if let cached = cachedCreateResponse(op.payload) {
+            try store.markCreated(table: "buckets", localId: bucket.localId, serverId: cached, updatedAt: nil,
                                   onlyIfUnchangedSince: nil, announcing: .views)
-        case "update":
-            if deleted { return }
-            guard let serverId = bucket.serverId, let projectId = context.projectServerId, let viewId = context.viewServerId else {
-                throw ApiError.blocked("bucket: not synced yet")
-            }
-            _ = try await api.updateBucket(projectId: projectId, viewId: viewId, id: serverId, body(bucket))
-            try store.markPushed(table: "buckets", localId: localId, updatedAt: nil, onlyIfUnchangedSince: nil, announcing: .views)
-        case "delete":
-            guard let serverId = bucket.serverId else { return try drop(localId, store) }
-            guard let projectId = context.projectServerId, let viewId = context.viewServerId else {
-                throw ApiError.blocked("bucket: parent view not synced yet")
-            }
-            try await api.performIgnoring404(.delete, "/projects/\(projectId)/views/\(viewId)/buckets/\(serverId)")
-            try drop(localId, store)
-        default:
             return
         }
+        let (projectId, viewId) = try board(of: bucket, store)
+        let createdId: Int
+        if let found = try await api.recoverCreate(op, text: bucket.title, table: "buckets", in: store,
+                                                   path: "/projects/\(projectId)/views/\(viewId)/buckets") {
+            createdId = try createdServerId(found)
+        } else {
+            createdId = try await api.createBucket(projectId: projectId, viewId: viewId, body(bucket)).id
+        }
+        try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: createdId)
+        try store.markCreated(table: "buckets", localId: bucket.localId, serverId: createdId, updatedAt: nil,
+                              onlyIfUnchangedSince: nil, announcing: .views)
+    }
+
+    private func update(_ item: PushItem<BucketRecord>, _ api: ApiClient, _ store: CriaStore) async throws {
+        let bucket = item.record
+        if item.deleted { return }
+        guard let serverId = bucket.serverId else { throw ApiError.blocked("bucket: not synced yet") }
+        let (projectId, viewId) = try board(of: bucket, store)
+        _ = try await api.updateBucket(projectId: projectId, viewId: viewId, id: serverId, body(bucket))
+        try store.markPushed(table: "buckets", localId: bucket.localId, updatedAt: nil, onlyIfUnchangedSince: nil, announcing: .views)
+    }
+
+    private func delete(_ bucket: BucketRecord, _ api: ApiClient, _ store: CriaStore) async throws {
+        if let serverId = bucket.serverId {
+            let (projectId, viewId) = try board(of: bucket, store)
+            try await api.performIgnoring404(.delete, "/projects/\(projectId)/views/\(viewId)/buckets/\(serverId)")
+        }
+        try drop(bucket.localId, store)
     }
 
     func body(_ bucket: BucketRecord) -> JSONBody {
