@@ -27,6 +27,7 @@ struct EditorHost: View {
     @State private var photo: PhotosPickerItem?
     @State private var showPhotoPicker = false
     @State private var viewingImage: ImageViewerItem?
+    @State private var failure: String?
     #if os(macOS)
     @State private var mentionPopover = MacMentionPopover()
     @State private var editing = false
@@ -68,6 +69,7 @@ struct EditorHost: View {
             }
             .fullScreenCover(item: $viewingImage) { ImageViewer(item: $0, services: services) }
             .onAppear { configureController() }
+            .saveFailureAlert($failure)
     }
 
     @ViewBuilder private var editor: some View {
@@ -172,7 +174,10 @@ struct EditorHost: View {
 
     private func insertPhoto(_ item: PhotosPickerItem) async {
         defer { photo = nil }
-        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            failure = "Could not read that photo."
+            return
+        }
         let type = item.supportedContentTypes.first
         let name = "photo-\(Int(Date().timeIntervalSince1970)).\(type?.preferredFilenameExtension ?? "jpg")"
         await insertImageData(data, name: name, mime: type?.preferredMIMEType ?? "image/jpeg")
@@ -180,9 +185,13 @@ struct EditorHost: View {
 
     /// Queues the bytes as an attachment and puts the image in the text as `cria://pending/{id}` until it uploads.
     private func insertImageData(_ data: Data, name: String, mime: String) async {
-        guard let taskLocalId,
-              let localId = try? services.attachFile(taskLocalId: taskLocalId, fileName: name, mime: mime, data: data) else { return }
-        controller.insertImage(RichImage(src: "cria://pending/\(localId)", alt: name))
+        guard let taskLocalId else { return }
+        do {
+            let localId = try services.attachFile(taskLocalId: taskLocalId, fileName: name, mime: mime, data: data)
+            controller.insertImage(RichImage(src: "cria://pending/\(localId)", alt: name))
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
     }
 }
 
@@ -192,9 +201,12 @@ struct DescriptionEditorView: View {
     let services: AppServices
     let taskLocalId: String
     let initialHTML: String
-    let onSave: (String) -> Void
+    let onSave: (String) throws -> Void
+    /// Closed with text that would not save: the text and the reason, for the task screen to keep and show.
+    let onUnsaved: (String, String) -> Void
     @State private var controller = EditorController()
     @State private var savedDocument: RichDocument?
+    @State private var failure: String?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
@@ -205,25 +217,39 @@ struct DescriptionEditorView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        save()
-                        dismiss()
+                        let problem = save()
+                        failure = problem
+                        if problem == nil { dismiss() }
                     }
                 }
             }
-            .onAppear { controller.onEndEditing = { save() } }
-            .onDisappear(perform: save)
+            .onAppear { controller.onEndEditing = { failure = save() } }
+            .onDisappear {
+                if let problem = save(), let document = controller.currentDocument() { onUnsaved(Self.html(document), problem) }
+            }
             // An app suspended mid-edit can be killed without ever calling onDisappear.
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { save() }
+                if phase != .active { failure = save() }
             }
+            .saveFailureAlert($failure)
     }
 
-    private func save() {
+    private static func html(_ document: RichDocument) -> String {
+        document.blocks.isEmpty ? "" : document.html()
+    }
+
+    /// Saves a changed description. Returns why it could not, or nil; the text then still counts as unsaved.
+    private func save() -> String? {
         // No document means the text view is gone without a capture: leave the stored description alone.
-        guard let document = controller.currentDocument() else { return }
-        guard document != (savedDocument ?? RichDocument(html: initialHTML)) else { return }
-        savedDocument = document
-        onSave(document.blocks.isEmpty ? "" : document.html())
+        guard let document = controller.currentDocument() else { return nil }
+        guard document != (savedDocument ?? RichDocument(html: initialHTML)) else { return nil }
+        do {
+            try onSave(Self.html(document))
+            savedDocument = document
+            return nil
+        } catch {
+            return ErrorMessage.text(for: error)
+        }
     }
 }
 
@@ -235,10 +261,12 @@ struct CommentComposerSheet: View {
     let initialHTML: String
     /// A reply's quote, shown above the editor and added in front of the text on send (not editable).
     var quote: CommentComposerQuote?
-    let onSend: (String) -> Void
+    /// Throws when the comment could not be saved: the sheet then stays open with its text.
+    let onSend: (String) throws -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var controller = EditorController()
     @State private var confirmingDiscard = false
+    @State private var failure: String?
 
     var body: some View {
         NavigationStack {
@@ -258,6 +286,7 @@ struct CommentComposerSheet: View {
                 .confirmationDialog("Discard this comment?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
                     Button("Discard", role: .destructive) { dismiss() }
                 }
+                .saveFailureAlert($failure)
         }
         // A swipe-down would throw the draft away without asking; Cancel asks.
         .interactiveDismissDisabled(true)
@@ -269,7 +298,11 @@ struct CommentComposerSheet: View {
     }
 
     private func send() {
-        if let document = controller.currentDocument(), !document.blocks.isEmpty { onSend(document.html()) }
-        dismiss()
+        do {
+            if let document = controller.currentDocument(), !document.blocks.isEmpty { try onSend(document.html()) }
+            dismiss()
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
     }
 }

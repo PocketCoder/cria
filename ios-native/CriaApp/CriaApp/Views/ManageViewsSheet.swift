@@ -13,6 +13,7 @@ struct ManageViewsSheet: View {
     @State private var renaming: ViewRecord?
     @State private var renameDraft = ""
     @State private var message: String?
+    @State private var failure: String?
     @State private var editing: ViewEditTarget?
     /// Counts finished drags, for the drop haptic.
     @State private var reorders = 0
@@ -53,6 +54,7 @@ struct ManageViewsSheet: View {
             } message: {
                 Text(message ?? "")
             }
+            .saveFailureAlert($failure)
         }
     }
 
@@ -106,6 +108,17 @@ struct ManageViewsSheet: View {
         }
     }
 
+    /// False (with the error shown) when `work` failed.
+    private func attempt(_ work: () throws -> Void) -> Bool {
+        do {
+            try work()
+            return true
+        } catch {
+            failure = ErrorMessage.text(for: error)
+            return false
+        }
+    }
+
     private func add() {
         let last = views.compactMap(\.position).max() ?? 0
         let input = ViewInput(
@@ -114,14 +127,13 @@ struct ManageViewsSheet: View {
             position: last + Position.baseStep,
             bucketConfigurationMode: newKind == .kanban ? .manual : nil
         )
-        _ = try? services.store.createView(projectLocalId: projectLocalId, input)
-        newTitle = ""
+        if attempt({ _ = try services.store.createView(projectLocalId: projectLocalId, input) }) { newTitle = "" }
     }
 
     private func commitRename() {
         let title = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         if let view = renaming, !title.isEmpty {
-            _ = try? services.store.updateView(localId: view.localId, ViewUpdate(title: title))
+            _ = attempt { _ = try services.store.updateView(localId: view.localId, ViewUpdate(title: title)) }
         }
         renaming = nil
     }
@@ -131,7 +143,7 @@ struct ManageViewsSheet: View {
         case .lastView?: message = "A project needs at least one view."
         case .placeholder?: message = "This default view has not synced yet. Try again after the next sync."
         case nil:
-            try? services.store.deleteView(localId: view.localId)
+            guard attempt({ try services.store.deleteView(localId: view.localId) }) else { return }
             deletions += 1
             onDeleted(view.localId)
         }
@@ -143,12 +155,14 @@ struct ManageViewsSheet: View {
         guard views.indices.contains(target), from != target else { return }
         let active = views[from].localId
         guard let reorder = ViewManagement.planReorder(slots, activeId: active, overId: views[target].localId) else { return }
-        switch reorder.plan {
-        case .midpoint(let position):
-            _ = try? services.store.updateView(localId: active, ViewUpdate(position: position))
-        case .reindex:
-            try? services.store.reindexViews(reorder.orderedIds)
+        let moved = attempt {
+            switch reorder.plan {
+            case .midpoint(let position):
+                _ = try services.store.updateView(localId: active, ViewUpdate(position: position))
+            case .reindex:
+                try services.store.reindexViews(reorder.orderedIds)
+            }
         }
-        reorders += 1
+        if moved { reorders += 1 }
     }
 }

@@ -19,6 +19,7 @@ struct GanttChart: View {
     @State private var dropTargeted = false
     /// Counts bars dropped in from the no-dates tray, for the drop haptic.
     @State private var trayDrops = 0
+    @State private var failure: String?
     /// The part of the chart in view, for the labels of bars scrolled out of it.
     @State private var viewport = CGRect.zero
     @Environment(NavigationModel.self) private var navigation
@@ -74,6 +75,7 @@ struct GanttChart: View {
                 .allowsHitTesting(false)
             }
         }
+        .saveFailureAlert($failure)
     }
 
     @ViewBuilder private func scrollers(height: Double) -> some View {
@@ -127,7 +129,7 @@ struct GanttChart: View {
                     onReorder: { rows in onReorder(place.taskLocalId, rows) },
                     onOpen: { open(place.taskLocalId) },
                     onCommit: { start, end in
-                        _ = try? undo.setGanttDates(services, taskLocalId: place.taskLocalId, start: start, end: end)
+                        _ = setDates(place.taskLocalId, start: start, end: end)
                     }
                 )
                 .offset(
@@ -146,9 +148,7 @@ struct GanttChart: View {
         .dropDestination(for: String.self) { items, location in
             guard let taskId = items.first.flatMap(KanbanPayload.taskId(from:)) else { return false }
             let start = GanttGeometry.day(atX: location.x, range: range, dayWidth: dayWidth)
-            _ = try? undo.setGanttDates(
-                services, taskLocalId: taskId, start: start, end: start + GanttMetrics.defaultSpanDays - 1
-            )
+            guard setDates(taskId, start: start, end: start + GanttMetrics.defaultSpanDays - 1) else { return false }
             trayDrops += 1
             return true
         } isTargeted: { dropTargeted = $0 }
@@ -285,6 +285,19 @@ struct GanttChart: View {
             path.addLine(to: CGPoint(x: endPoint.x - 6, y: endPoint.y + 4))
             let style = StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round)
             context.stroke(path, with: .color(Color(.mutedForeground)), style: style)
+        }
+    }
+}
+
+extension GanttChart {
+    /// Saves a bar's new dates; false (with the error shown) when that failed, and the bar goes back.
+    private func setDates(_ taskLocalId: String, start: Int, end: Int) -> Bool {
+        do {
+            try undo.setGanttDates(services, taskLocalId: taskLocalId, start: start, end: end)
+            return true
+        } catch {
+            failure = ErrorMessage.text(for: error)
+            return false
         }
     }
 }

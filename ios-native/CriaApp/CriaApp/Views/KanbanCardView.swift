@@ -11,6 +11,7 @@ struct KanbanCardView: View {
     /// Set by the Mac shell: a card then selects the task in the detail column instead of pushing it (as task rows do).
     @Environment(\.taskOpener) private var openTask
     @Environment(UndoCenter.self) private var undo: UndoCenter?
+    @State private var failure: String?
     let services: AppServices
     let task: TaskRecord
     var labels: [LabelRecord] = []
@@ -112,6 +113,15 @@ struct KanbanCardView: View {
                 Button("Delete", systemImage: "trash", role: .destructive) { onDelete() }
             }
         }
+        .saveFailureAlert($failure)
+    }
+
+    private func toggleDone() {
+        do {
+            try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
     }
 
     @ViewBuilder private func openLink<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -126,9 +136,7 @@ struct KanbanCardView: View {
     /// and delete are actions. The subtask disclosure below it stays a separate element.
     private var header: some View {
         HStack(alignment: Self.headerAlignment, spacing: Theme.checkGap) {
-            PriorityCheck(priority: task.priority, isDone: task.done, size: Self.ringSize) {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
-            }
+            PriorityCheck(priority: task.priority, isDone: task.done, size: Self.ringSize, action: toggleDone)
             // The 44pt touch target makes the margin on iOS; the Mac's smaller target needs it set.
             .padding(.leading, Theme.cardRingInset)
             #if os(macOS)
@@ -178,9 +186,7 @@ struct KanbanCardView: View {
         }
         // Dragging is not available to VoiceOver, so each column is also an action on the card.
         .accessibilityActions {
-            Button(task.done ? "Mark not done" : "Mark done") {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
-            }
+            Button(task.done ? "Mark not done" : "Mark done", action: toggleDone)
             ForEach(moveTargets, id: \.bucket.localId) { target in
                 Button("Move to \(target.bucket.title)") { onMove(target) }
             }
@@ -299,9 +305,7 @@ extension KanbanCardView {
             .buttonStyle(.plain)
             .macPointer()
             // Command-click toggles done instead of opening the card (a plain click still opens it).
-            .highPriorityGesture(TapGesture().modifiers(.command).onEnded {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
-            })
+            .highPriorityGesture(TapGesture().modifiers(.command).onEnded { toggleDone() })
             let notes = hasNotes
             if macHasSignals(hasNotes: notes) {
                 ChipFlowLayout(spacing: 10) { macSignals(hasNotes: notes) }

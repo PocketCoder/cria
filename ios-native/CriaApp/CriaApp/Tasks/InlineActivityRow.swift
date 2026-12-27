@@ -9,7 +9,6 @@ struct InlineActivityRow: View {
     let onAllDetails: () -> Void
     let onFailure: (String) -> Void
     @State private var counts: LiveValue<InlineActivityCounts>
-    @State private var draft = ""
     @FocusState private var typing: Bool
 
     init(services: AppServices, taskLocalId: String, onAllDetails: @escaping () -> Void, onFailure: @escaping (String) -> Void) {
@@ -41,7 +40,7 @@ struct InlineActivityRow: View {
                 }
                 .accessibilityHint("Opens all details")
             }
-            TextField("Add a comment", text: $draft)
+            TextField("Add a comment", text: CommentDrafts.shared.binding(for: taskLocalId))
                 .textFieldStyle(.plain)
                 .font(Theme.chip)
                 .focused($typing)
@@ -58,7 +57,7 @@ struct InlineActivityRow: View {
 
     /// Plain text becomes one paragraph of HTML, as the comment editor would store it.
     private func send() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = CommentDrafts.shared[taskLocalId].trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         let escaped = text
             .replacingOccurrences(of: "&", with: "&amp;")
@@ -66,7 +65,7 @@ struct InlineActivityRow: View {
             .replacingOccurrences(of: ">", with: "&gt;")
         do {
             try services.store.createComment(taskLocalId: taskLocalId, comment: "<p>\(escaped)</p>")
-            draft = ""
+            CommentDrafts.shared[taskLocalId] = ""
         } catch {
             onFailure(ErrorMessage.text(for: error))
         }

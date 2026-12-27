@@ -11,6 +11,7 @@ struct KanbanSubtaskList: View {
     var showsHeader = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(UndoCenter.self) private var undo: UndoCenter?
+    @State private var failure: String?
     /// The Mac's detail column opens tasks through this; without it (iOS) the row pushes the task route.
     @Environment(\.taskOpener) private var openTask
 
@@ -33,6 +34,15 @@ struct KanbanSubtaskList: View {
         .padding(.leading, 12)
         #endif
         .padding(.bottom, isExpanded ? 6 : 0)
+        .saveFailureAlert($failure)
+    }
+
+    private func toggleDone(_ task: TaskRecord) {
+        do {
+            try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
     }
 
     private var header: some View {
@@ -64,7 +74,7 @@ struct KanbanSubtaskList: View {
         let task = row.task
         return HStack(spacing: 0) {
             PriorityCheck(priority: task.priority, isDone: task.done, size: 16) {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+                toggleDone(task)
             }
             openLink(task.localId) {
                 VStack(alignment: .leading, spacing: 2) {

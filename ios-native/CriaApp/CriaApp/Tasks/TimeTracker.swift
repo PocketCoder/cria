@@ -17,7 +17,23 @@ final class TimeTracker {
     private(set) var revision = 0
     var failure: String?
     private var userId: Int?
+    /// When the server last answered whether it tracks time; a failed check is not remembered.
     private var checkedAvailability: Date?
+    /// Changes at sign-out, so a request still in flight cannot write the old account's timer into the next one.
+    private var account = 0
+
+    /// Forgets the account: call at sign-out.
+    func reset() {
+        account += 1
+        revision += 1
+        isAvailable = false
+        running = nil
+        runningTaskLocalId = nil
+        failure = nil
+        userId = nil
+        checkedAvailability = nil
+        TimerLiveActivity.sync(nil, title: "", taskLocalId: nil)
+    }
 
     /// Refreshes once a minute until cancelled (the caller's view goes or the app leaves the foreground).
     func run(_ services: AppServices) async {
@@ -28,6 +44,7 @@ final class TimeTracker {
     }
 
     func refresh(_ services: AppServices) async {
+        let account = account
         if LinkShareSessionFlag.isActive() {
             isAvailable = false
             setRunning(nil, services: services)
@@ -35,14 +52,24 @@ final class TimeTracker {
         }
         // `/info` again every ten minutes at most: a licence rarely changes.
         if checkedAvailability.map({ Date().timeIntervalSince($0) > 600 }) ?? true {
-            isAvailable = await services.api.supportsTimeTracking()
-            checkedAvailability = Date()
+            // On a failure keep the last answer; the next minute asks again.
+            if let supported = try? await services.api.checkTimeTracking() {
+                guard account == self.account else { return }
+                isAvailable = supported
+                checkedAvailability = Date()
+            }
         }
+        guard account == self.account else { return }
         guard isAvailable else {
             setRunning(nil, services: services)
             return
         }
-        if userId == nil { userId = try? await services.api.currentUser().id }
+        if userId == nil {
+            // Without the id, someone else's running timer could pass for this user's.
+            guard let found = try? await services.api.currentUser().id, account == self.account else { return }
+            userId = found
+        }
+        let before = revision
         // A failed read keeps what is shown: the next minute tries again.
         let current: TimeEntry?
         do {
@@ -50,6 +77,8 @@ final class TimeTracker {
         } catch {
             return
         }
+        // A start or stop while this was being read (or a sign-out) is newer than the answer: Stop must not come undone.
+        guard before == revision else { return }
         setRunning(current, services: services)
     }
 
@@ -68,27 +97,31 @@ final class TimeTracker {
             failure = "This task has not reached the server yet. Try again once it has synced."
             return
         }
+        let account = account
         do {
             let entry = try await services.api.startTimer(taskServerId: serverId)
+            guard account == self.account else { return }
             running = entry
             runningTaskLocalId = task.localId
             revision += 1
             TimerLiveActivity.sync(entry, title: task.title, taskLocalId: task.localId)
             Haptics.success()
         } catch {
-            failure = ErrorMessage.text(for: error)
+            if account == self.account { failure = ErrorMessage.text(for: error) }
         }
     }
 
     func stop(_ services: AppServices) async {
+        let account = account
         do {
             try await services.api.stopTimer()
+            guard account == self.account else { return }
             running = nil
             runningTaskLocalId = nil
             revision += 1
             TimerLiveActivity.sync(nil, title: "", taskLocalId: nil)
         } catch {
-            failure = ErrorMessage.text(for: error)
+            if account == self.account { failure = ErrorMessage.text(for: error) }
         }
     }
 

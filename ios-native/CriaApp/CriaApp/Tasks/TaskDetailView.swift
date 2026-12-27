@@ -84,7 +84,7 @@ struct TaskDetailView: View {
         _descriptionDraft = State(initialValue: DescriptionDraft { html in
             var patch = TaskPatch()
             patch.description = html
-            presentation.attempt { _ = try store.updateTask(localId: taskLocalId, patch: patch) }
+            return presentation.attempt { _ = try store.updateTask(localId: taskLocalId, patch: patch) }
         })
     }
 
@@ -154,7 +154,10 @@ struct TaskDetailView: View {
             ) { html in
                 var patch = TaskPatch()
                 patch.description = html
-                apply(patch)
+                _ = try services.store.updateTask(localId: taskLocalId, patch: patch)
+            } onUnsaved: { html, problem in
+                descriptionDraft.restore(html)
+                sheets.failure = problem
             }
         }
         .navigationDestination(item: $openedCopy) { copyId in
@@ -307,8 +310,7 @@ extension TaskDetailView {
         DescriptionField(
             services: services, taskLocalId: taskLocalId, html: task.description ?? "", draft: descriptionDraft
         ) {
-            descriptionDraft.finishEditing()
-            expandingDescription = true
+            expandingDescription = descriptionDraft.finishEditing()
         }
     }
 

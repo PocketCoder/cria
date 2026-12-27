@@ -61,13 +61,12 @@ struct MacCommentComposer: View {
     let services: AppServices
     let taskLocalId: String
     let state: TaskDetailPresentation
-    @State private var text = ""
 
-    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmed: String { CommentDrafts.shared[taskLocalId].trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         HStack(spacing: 6) {
-            TextField("Add a comment", text: $text)
+            TextField("Add a comment", text: CommentDrafts.shared.binding(for: taskLocalId))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .onSubmit(send)
@@ -101,8 +100,9 @@ struct MacCommentComposer: View {
         let body = trimmed
         guard !body.isEmpty else { return }
         let html = "<p>\(Self.escape(body))</p>"
-        state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html) }
-        text = ""
+        // The text stays when saving fails (an archived project, say).
+        guard state.attempt({ _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html) }) else { return }
+        CommentDrafts.shared[taskLocalId] = ""
     }
 
     private static func escape(_ text: String) -> String {

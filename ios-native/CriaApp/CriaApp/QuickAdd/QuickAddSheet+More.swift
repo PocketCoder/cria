@@ -12,8 +12,8 @@ extension QuickAddSheet {
                 }
             }
             Toggle("Keep open after adding", isOn: $addAnother)
-            if let onPhoto {
-                Button("List from photo", systemImage: "camera") { closeSheet(); onPhoto() }
+            if onPhoto != nil {
+                Button("List from photo", systemImage: "camera") { requestHandOff(.photo) }
             }
             Section("Type to set") {
                 if let hint = syntaxHint { Text(hint) }

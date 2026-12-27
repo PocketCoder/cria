@@ -72,8 +72,10 @@ struct InlineTaskCard: View {
     @State private var failure: String?
     /// The labels or people editor, the same one the table's cells open.
     @State private var cellEdit: TableCellEdit?
-    /// The title as typed; saved on Return or when the field loses focus.
+    /// The title as typed; saved on Return, when the field loses focus, and when the card or the app goes away.
     @State private var title = ""
+    /// The stored title the field last took over. While the two match, the user has changed nothing.
+    @State private var loadedTitle = ""
     @FocusState private var titleFocused: Bool
 
     private enum DateField: String, Identifiable {
@@ -116,12 +118,8 @@ struct InlineTaskCard: View {
             inline?.cardId = task.localId
         })
         .popover(item: $editing) { field in dateSheet(field) }
-        .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .modifier(SaveBeforeLeaving(save: commitTitle))
+        .saveFailureAlert($failure)
     }
 
     /// The ring completes the task, the title edits in place, and only the chevron closes the card (or a tap outside
@@ -148,7 +146,7 @@ struct InlineTaskCard: View {
                 .submitLabel(.done)
                 .onSubmit(commitTitle)
                 .onChange(of: titleFocused) { _, focused in if !focused { commitTitle() } }
-                .onChange(of: task.title, initial: true) { _, latest in if !titleFocused { title = latest } }
+                .onChange(of: task.title, initial: true) { _, latest in followStoredTitle(latest) }
                 .accessibilityLabel("Task title")
             Button(action: onClose) {
                 Image(systemName: "chevron.up")
@@ -167,14 +165,21 @@ struct InlineTaskCard: View {
         }
     }
 
+    /// Saves the title only when the user changed it, so an untouched field cannot put an old title back over one that
+    /// has just synced.
     private func commitTitle() {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            title = task.title
-            return
-        }
-        guard trimmed != task.title else { return }
-        save(TaskPatch(title: trimmed))
+        guard title != loadedTitle else { return }
+        var trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { trimmed = task.title }
+        guard trimmed == task.title || save(TaskPatch(title: trimmed)) else { return }
+        title = trimmed
+        loadedTitle = trimmed
+    }
+
+    /// The stored title changed: show it, unless the user has typed something different.
+    private func followStoredTitle(_ latest: String) {
+        if title == loadedTitle { title = latest }
+        loadedTitle = latest
     }
 
     #if os(macOS)
@@ -320,11 +325,15 @@ struct InlineTaskCard: View {
         }
     }
 
-    private func save(_ patch: TaskPatch) {
+    /// False (with the error shown) when the save failed.
+    @discardableResult
+    private func save(_ patch: TaskPatch) -> Bool {
         do {
             try undo.updateTask(services, localId: task.localId, patch: patch)
+            return true
         } catch {
             failure = ErrorMessage.text(for: error)
+            return false
         }
     }
 }

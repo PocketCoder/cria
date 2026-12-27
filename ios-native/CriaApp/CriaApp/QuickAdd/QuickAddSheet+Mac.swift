@@ -99,14 +99,13 @@ extension QuickAddSheet {
 
     private var panelFooter: some View {
         HStack(spacing: 8) {
-            // The panel swaps itself to the Ramble or photo screen, so it is not closed first.
-            if let onRamble, aiStatus.isOfferable {
-                Button(action: onRamble) { Label("Ramble", systemImage: "mic") }
+            if onRamble != nil, aiStatus.isOfferable {
+                Button { requestHandOff(.ramble) } label: { Label("Ramble", systemImage: "mic") }
                     .macGlassButton()
                     .disabled(aiStatus.notReadyMessage != nil)
             }
-            if let onPhoto {
-                Button(action: onPhoto) { Label("From photo", systemImage: "photo") }
+            if onPhoto != nil {
+                Button { requestHandOff(.photo) } label: { Label("From photo", systemImage: "photo") }
                     .macGlassButton()
             }
             multipleToggle.controlSize(.small)
