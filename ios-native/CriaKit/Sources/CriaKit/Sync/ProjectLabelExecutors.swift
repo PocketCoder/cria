@@ -67,8 +67,11 @@ public struct ProjectExecutor: OutboxExecutor {
                                       onlyIfUnchangedSince: nil, announcing: .projects)
                 return
             }
-            let reply = try await api.send(.put, "/projects", body: try body(project, store: store))
-            let (created, raw) = try serverCopy(ProjectResponse.self, reply)
+            let found = try await api.recoverCreate(op, text: project.title, table: "projects", in: store, path: "/projects",
+                                                    query: ["is_archived": "true"])
+            let (created, raw) = try await serverCopy(ProjectResponse.self, found: found) {
+                try await api.send(.put, "/projects", body: try body(project, store: store))
+            }
             try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
             try store.markCreated(table: "projects", localId: localId, serverId: created.id, updatedAt: created.updated,
                                   onlyIfUnchangedSince: project.updatedAt, lastSynced: raw, announcing: .projects)
@@ -146,8 +149,10 @@ public struct LabelExecutor: OutboxExecutor {
                                       onlyIfUnchangedSince: nil, announcing: .labels)
                 return
             }
-            let reply = try await api.send(.put, "/labels", body: body(label))
-            let (created, raw) = try serverCopy(LabelResponse.self, reply)
+            let found = try await api.recoverCreate(op, text: label.title, table: "labels", in: store, path: "/labels")
+            let (created, raw) = try await serverCopy(LabelResponse.self, found: found) {
+                try await api.send(.put, "/labels", body: body(label))
+            }
             try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
             try store.markCreated(table: "labels", localId: localId, serverId: created.id, updatedAt: created.updated,
                                   onlyIfUnchangedSince: label.updatedAt, lastSynced: raw, announcing: .labels)
@@ -174,6 +179,14 @@ public struct LabelExecutor: OutboxExecutor {
             return
         }
     }
+}
+
+/// A create's result: the item an earlier, unanswered attempt left on the server, else the reply to sending it now.
+private func serverCopy<T: Decodable>(
+    _ type: T.Type, found: Data?, send: () async throws -> ApiResponse
+) async throws -> (T, String) {
+    guard let found else { return try serverCopy(type, try await send()) }
+    return (try JSONDecoder().decode(type, from: found), String(bytes: found, encoding: .utf8) ?? "")
 }
 
 /// The decoded server reply and its raw JSON, which becomes the row's `last_synced` (the conflict baseline).

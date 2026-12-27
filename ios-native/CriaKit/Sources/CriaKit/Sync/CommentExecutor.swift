@@ -35,9 +35,16 @@ public struct CommentExecutor: OutboxExecutor {
                 try store.markCommentSynced(localId: localId, serverId: cached, updatedAt: nil, onlyIfUnchangedSince: nil)
                 return
             }
-            let created = try await api.createComment(taskId: taskServerId, ["comment": .string(comment)])
-            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
-            try store.markCommentSynced(localId: localId, serverId: created.id, updatedAt: nil, onlyIfUnchangedSince: nil)
+            let found = try await api.recoverCreate(op, text: comment, table: "task_comments", in: store,
+                                                    path: "/tasks/\(taskServerId)/comments") { $0["comment"] as? String }
+            let createdId: Int
+            if let found {
+                createdId = try createdServerId(found)
+            } else {
+                createdId = try await api.createComment(taskId: taskServerId, ["comment": .string(comment)]).id
+            }
+            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: createdId)
+            try store.markCommentSynced(localId: localId, serverId: createdId, updatedAt: nil, onlyIfUnchangedSince: nil)
         case "update":
             if serverId == 0 { throw ApiError.blocked("Cannot update a comment without server id") }
             let updated = try await api.updateComment(taskId: taskServerId, id: serverId, ["comment": .string(comment)])

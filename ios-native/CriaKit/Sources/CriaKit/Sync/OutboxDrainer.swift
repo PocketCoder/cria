@@ -43,7 +43,8 @@ public actor OutboxDrainer {
     }
 
     /// Takes the oldest op, executes it, deletes it on success, backs off or dead-letters on failure,
-    /// and stops at the first failure so FIFO order holds across retries.
+    /// and stops at the first failure so FIFO order holds across retries. Changes held for a conflict are passed over
+    /// (`nextOutboxRow`): only the user can release them, and everything else must keep syncing meanwhile.
     public func drain() async {
         if let inFlight {
             await inFlight.value
@@ -58,7 +59,7 @@ public actor OutboxDrainer {
         defer { inFlight = nil }
         var processed = 0
         while processed < Self.maxOpsPerDrain {
-            guard let head = try? store.outboxHead() else { break }
+            guard let head = try? store.nextOutboxRow() else { break }
             let stamp = now().formatted(.iso8601)
             // A backing-off head blocks the queue: skipping it would break FIFO.
             if let next = head.nextAttemptAt, next > stamp { break }

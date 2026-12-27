@@ -191,7 +191,12 @@ extension CriaStore {
                 for child in children {
                     try CriaStore.deleteTaskCascade(connection, localId: child)
                 }
-                try CriaStore.deleteCommentsOfProject(connection, projectLocalId: localId)
+                // Deleting the project would take its unsynced tasks with it (ON DELETE CASCADE). Keep it while any are
+                // left: their push fails visibly in the Outbox screen, and the user can move or delete them.
+                let unsynced = try Bool.fetchOne(
+                    connection, sql: "SELECT EXISTS(SELECT 1 FROM tasks WHERE project_local_id = ?)", arguments: [localId]
+                ) ?? false
+                if unsynced { continue }
                 try connection.execute(sql: "DELETE FROM projects WHERE local_id = ?", arguments: [localId])
             }
         }

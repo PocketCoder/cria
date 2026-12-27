@@ -36,6 +36,8 @@ extension CriaStore {
             """, arguments: [entityType, localId, lastSynced, remoteJSON]) ?? false
         guard !duplicate else { return }
         let fieldsJSON = String(bytes: try JSONSerialization.data(withJSONObject: fields), encoding: .utf8) ?? "[]"
+        if try refreshOpenConflict(connection, entityType: entityType, localId: localId,
+                                   fieldsJSON: fieldsJSON, remoteJSON: remoteJSON) { return }
         try connection.execute(sql: """
             INSERT INTO conflicts (entity_type, entity_local_id, fields, local_snapshot, remote_snapshot, detected_at)
             VALUES (?, ?, ?, ?, ?, ?)

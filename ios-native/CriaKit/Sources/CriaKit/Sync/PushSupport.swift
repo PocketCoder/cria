@@ -42,6 +42,12 @@ func cachedCreateResponse(_ payload: String) -> Int? {
     return object["_cachedServerId"] as? Int
 }
 
+/// The server id in an item's raw JSON (see `ApiClient.recoverCreate`).
+func createdServerId(_ raw: Data) throws -> Int {
+    struct Identified: Decodable { let id: Int }
+    return try JSONDecoder().decode(Identified.self, from: raw).id
+}
+
 /// Equality for conflict checks. The server writes the same instant in different forms depending on the request
 /// (an update echoes the offset it was sent, a read uses the server's zone), and "no date" as null or the
 /// 0001-01-01 sentinel, so dates compare as instants; a missing description equals an empty one. Text comparison

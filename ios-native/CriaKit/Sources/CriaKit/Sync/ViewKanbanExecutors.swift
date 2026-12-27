@@ -53,9 +53,9 @@ public struct ViewExecutor: OutboxExecutor {
                 return
             }
             guard let projectServerId else { throw ApiError.blocked("view: parent project not synced yet") }
-            let created = try await api.createView(projectId: projectServerId, body(view))
-            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
-            try store.markCreated(table: "project_views", localId: localId, serverId: created.id, updatedAt: nil,
+            let createdId = try await create(view, op, projectServerId: projectServerId, api, store)
+            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: createdId)
+            try store.markCreated(table: "project_views", localId: localId, serverId: createdId, updatedAt: nil,
                                   onlyIfUnchangedSince: nil, announcing: .views)
         case "update":
             if deleted { return }
@@ -84,6 +84,16 @@ public struct ViewExecutor: OutboxExecutor {
     }
 }
 
+private extension ViewExecutor {
+    func create(_ view: ViewRecord, _ op: OutboxRow, projectServerId: Int, _ api: ApiClient, _ store: CriaStore) async throws -> Int {
+        if let found = try await api.recoverCreate(op, text: view.title, table: "project_views", in: store,
+                                                   path: "/projects/\(projectServerId)/views") {
+            return try createdServerId(found)
+        }
+        return try await api.createView(projectId: projectServerId, body(view)).id
+    }
+}
+
 struct ViewContext {
     let viewServerId: Int?
     let projectServerId: Int?
@@ -102,9 +112,12 @@ extension CriaStore {
     /// Silent: clears `dirty` on a task with no task op left in the outbox.
     func clearTaskDirtyIfIdle(localId: String) throws {
         try database.writer.write { connection in
+            // An edit waiting on a conflict has no op either, and must stay protected from the pull.
             try connection.execute(sql: """
                 UPDATE tasks SET dirty = 0
                  WHERE local_id = ? AND deleted = 0
+                   AND NOT EXISTS (SELECT 1 FROM conflicts WHERE entity_type = 'task'
+                                      AND entity_local_id = tasks.local_id AND resolved_at IS NULL)
                    AND NOT EXISTS (SELECT 1 FROM outbox WHERE entity_type = 'task' AND entity_local_id = ?)
                 """, arguments: [localId, localId])
         }
@@ -146,9 +159,15 @@ public struct BucketExecutor: OutboxExecutor {
             guard let projectId = context.projectServerId, let viewId = context.viewServerId else {
                 throw ApiError.blocked("bucket: parent view not synced yet")
             }
-            let created = try await api.createBucket(projectId: projectId, viewId: viewId, body(bucket))
-            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
-            try store.markCreated(table: "buckets", localId: localId, serverId: created.id, updatedAt: nil,
+            let createdId: Int
+            if let found = try await api.recoverCreate(op, text: bucket.title, table: "buckets", in: store,
+                                                       path: "/projects/\(projectId)/views/\(viewId)/buckets") {
+                createdId = try createdServerId(found)
+            } else {
+                createdId = try await api.createBucket(projectId: projectId, viewId: viewId, body(bucket)).id
+            }
+            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: createdId)
+            try store.markCreated(table: "buckets", localId: localId, serverId: createdId, updatedAt: nil,
                                   onlyIfUnchangedSince: nil, announcing: .views)
         case "update":
             if deleted { return }

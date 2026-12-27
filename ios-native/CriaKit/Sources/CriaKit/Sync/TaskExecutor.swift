@@ -42,10 +42,15 @@ public struct TaskExecutor: OutboxExecutor {
             // Zero or negative ids are pseudo-projects (Favorites, saved filters), never a real destination.
             throw ApiError.blocked("Project not yet synced")
         }
-        let response = try await api.send(
-            .put, "/projects/\(projectServerId)/tasks", body: taskToBody(task.record, projectServerId: projectServerId)
-        )
-        let (created, raw) = try Self.decoded(response)
+        let (created, raw): (TaskResponse, String)
+        if let found = try await api.recoverCreate(op, text: task.record.title, table: "tasks", in: store, path: "/tasks",
+                                                   filteredBy: "project_id = \(projectServerId)") {
+            (created, raw) = (try JSONDecoder().decode(TaskResponse.self, from: found), String(bytes: found, encoding: .utf8) ?? "")
+        } else {
+            (created, raw) = try Self.decoded(try await api.send(
+                .put, "/projects/\(projectServerId)/tasks", body: taskToBody(task.record, projectServerId: projectServerId)
+            ))
+        }
         try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
         try store.markTaskSynced(localId: localId, serverId: created.id, updatedAt: created.updated, lastSynced: raw, opId: op.id)
     }

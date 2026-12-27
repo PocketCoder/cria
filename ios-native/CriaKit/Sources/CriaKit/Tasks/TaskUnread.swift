@@ -83,15 +83,15 @@ extension Puller {
     func fetchTaskList(query: [String: String] = [:]) async throws -> (raws: [Data], unreadKnown: Bool) {
         guard !LinkShareSessionFlag.isActive(), let base = await api.serverBase(),
               !UnreadExpandSupport.shared.isUnsupported(base) else {
-            return (try await api.fetchAllPages("/tasks", query: query), false)
+            return (try await api.fetchAllPages("/tasks", query: query, complete: true), false)
         }
         var asking = query
         asking["expand"] = "is_unread"
         do {
-            return (try await api.fetchAllPages("/tasks", query: asking), true)
+            return (try await api.fetchAllPages("/tasks", query: asking, complete: true), true)
         } catch let error as ApiError where error.status == 400 || error.status == 422 {
             UnreadExpandSupport.shared.markUnsupported(base)
-            return (try await api.fetchAllPages("/tasks", query: query), false)
+            return (try await api.fetchAllPages("/tasks", query: query, complete: true), false)
         }
     }
 }

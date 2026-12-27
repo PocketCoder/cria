@@ -297,7 +297,11 @@ extension CriaStore {
                 // Its create op already ran and stood down for the delete: queue it again.
                 try connection.enqueue(.task, localId: localId, operation: .create, payload: CriaStore.taskPayload(record), at: isoNow())
             }
-            let stillDirty = record.serverId == nil || queued
+            // An edit waiting on a conflict has no op queued, but is still the user's.
+            let conflicted = try Bool.fetchOne(connection, sql: """
+                SELECT EXISTS(SELECT 1 FROM conflicts WHERE entity_type = 'task' AND entity_local_id = ? AND resolved_at IS NULL)
+                """, arguments: [localId]) ?? false
+            let stillDirty = record.serverId == nil || queued || conflicted
             try connection.execute(sql: "UPDATE tasks SET dirty = ? WHERE local_id = ?", arguments: [stillDirty, localId])
             try CriaStore.refreshParentProgress(connection, childLocalId: localId, now: isoNow())
             return true

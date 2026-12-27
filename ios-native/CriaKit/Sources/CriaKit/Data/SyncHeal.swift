@@ -19,7 +19,9 @@ extension CriaStore {
     /// failed local edit stays on screen until the user retries or discards it. A pull leaves a dirty row alone and
     /// never brings back a deleted one, so an orphaned row stopped taking the server's changes for good. Afterwards
     /// the next pull overwrites it and the reconcile removes it if the server no longer has it. A task hidden by a
-    /// project delete still queued or dead-lettered stays hidden. Returns the number of rows freed.
+    /// project delete still queued or dead-lettered stays hidden. An edit waiting on an unresolved conflict has nothing
+    /// queued either (the push stood down), but it is the user's "Yours" side: it stays until they choose. Returns the
+    /// number of rows freed.
     @discardableResult
     public func healOrphanedSyncFlags() throws -> Int {
         try database.writer.write { connection in
@@ -29,18 +31,22 @@ extension CriaStore {
                  WHERE (dirty = 1 OR deleted = 1) AND server_id IS NOT NULL
                    AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity_local_id = tasks.local_id)
                    AND NOT EXISTS (SELECT 1 FROM outbox_dead_letter d WHERE d.entity_local_id = tasks.local_id)
+                   AND (deleted = 1 OR NOT EXISTS (SELECT 1 FROM conflicts c WHERE c.entity_type = 'task'
+                                      AND c.entity_local_id = tasks.local_id AND c.resolved_at IS NULL))
                    AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity_type = 'project' AND o.op = 'delete'
                                       AND o.entity_local_id = tasks.project_local_id)
                    AND NOT EXISTS (SELECT 1 FROM outbox_dead_letter d WHERE d.entity_type = 'project' AND d.op = 'delete'
                                       AND d.entity_local_id = tasks.project_local_id)
                 """)
             healed += connection.changesCount
-            for table in ["projects", "labels"] {
+            for (table, entity) in [("projects", "project"), ("labels", "label")] {
                 try connection.execute(sql: """
                     UPDATE \(table) SET dirty = 0, deleted = 0
                      WHERE (dirty = 1 OR deleted = 1) AND server_id IS NOT NULL
                        AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity_local_id = \(table).local_id)
                        AND NOT EXISTS (SELECT 1 FROM outbox_dead_letter d WHERE d.entity_local_id = \(table).local_id)
+                       AND (deleted = 1 OR NOT EXISTS (SELECT 1 FROM conflicts c WHERE c.entity_type = '\(entity)'
+                                          AND c.entity_local_id = \(table).local_id AND c.resolved_at IS NULL))
                     """)
                 healed += connection.changesCount
             }

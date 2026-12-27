@@ -55,7 +55,7 @@ public struct AttachmentExecutor: OutboxExecutor {
             } catch {
                 throw ApiError(status: 0, code: nil, message: "task_attachment: could not read queued bytes: \(error)", retryable: true)
             }
-            let created = try await api.uploadAttachment(taskId: taskServerId, fileName: payload.fileName, mime: payload.mime, bytes: bytes)
+            let created = try await upload(bytes, payload, op, taskServerId: taskServerId, api, store)
             uploadedJSON = created
             // Crash idempotency: if the app dies before the op is deleted, the retry finalises from this
             // instead of uploading the file a second time.
@@ -71,6 +71,21 @@ public struct AttachmentExecutor: OutboxExecutor {
             url: "\(base)\(prefix)/tasks/\(taskServerId)/attachments/\(uploaded.id)"
         )
         dropBytes(payload.bytesPath)
+    }
+
+    /// The attachment an earlier, unanswered upload left on the server, else the result of uploading now.
+    private func upload(
+        _ bytes: Data, _ payload: Parsed, _ op: OutboxRow, taskServerId: Int, _ api: ApiClient, _ store: CriaStore
+    ) async throws -> Data {
+        let found = try await api.recoverCreate(
+            op, text: payload.fileName, table: "task_attachments", in: store, path: "/tasks/\(taskServerId)/attachments"
+        ) { object in
+            // A file of the same name but another size is a different file.
+            guard let file = object["file"] as? [String: Any], file["size"] as? Int == bytes.count else { return nil }
+            return file["name"] as? String
+        }
+        if let found { return found }
+        return try await api.uploadAttachment(taskId: taskServerId, fileName: payload.fileName, mime: payload.mime, bytes: bytes)
     }
 
     struct Parsed {

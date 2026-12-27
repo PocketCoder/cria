@@ -63,10 +63,26 @@ extension CriaStore {
         guard !fields.isEmpty else { return }
         let fieldsData = try JSONSerialization.data(withJSONObject: fields)
         let fieldsJSON = String(bytes: fieldsData, encoding: .utf8) ?? "[]"
+        if try refreshOpenConflict(connection, entityType: entityType, localId: localId,
+                                   fieldsJSON: fieldsJSON, remoteJSON: remoteJSON) { return }
         try connection.execute(sql: """
             INSERT INTO conflicts (entity_type, entity_local_id, fields, local_snapshot, remote_snapshot, detected_at)
             VALUES (?, ?, ?, ?, ?, ?)
             """, arguments: [entityType, localId, fieldsJSON, lastSynced, remoteJSON, now])
+    }
+
+    /// A pull reads the same divergence again every cycle, and the server's copy can change further while the user has
+    /// not chosen. The open conflict takes the newest copy instead of a second one piling up. False when none is open.
+    static func refreshOpenConflict(
+        _ connection: Database, entityType: String, localId: String, fieldsJSON: String, remoteJSON: String
+    ) throws -> Bool {
+        guard let open = try Int.fetchOne(connection, sql: """
+            SELECT id FROM conflicts WHERE entity_type = ? AND entity_local_id = ? AND resolved_at IS NULL ORDER BY id DESC LIMIT 1
+            """, arguments: [entityType, localId]) else { return false }
+        try connection.execute(
+            sql: "UPDATE conflicts SET fields = ?, remote_snapshot = ? WHERE id = ?", arguments: [fieldsJSON, remoteJSON, open]
+        )
+        return true
     }
 
     static func jsonObject(_ text: String) throws -> [String: Any]? {

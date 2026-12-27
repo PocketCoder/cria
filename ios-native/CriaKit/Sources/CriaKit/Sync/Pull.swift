@@ -26,7 +26,7 @@ public final class Puller: Sendable {
         try await flights.run("pullProjects") { [self] in
             // Archived projects are left out by default; they are listed under Archived projects, so ask for them.
             let started = isoNow()
-            let raws = try await api.fetchAllPages("/projects", query: ["is_archived": "true"])
+            let raws = try await api.fetchAllPages("/projects", query: ["is_archived": "true"], complete: true)
             var collected: [(payload: ProjectResponse, raw: String)] = []
             for data in raws {
                 guard let payload = try? JSONDecoder().decode(ProjectResponse.self, from: data) else { continue }
@@ -233,6 +233,16 @@ public final class Puller: Sendable {
         }
     }
 
+    /// The periodic tick's share of `pullAllViews` and `pullAllBuckets`: the project on screen, and any project whose
+    /// views have never arrived.
+    func pullViews(openProject: String?) async throws {
+        var wanted = try store.projectsWithoutViews()
+        if let openProject, !wanted.contains(openProject) { wanted.append(openProject) }
+        for localId in wanted {
+            _ = try? await pullViewsAndBuckets(projectLocalId: localId)  // one failing must not block the rest
+        }
+    }
+
     /// Pulls a project's views, then the buckets of its kanban views.
     @discardableResult
     public func pullViewsAndBuckets(projectLocalId: String) async throws -> Int {
@@ -316,7 +326,7 @@ extension Puller {
     public func pullLabels() async throws -> Int {
         try await flights.run("pullLabels") { [self] in
             let started = isoNow()
-            let raws = try await api.fetchAllPages("/labels")
+            let raws = try await api.fetchAllPages("/labels", complete: true)
             var ids = Set<Int>()
             for data in raws {
                 guard let payload = try? JSONDecoder().decode(LabelResponse.self, from: data) else { continue }
