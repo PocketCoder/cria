@@ -2,19 +2,6 @@
 
 Native iOS and macOS clients for [Vikunja](https://vikunja.io): an offline-first task manager written in Swift and SwiftUI.
 
-## Screenshots
-
-<img src="screenshots/mac/03-board.png" alt="The Mac app showing a project board" width="100%">
-
-<p>
-<img src="screenshots/ios/01-today.png" alt="Today on iPhone, with a This Evening group" width="24%">
-<img src="screenshots/ios/02-quick-add.png" alt="Quick add recognising a date, label, project, and priority" width="24%">
-<img src="screenshots/ios/03-board.png" alt="A project board with cover images" width="24%">
-<img src="screenshots/ios/04-task.png" alt="A task with formatted notes" width="24%">
-</p>
-
-More in [`screenshots/`](screenshots/). The people and tasks are invented.
-
 ## Features
 
 - **iOS** and **macOS** apps from one codebase in [`ios-native/`](ios-native/), sharing the `CriaKit` package (data, API, sync).

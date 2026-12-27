@@ -1,6 +1,6 @@
 name: Screenshots
 
-# Marketing screenshots for a milestone release: a tag of the form vX.N.0 only, never a patch or a prerelease.
+# Marketing screenshots for a milestone release: a tag of the form vX.N.0, never a patch or a prerelease.
 # Kept apart from release.yml so a failed picture can never hold up a release. The PNGs are the run's artifacts:
 # screenshots-ios (6.9-inch iPhone) and screenshots-mac. The scenes and their order are in scripts/screenshots.sh.
 
@@ -8,7 +8,15 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.0'
-    branches: [claude/gallant-maxwell-6j43jy] # TEMPORARY, to try it out
+    # Also on dev, but only when the capture itself changes, to prove it still works before a release needs it.
+    branches: [dev]
+    paths:
+      - .github/workflows/screenshots.yml
+      - scripts/screenshots.sh
+      - scripts/virtual-display.m
+      - ios-native/CriaApp/CriaApp/Marketing/**
+      - ios-native/CriaApp/CriaMac/MarketingStage.swift
+      - ios-native/CriaKit/Sources/CriaKit/Demo/**
 
 permissions:
   contents: read
@@ -35,14 +43,3 @@ jobs:
           path: out/${{ matrix.platform }}
           if-no-files-found: error
           retention-days: 90
-
-  temp-lint:
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/apple-setup
-        with: {swiftlint: 'true', generate: 'false'}
-      - run: cd ios-native && swiftlint lint --strict --quiet
-      - if: ${{ !cancelled() }}
-        run: cd ios-native/CriaKit && swift test 2>&1 | grep -E "error|Executed [0-9]{3,}"; exit ${PIPESTATUS[0]}

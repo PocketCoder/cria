@@ -203,12 +203,13 @@ no personal info); otherwise they fall back to ad-hoc.
    **Push tags standalone** (`git push origin vX.Y.Z` only): GitHub can drop the tag event when branch and tag refs
    are pushed together.
 
-A milestone tag (`vX.N.0` only, not a patch or a prerelease) also runs `.github/workflows/screenshots.yml`, which attaches
-marketing screenshots of the iPhone and Mac apps to its own run, apart from the release so it can never block one.
-`scripts/screenshots.sh <ios|mac>` lists the scenes. A Debug build started with `-MarketingCapture <scene>`
-(`CriaApp/Marketing/MarketingCapture.swift`) runs on `DemoServer` (`CriaKit/Demo/`), which answers the app's requests
-from invented data. The copies in `screenshots/` are used by the README and the SideStore source (`ci.yml`); refresh them
-by committing a run's artifacts. Keep all of it inside `#if DEBUG`, and add new demo content there when a screen needs it.
+A milestone tag (`vX.N.0`, not a patch or a prerelease) also runs `.github/workflows/screenshots.yml`, as does a push to
+`dev` that changes the capture code. It attaches marketing screenshots of the iPhone and Mac apps to its own run, apart
+from the release so it can never block one. `scripts/screenshots.sh <ios|mac>` lists the scenes. A Debug build started
+with `-MarketingCapture <scene>` (`CriaApp/Marketing/MarketingCapture.swift`) runs on `DemoServer` (`CriaKit/Demo/`),
+which answers the app's requests from invented data. The SideStore source (`ci.yml`) lists whatever is in
+`screenshots/ios`; refresh that folder by committing a run's artifacts. Keep all of it inside `#if DEBUG`, and add new
+demo content there when a screen needs it.
 
 Versioning is plain `0.x.y`; minor per milestone, patch for fixes.
 
