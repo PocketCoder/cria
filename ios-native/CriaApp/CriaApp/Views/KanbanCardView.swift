@@ -21,6 +21,10 @@ struct KanbanCardView: View {
     var onMove: (KanbanColumn) -> Void = { _ in }
     /// Deletes the card with an Undo toast; nil on a read-only board.
     var onDelete: (() -> Void)?
+    /// Told when the card is picked up; nil on a read-only board, whose cards stay put.
+    var onDragStart: (() -> Void)?
+    /// Told about a subtask added from the card's menu, so the board can put it in this column.
+    var onSubtask: (TaskRecord) -> Void = { _ in }
     /// Subtasks in this card's column, listed inside the card instead of as cards of their own.
     var subtasks: [KanbanSubtaskRow] = []
     /// The parent's title when it is on the board in another column: shown as "↳ Parent".
@@ -35,6 +39,7 @@ struct KanbanCardView: View {
     /// same-column ones when the Mac card's count is opened.
     var subtaskPointers: [KanbanSubtaskPointer] = []
     var isExpanded: Binding<Bool> = .constant(false)
+    @State private var quickRequest: TaskQuickRequest?
     @State private var failure: String?
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
@@ -101,19 +106,16 @@ struct KanbanCardView: View {
         }
         #endif
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+        // Drag inside, menu outside, on the same view: with the drag further out than the menu, iOS opened the menu and
+        // the card never moved. Press and hold opens the menu, and moving from there drags the card.
+        .modifier(KanbanCardDrag(task: task, onStart: onDragStart))
         .contextMenu {
-            if !moveTargets.isEmpty {
-                Menu("Move to", systemImage: "arrow.right") {
-                    ForEach(moveTargets, id: \.bucket.localId) { target in
-                        Button(target.bucket.title) { onMove(target) }
-                    }
-                }
-            }
-            if let onDelete {
-                Divider()
-                Button("Delete", systemImage: "trash", role: .destructive) { onDelete() }
-            }
+            TaskQuickActions(
+                services: services, target: TaskQuickTarget(task), columns: moveTargets, onMove: onMove, onDelete: onDelete,
+                onRequest: { quickRequest = $0 }
+            )
         }
+        .modifier(TaskQuickPrompts(services: services, target: TaskQuickTarget(task), request: $quickRequest, onSubtask: onSubtask))
         .errorHaptic(failure)
         .failureAlert(message: $failure)
     }
@@ -203,6 +205,7 @@ struct KanbanCardView: View {
             if !subtaskPointers.isEmpty || !subtasks.isEmpty {
                 Button(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks") { isExpanded.wrappedValue.toggle() }
             }
+            Button("Add subtask") { quickRequest = .subtask }
             if let onDelete {
                 Button("Delete") { onDelete() }
             }
@@ -326,12 +329,10 @@ extension KanbanCardView {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The count covers every subtask: those listed in the card and those with a card elsewhere.
-    private var macProgress: SubtaskProgress? { progress }
     private var hasNotes: Bool { MacSignal.hasNotes(task.description) }
     private var commentCount: Int { task.serverId.flatMap { commentCounts[$0] } ?? 0 }
     private func macHasSignals(hasNotes: Bool) -> Bool {
-        macProgress != nil || hasChips || task.repeatAfter > 0 || hasNotes || commentCount > 0
+        progress != nil || hasChips || task.repeatAfter > 0 || hasNotes || commentCount > 0
     }
 
     @ViewBuilder private var whenSignal: some View {
@@ -346,7 +347,7 @@ extension KanbanCardView {
     /// The Mac card's line: the same quiet glyphs as a Mac row (`MacSignal`), in the same order.
     @ViewBuilder private func macSignals(hasNotes: Bool) -> some View {
         Group {
-            if let progress = macProgress {
+            if let progress {
                 if subtaskPointers.isEmpty && subtasks.isEmpty {
                     MacSignal.subtasks(done: progress.done, total: progress.total)
                 } else {

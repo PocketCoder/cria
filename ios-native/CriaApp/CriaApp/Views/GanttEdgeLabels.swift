@@ -2,7 +2,7 @@ import CriaKit
 import Observation
 import SwiftUI
 
-/// The part of the chart in view. Kept in its own object, so scrolling redraws only the edge labels that read it and
+/// The part of the chart in view. Kept in its own object, so scrolling redraws only the labels that read it and
 /// not the chart's grid, bars and arrows.
 @MainActor @Observable
 final class GanttViewport {
@@ -15,6 +15,7 @@ struct GanttEdgeLabels: View {
     let viewport: GanttViewport
     let placements: [GanttPlacement]
     let nodes: [GanttNode]
+    let rows: GanttRows
     /// The rows scroll with the view (iOS), so labels move up and down with them.
     let followsRows: Bool
     let onOpen: (String) -> Void
@@ -23,7 +24,8 @@ struct GanttEdgeLabels: View {
         let visible = viewport.rect
         ZStack(alignment: .topLeading) {
             ForEach(Array(placements.enumerated()), id: \.element.taskLocalId) { index, place in
-                let rowY = GanttChart.Layout.header + GanttChart.Layout.barTop(index) - (followsRows ? visible.minY : 0)
+                let top = GanttChart.Layout.header + GanttChart.Layout.barTop(rows.row(of: index))
+                let rowY = top - (followsRows ? visible.minY : 0)
                 if visible.width > 0, rowY >= (followsRows ? 0 : GanttChart.Layout.header - 4) {
                     if place.left + place.width < visible.minX {
                         label("\u{2039} \(nodes[index].title)", id: place.taskLocalId, leading: true)

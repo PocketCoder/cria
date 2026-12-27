@@ -5,6 +5,7 @@ import GRDB
 public enum GanttMetrics {
     public static let dayWidth: Double = 44
     public static let weekZoomDayWidth: Double = 16
+    public static let monthZoomDayWidth: Double = 5
     public static let rowHeight: Double = 40
     public static let headerHeight: Double = 56
     public static let dragThreshold: Double = 5

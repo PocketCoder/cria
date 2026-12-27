@@ -6,7 +6,7 @@ import SwiftUI
 extension KanbanColumnView {
     var header: some View {
         HStack(spacing: 6) {
-            if !compact { collapseButton }
+            collapseButton
             // Title, count and role badges read as one heading, e.g. "To do, 3 of 5 tasks, full, Done column".
             HStack(spacing: 6) {
                 Text(column.bucket.title)
@@ -23,7 +23,7 @@ extension KanbanColumnView {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
-            if !readOnly && !compact { columnMenu }
+            if !readOnly { columnMenu }
         }
         .padding(.leading, 4)
         .frame(minHeight: Self.headerHeight)

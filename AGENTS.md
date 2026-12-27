@@ -27,7 +27,7 @@ before declaring a change done where you can; macOS CI is the gate for the app t
 
 ## Current state
 
-Version `0.15.0`, in [`VERSION`](VERSION), the only version source: CI reads it for the nightly and release builds.
+Version `0.16.0`, in [`VERSION`](VERSION), the only version source: CI reads it for the nightly and release builds.
 Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMAINING.md](REMAINING.md).
 
 **Known gaps / deferred:**
