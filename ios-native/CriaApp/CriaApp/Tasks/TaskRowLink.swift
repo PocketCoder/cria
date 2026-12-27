@@ -265,6 +265,7 @@ extension TaskRowLink {
             onToggleCollapsed: { tree.onToggleCollapsed() },
             onSelect: selection == nil ? nil : { selection?.start(with: item.task.localId) }
         )
+        Button("Add Subtask\u{2026}", systemImage: "plus.square.on.square") { quickRequest = .subtask }
         SectionMoveMenu(taskLocalId: item.task.localId)
     }
 }

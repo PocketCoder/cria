@@ -1,6 +1,6 @@
 # Remaining work
 
-The native iOS and Mac apps are at parity with the archived Tauri app (`archive/tauri` branch) except for what is listed here. The native-parity work has only been compiled in CI, not run on a device or a Mac.
+The native iOS and Mac apps are at parity with the archived Tauri app (`archive/tauri` branch) except for what is listed here. CI compiles every change; nightlies are tried by hand on an iPhone and a Mac, with no full parity audit yet.
 
 ## Deferred by the user
 
@@ -32,7 +32,7 @@ The native iOS and Mac apps are at parity with the archived Tauri app (`archive/
 
 ## Design system v2 (December 2026)
 
-Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a flag icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00 by default; Settings > Dates & tasks moves or turns it off). Compiled only in CI.
+Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a flag icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00 by default; Settings > Dates & tasks moves or turns it off). 
 
 Chosen and coded (options board, December 2026): a task opens in place as a card on iPhone and the Mac
 (`InlineTaskCard`; All details, ⌘I, opens the full task: the floating inspector on the Mac, the pushed screen on iOS),
@@ -42,7 +42,7 @@ edits dates (repeat is in the Deadline sheet), star, priority, reminders (preset
 labels and assignees in place, shows file and comment counts, and takes a quick comment. Progress pies show in the Mac sidebar and iOS
 Browse.
 
-Options round 2, all option A (December 2026), compiled only in CI:
+Options round 2, all option A (December 2026):
 - Time tracking (pro licence, API v2 only; hidden elsewhere): a timer button on the task card, the running timer above
   the iOS tab bar and in the Mac toolbar and menu bar, a Live Activity on iOS (Lock Screen and Dynamic Island, with
   Stop), today and total on the card, entries in All details (add by hand, edit start, end and note, delete). Not
@@ -56,10 +56,22 @@ Options round 2, all option A (December 2026), compiled only in CI:
   with the API-only fields (id, title, description, index, hex_color, bucket_id and others). Saved and view filters
   are converted to the stored form on save and back to titles on load.
 
+Boards, chart and table (December 2026):
+- Gantt: soft tinted bars with the title inside, progress, deadline flags, diamonds for deadline-only tasks, a readout
+  while dragging, a task column on the Mac, Days, Weeks and Months, a Today button, and the list's section headings when
+  the project has sections on. Not built: dragging a bar past the screen's edge does not scroll the chart, and dragging
+  a row to another section does not change its section.
+- Board: When chips, avatars, unread dots, "full" beside a full column's count, and a dashed landing slot. On iPhone a
+  card drags to another column over its tab, at the screen's edge (the board turns), or straight onto the column in view.
+- Table: no card behind the grid, hairlines, the list's own cell styles, When and Deadline columns, and an accent
+  outline on the editable cell under the pointer.
+- Quick add on iPhone: a "New task" header naming the project, and a plainer syntax hint.
+- Press and hold on a card, a Gantt bar or a list row (a right-click on the Mac): complete, add subtask, deadline,
+  priority, move, duplicate, copy link and delete.
+
 ## Release / platform
 
 - Mac stable release: the channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`). Still open: notarisation and a parity audit on a real Mac. Moving Tauri users across is not planned (there are none).
-- Nothing from the native-parity branch has been run on a device or a Mac; CI is the only check.
 
 ## Known limitations of what was built
 
