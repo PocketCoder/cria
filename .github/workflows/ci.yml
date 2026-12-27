@@ -4,7 +4,7 @@ name: CI
 #
 #   changes   works out which parts of the repo the change touches, so each job below only runs when it matters
 #   kit       SwiftLint over all Swift, then the CriaKit tests
-#   ios       the iOS app: a simulator build, and on a push to dev the unsigned .ipa
+#   ios       the iOS app: a simulator build and the app tests, and on a push to dev the unsigned .ipa
 #   mac       the Mac app: a build, and on a push to dev the signed, packaged "Cria (Nightly)" with a launch check
 #   publish   push to dev only: the one place that updates the rolling `nightly` release, the Sparkle feed
 #             (nightly-appcast.xml) and the SideStore source (sidestore.json)
@@ -133,6 +133,21 @@ jobs:
             -project CriaApp.xcodeproj \
             -scheme CriaApp \
             -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
+
+      # On whichever iPhone simulator this runner image has, so a new Xcode does not break the name.
+      - name: App tests
+        if: env.NIGHTLY != 'true'
+        working-directory: ios-native/CriaApp
+        run: |
+          set -euo pipefail
+          DEVICE="$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid // empty')"
+          [ -n "$DEVICE" ] || { echo "No iPhone simulator available" >&2; exit 1; }
+          xcodebuild test \
+            -project CriaApp.xcodeproj \
+            -scheme CriaApp \
+            -destination "id=$DEVICE" \
             CODE_SIGNING_ALLOWED=NO
 
       # SideStore only offers an update when the marketing version changes, so each run gets MAJOR.MINOR.RUN and the same
@@ -398,7 +413,11 @@ jobs:
           mkdir -p gh-pages-out
           short="$(tr -d '[:space:]' < VERSION | cut -d. -f1,2).${{ github.run_number }}"
           git fetch --depth 1 origin gh-pages 2>/dev/null && git show origin/gh-pages:sidestore.json > existing.json 2>/dev/null || echo '{}' > existing.json
+          # No pictures committed yet is fine: the entry then lists none.
+          mkdir -p screenshots/ios
+          shots="$(find screenshots/ios -name '*.png' | sort | jq -R . | jq -s .)"
           jq -n \
+            --argjson shots "$shots" \
             --arg v "$short" \
             --arg b "${{ github.run_number }}" \
             --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -417,6 +436,9 @@ jobs:
                    subtitle: "Native iOS client for Vikunja",
                    localizedDescription: "Automated build of the native iOS app from the latest dev push. Prerelease.",
                    iconURL: "https://raw.githubusercontent.com/\($repo)/dev/ios-native/CriaApp/CriaApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+                   # The second key is the older spelling, for SideStore versions that do not know the first.
+                   screenshots: ($shots | map("https://raw.githubusercontent.com/\($repo)/dev/\(.)")),
+                   screenshotURLs: ($shots | map("https://raw.githubusercontent.com/\($repo)/dev/\(.)")),
                    versions: [{version: $v, buildVersion: $b, date: $date, size: $size, downloadURL: $url, localizedDescription: $notes}]
                  }] | sort_by(.bundleIdentifier))}
             ' > gh-pages-out/sidestore.json

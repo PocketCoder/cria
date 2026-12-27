@@ -10,6 +10,7 @@ import UIKit
 struct ProjectScreen: View {
     let services: AppServices
     let projectLocalId: String
+    /// Shown only while the project's own title cannot be read.
     let title: String
     @State private var live: LiveValue<ProjectScreenData>
     @State private var selectedId: String?

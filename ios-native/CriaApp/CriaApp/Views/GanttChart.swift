@@ -4,7 +4,6 @@ import SwiftUI
 /// The timeline itself: header, grid, today line, arrows and bars on one coordinate space. The chart is at least
 /// as tall as the space it is given, so the grid and the today line run to the bottom even with few bars.
 struct GanttChart: View {
-    let services: AppServices
     let data: GanttData
     let nodes: [GanttNode]
     let range: GanttDayRange
@@ -15,15 +14,15 @@ struct GanttChart: View {
     /// iOS row reorder mode: bars drag up and down instead of changing dates. `onReorder` gets the row offset.
     var reordering = false
     var onReorder: (String, Int) -> Void = { _, _ in }
+    /// Saves a task's start and end day; false when the change was refused.
+    let onSetDates: (String, Int, Int) -> Bool
     @State private var drag: GanttDrag?
     @State private var dropTargeted = false
     /// Counts bars dropped in from the no-dates tray, for the drop haptic.
     @State private var trayDrops = 0
-    @State private var failure: String?
-    /// The part of the chart in view, for the labels of bars scrolled out of it.
-    @State private var viewport = CGRect.zero
+    /// The part of the chart in view, for the labels of bars scrolled out of it. Written here, read only by them.
+    @State private var viewport = GanttViewport()
     @Environment(NavigationModel.self) private var navigation
-    @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     private static let todayId = "gantt-today"
 
@@ -54,7 +53,7 @@ struct GanttChart: View {
         GeometryReader { geometry in
             let height = Layout.chartHeight(rows: nodes.count, minimum: geometry.size.height)
             ScrollViewReader { scroller in
-                scrollers(height: height)
+                scrollers(height: height, placements: placements)
                 // Open on today, not the earliest date. Waiting a tick lets the content lay out first.
                 .task {
                     await Task.yield()
@@ -75,28 +74,27 @@ struct GanttChart: View {
                 .allowsHitTesting(false)
             }
         }
-        .saveFailureAlert($failure)
     }
 
-    @ViewBuilder private func scrollers(height: Double) -> some View {
+    @ViewBuilder private func scrollers(height: Double, placements: [GanttPlacement]) -> some View {
         #if os(macOS)
         // The task column scrolls up and down with the rows but stays put while the days scroll sideways.
         ScrollView(.vertical) {
             HStack(alignment: .top, spacing: 0) {
                 GanttTaskColumn(nodes: nodes, height: height, onOpen: open, onReorder: onReorder)
                 Divider()
-                ScrollView(.horizontal) { chart(height: height) }
-                    .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport = $1 })
-                    .overlay(alignment: .topLeading) { edgeLabels(followsRows: false) }
+                ScrollView(.horizontal) { chart(height: height, placements: placements) }
+                    .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport.rect = $1 })
+                    .overlay(alignment: .topLeading) { edgeLabels(placements, followsRows: false) }
             }
         }
         #else
         if #available(iOS 18, *) {
-            ScrollView([.horizontal, .vertical]) { chart(height: height) }
-                .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport = $1 })
-                .overlay(alignment: .topLeading) { edgeLabels(followsRows: true) }
+            ScrollView([.horizontal, .vertical]) { chart(height: height, placements: placements) }
+                .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport.rect = $1 })
+                .overlay(alignment: .topLeading) { edgeLabels(placements, followsRows: true) }
         } else {
-            ScrollView([.horizontal, .vertical]) { chart(height: height) }
+            ScrollView([.horizontal, .vertical]) { chart(height: height, placements: placements) }
         }
         #endif
     }
@@ -110,13 +108,18 @@ struct GanttChart: View {
         navigation.state.push(.task(taskLocalId))
     }
 
-    private func chart(height: Double) -> some View {
+    private func edgeLabels(_ placements: [GanttPlacement], followsRows: Bool) -> some View {
+        GanttEdgeLabels(viewport: viewport, placements: placements, nodes: nodes, followsRows: followsRows, onOpen: open)
+    }
+
+    private func chart(height: Double, placements: [GanttPlacement]) -> some View {
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
-                drawGrid(&context, height: height)
-                drawHeader(&context)
+                let days = ticks
+                drawGrid(&context, height: height, ticks: days)
+                drawHeader(&context, ticks: days)
                 drawToday(&context, height: height)
-                drawArrows(&context)
+                drawArrows(&context, placements: placements)
             }
             .frame(width: chartWidth, height: height)
             .accessibilityHidden(true)
@@ -128,9 +131,7 @@ struct GanttChart: View {
                     reordering: reordering,
                     onReorder: { rows in onReorder(place.taskLocalId, rows) },
                     onOpen: { open(place.taskLocalId) },
-                    onCommit: { start, end in
-                        _ = setDates(place.taskLocalId, start: start, end: end)
-                    }
+                    onCommit: { start, end in onSetDates(place.taskLocalId, start, end) }
                 )
                 .offset(
                     x: nodes[index].isMilestone ? place.left + place.width - dayWidth : place.left,
@@ -148,7 +149,7 @@ struct GanttChart: View {
         .dropDestination(for: String.self) { items, location in
             guard let taskId = items.first.flatMap(KanbanPayload.taskId(from:)) else { return false }
             let start = GanttGeometry.day(atX: location.x, range: range, dayWidth: dayWidth)
-            guard setDates(taskId, start: start, end: start + GanttMetrics.defaultSpanDays - 1) else { return false }
+            guard onSetDates(taskId, start, start + GanttMetrics.defaultSpanDays - 1) else { return false }
             trayDrops += 1
             return true
         } isTargeted: { dropTargeted = $0 }
@@ -173,7 +174,7 @@ struct GanttChart: View {
     }
 
     /// Weekends barely tinted at day zoom, a hairline at each week (or, zoomed out, each tick) and month start.
-    private func drawGrid(_ context: inout GraphicsContext, height: Double) {
+    private func drawGrid(_ context: inout GraphicsContext, height: Double, ticks: [GanttTick]) {
         let line = Color(.mutedForeground).opacity(0.14)
         let firstWeekday = Calendar.cria.firstWeekday
         for tick in ticks {
@@ -193,7 +194,7 @@ struct GanttChart: View {
     }
 
     /// Month names on the first line; day numbers (or week starts) on the second, today in a filled accent pill.
-    private func drawHeader(_ context: inout GraphicsContext) {
+    private func drawHeader(_ context: inout GraphicsContext, ticks: [GanttTick]) {
         for month in GanttGeometry.monthGroups(low: range.low, totalDays: range.totalDays, dayWidth: dayWidth) {
             let label = Text(month.label).font(Theme.caption.weight(.semibold)).foregroundStyle(Color(.foreground))
             context.draw(label, at: CGPoint(x: month.left + 8, y: 12), anchor: .leading)
@@ -222,49 +223,7 @@ struct GanttChart: View {
         context.fill(marker, with: .color(Color(.primary).opacity(0.7)))
     }
 
-    /// Bars scrolled out of view keep a label at the edge they are past, the later ones with their start day; a tap
-    /// opens the task. `followsRows`: the rows scroll with the view (iOS), so labels move up and down with them.
-    private func edgeLabels(followsRows: Bool) -> some View {
-        let shown = Array(placements.enumerated())
-        return ZStack(alignment: .topLeading) {
-            ForEach(shown, id: \.element.taskLocalId) { index, place in
-                let rowY = Layout.header + Layout.barTop(index) - (followsRows ? viewport.minY : 0)
-                if viewport.width > 0, rowY >= (followsRows ? 0 : Layout.header - 4) {
-                    if place.left + place.width < viewport.minX {
-                        edgeLabel("\u{2039} \(nodes[index].title)", id: place.taskLocalId, leading: true)
-                            .offset(y: rowY)
-                    } else if place.left > viewport.maxX {
-                        let starts = DueDates.label(GanttTree.iso(fromDay: place.resolved.start), now: Date())
-                        edgeLabel("\(nodes[index].title) \u{00B7} \(starts) \u{203A}", id: place.taskLocalId, leading: false)
-                            .offset(x: viewport.width, y: rowY)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .clipped()
-    }
-
-    private func edgeLabel(_ text: String, id: String, leading: Bool) -> some View {
-        Button { open(id) } label: {
-            Text(text)
-                .font(Theme.caption)
-                .foregroundStyle(Color(.mutedForeground))
-                .lineLimit(1)
-                .padding(.horizontal, 9)
-                .frame(height: Layout.bar - 4)
-                .background(Color(.muted), in: UnevenRoundedRectangle(
-                    topLeadingRadius: leading ? 0 : Theme.controlRadius, bottomLeadingRadius: leading ? 0 : Theme.controlRadius,
-                    bottomTrailingRadius: leading ? Theme.controlRadius : 0, topTrailingRadius: leading ? Theme.controlRadius : 0
-                ))
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
-        .alignmentGuide(.leading) { leading ? 0 : $0.width }
-        .padding(.top, 2)
-    }
-
-    private func drawArrows(_ context: inout GraphicsContext) {
+    private func drawArrows(_ context: inout GraphicsContext, placements: [GanttPlacement]) {
         let rows = Dictionary(
             placements.enumerated().map { ($0.element.taskLocalId, ($0.element, $0.offset)) }, uniquingKeysWith: { first, _ in first }
         )
@@ -285,19 +244,6 @@ struct GanttChart: View {
             path.addLine(to: CGPoint(x: endPoint.x - 6, y: endPoint.y + 4))
             let style = StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round)
             context.stroke(path, with: .color(Color(.mutedForeground)), style: style)
-        }
-    }
-}
-
-extension GanttChart {
-    /// Saves a bar's new dates; false (with the error shown) when that failed, and the bar goes back.
-    private func setDates(_ taskLocalId: String, start: Int, end: Int) -> Bool {
-        do {
-            try undo.setGanttDates(services, taskLocalId: taskLocalId, start: start, end: end)
-            return true
-        } catch {
-            failure = ErrorMessage.text(for: error)
-            return false
         }
     }
 }

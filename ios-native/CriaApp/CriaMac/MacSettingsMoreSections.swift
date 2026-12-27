@@ -6,7 +6,7 @@ import SwiftUI
 /// rows save through `SettingsModel`; the rest are device or account preferences in `PreferencesModel`.
 struct MacGeneralMoreSections: View {
     let model: SettingsModel
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     let projects: [ProjectRecord]
     let serverEditable: Bool
 
@@ -100,7 +100,7 @@ struct MacGeneralMoreSections: View {
 struct MacNotificationsMoreSections: View {
     let services: AppServices
     let model: SettingsModel
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     /// Whether local notifications are on and allowed (from `MacNotificationsPane`).
     let notificationsOn: Bool
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false

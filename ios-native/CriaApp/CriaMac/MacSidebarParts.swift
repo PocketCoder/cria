@@ -13,7 +13,7 @@ struct MacSidebarHeader: View {
     var body: some View {
         HStack(spacing: 4) {
             Button {
-                withAnimation(.snappy(duration: 0.2)) { isExpanded.toggle() }
+                withMotion(.snappy(duration: 0.2)) { isExpanded.toggle() }
             } label: {
                 HStack(spacing: 4) {
                     Text(title)

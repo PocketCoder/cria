@@ -1,0 +1,45 @@
+name: Screenshots
+
+# Marketing screenshots for a milestone release: a tag of the form vX.N.0, never a patch or a prerelease.
+# Kept apart from release.yml so a failed picture can never hold up a release. The PNGs are the run's artifacts:
+# screenshots-ios (6.9-inch iPhone) and screenshots-mac. The scenes and their order are in scripts/screenshots.sh.
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.0'
+    # Also on dev, but only when the capture itself changes, to prove it still works before a release needs it.
+    branches: [dev]
+    paths:
+      - .github/workflows/screenshots.yml
+      - scripts/screenshots.sh
+      - scripts/virtual-display.m
+      - ios-native/CriaApp/CriaApp/Marketing/**
+      - ios-native/CriaApp/CriaMac/MarketingStage.swift
+      - ios-native/CriaKit/Sources/CriaKit/Demo/**
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Capture (${{ matrix.platform }})
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, mac]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/apple-setup
+      - name: Take the screenshots
+        run: scripts/screenshots.sh ${{ matrix.platform }} out
+      # Also after a failure: the scenes taken before it help to see what went wrong.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots-${{ matrix.platform }}
+          path: out/${{ matrix.platform }}
+          if-no-files-found: error
+          retention-days: 90

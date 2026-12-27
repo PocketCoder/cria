@@ -52,7 +52,7 @@ struct ShoppingPhotoSheet: View {
                     }
                 }
                 .padding(16)
-                .animation(.snappy(duration: 0.36), value: items.isEmpty)
+                .motion(.snappy(duration: 0.36), value: items.isEmpty)
             }
             .background(Color(.grouped))
             .navigationTitle("List from photo")

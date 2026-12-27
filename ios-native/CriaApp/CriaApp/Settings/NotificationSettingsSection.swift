@@ -12,7 +12,7 @@ struct NotificationSettingsSection: View {
     let model: SettingsModel
     /// Closes the Settings sheet (used when a notification opens a task).
     let onClose: () -> Void
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     @State private var status = UNAuthorizationStatus.notDetermined
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no user of its own: no activity inbox or email settings, as on desktop.

@@ -43,12 +43,30 @@ final class AppModel {
     #endif
 
     init() {
-        let core = HTTPCore()
+        let (core, credentials) = Self.makeNetwork()
         self.core = core
-        let session = AuthSession(core: core, resolver: .shared)
+        let session = AuthSession(store: credentials, core: core, resolver: .shared)
         self.session = session
         self.api = ApiClient(session: session, core: core, resolver: .shared)
         self.loginService = LoginService(core: core, resolver: .shared)
+    }
+
+    /// The real network and Keychain, or the demo server in a Debug build launched for a marketing screenshot.
+    private static func makeNetwork() -> (HTTPCore, CredentialStore) {
+        #if DEBUG
+        if let capture = MarketingCapture.current {
+            capture.prepare()
+            return (capture.makeCore(), capture.makeCredentialStore())
+        }
+        #endif
+        return (HTTPCore(), CredentialStore())
+    }
+
+    private static func dataDirectory() -> URL {
+        #if DEBUG
+        if let capture = MarketingCapture.current { return capture.dataDirectory }
+        #endif
+        return CriaPaths.dataDirectory()
     }
 
     func start() async {
@@ -175,7 +193,7 @@ final class AppModel {
     private func wipeLocalFiles() async {
         try? await Task.sleep(nanoseconds: 600_000_000)
         do {
-            try LocalDataWipe.wipe(root: CriaPaths.dataDirectory())
+            try LocalDataWipe.wipe(root: Self.dataDirectory())
             LocalDataWipe.forgetAccount()
             CommentDrafts.shared.reload()
             wipeError = nil
@@ -213,7 +231,7 @@ final class AppModel {
         isStartingServices = true
         defer { isStartingServices = false }
         do {
-            let root = CriaPaths.dataDirectory()
+            let root = Self.dataDirectory()
             launchLog.info("services: opening database")
             guard let database = try openDatabase(root: root, for: AccountIdentity(credentials)) else { return }
             // Only once the data is known to be this account's: the widget and extensions write to it on this flag. A
@@ -229,7 +247,12 @@ final class AppModel {
             services = built
             startupError = nil
             launchLog.info("services: ready")
-            Task { await built.start() }
+            Task {
+                await built.start()
+                #if DEBUG
+                await MarketingCapture.current?.show(in: self, services: built)
+                #endif
+            }
             if credentials.account == nil, credentials.authMethod != .linkShare {
                 Task { await recordOwner(credentials, services: built) }
             }
@@ -238,7 +261,9 @@ final class AppModel {
             startupError = ErrorMessage.text(for: error)
         }
     }
+}
 
+extension AppModel {
     /// A sign-in stored by an older version does not say whose it is. Asked once per launch, so that a later sign-in can
     /// tell whether the data is its own.
     private func recordOwner(_ credentials: Credentials, services built: AppServices) async {
@@ -278,7 +303,7 @@ final class AppModel {
     func resolveAccountChange(keepChanges: Bool) async {
         guard accountChange != nil, case .authenticated(let credentials) = status else { return }
         do {
-            let root = CriaPaths.dataDirectory()
+            let root = Self.dataDirectory()
             if keepChanges {
                 let database = try CriaDatabase.open(at: CriaPaths.databaseURL(root: root))
                 try CriaStore(database: database).claim(for: AccountIdentity(credentials))

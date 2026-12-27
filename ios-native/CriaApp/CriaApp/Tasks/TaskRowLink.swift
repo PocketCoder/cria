@@ -71,7 +71,8 @@ struct TaskRowLink: View {
         ))
         #endif
         .modifier(SaveBeforeLeaving(save: commitCompletion))
-        .saveFailureAlert($failure)
+        .errorHaptic(failure)
+        .failureAlert(message: $failure)
     }
 
     private var openableRow: some View {
@@ -93,7 +94,7 @@ struct TaskRowLink: View {
         }
         .accessibilityActions {
             // Swipe actions reach VoiceOver on their own; these are the context-menu-only ones.
-            Button("Due tomorrow") { dueTomorrow() }
+            Button("Deadline tomorrow") { dueTomorrow() }
             ForEach(DeferPreset.allCases, id: \.self) { preset in
                 Button("Defer: \(preset.title)") { deferTask(preset) }
             }
@@ -122,7 +123,7 @@ struct TaskRowLink: View {
                     toggle()
                 }
             } else {
-                openButton { id in withAnimation(.snappy(duration: 0.25)) { inline.toggle(id) } }
+                openButton { id in withMotion(.snappy(duration: 0.25)) { inline.toggle(id) } }
                     #if os(macOS)
                     .simultaneousGesture(TapGesture(count: 2).onEnded { startRename() })
                     #endif
@@ -184,8 +185,8 @@ struct TaskRowLink: View {
     @ViewBuilder private var iosMenuItems: some View {
         Button(item.task.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") { toggleWithHaptic() }
         Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
-        Button("Due tomorrow", systemImage: "sunrise") { dueTomorrow() }
-        Button("Schedule…", systemImage: "calendar") { scheduling = true }
+        Button("Deadline tomorrow", systemImage: "sunrise") { dueTomorrow() }
+        Button("Deadline…", systemImage: "flag") { scheduling = true }
         Menu("Defer", systemImage: "clock.arrow.circlepath") {
             ForEach(DeferPreset.allCases, id: \.self) { preset in
                 Button(preset.title) { deferTask(preset) }
@@ -219,7 +220,7 @@ struct TaskRowLink: View {
             Button(item.task.done ? "Mark not done" : "Complete", systemImage: "checkmark") { toggleWithHaptic() }
                 .tint(Color(.meadow500))
         case .schedule:
-            Button("Schedule", systemImage: "calendar") { scheduling = true }
+            Button("Deadline", systemImage: "flag") { scheduling = true }
                 .tint(Color(.sky500))
         case .star:
             Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }

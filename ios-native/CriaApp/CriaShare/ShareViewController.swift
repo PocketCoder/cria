@@ -60,11 +60,12 @@ final class ShareViewController: UIViewController {
     private func finish(_ message: String, success: Bool) {
         label.text = message
         Task {
-            try? await Task.sleep(for: .milliseconds(success ? 600 : 1_800))
+            // Long enough to read the message.
+            try? await Task.sleep(for: .seconds(success ? 0.6 : 1.8))
             if success {
-                self.extensionContext?.completeRequest(returningItems: nil)
+                extensionContext?.completeRequest(returningItems: nil)
             } else {
-                self.extensionContext?.cancelRequest(withError: NSError(domain: "io.cria.share", code: 1))
+                extensionContext?.cancelRequest(withError: NSError(domain: "io.cria.share", code: 1))
             }
         }
     }

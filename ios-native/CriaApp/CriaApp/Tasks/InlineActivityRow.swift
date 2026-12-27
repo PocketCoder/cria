@@ -29,6 +29,7 @@ struct InlineActivityRow: View {
             if counts.value.files > 0 {
                 Button(action: onAllDetails) {
                     CriaChip(text: Self.count(counts.value.files, "file"), systemImage: "paperclip", tint: Color(.mutedForeground))
+                        .touchExpanded(vertical: 9)
                 }
                 .accessibilityHint("Opens all details")
             }
@@ -37,6 +38,7 @@ struct InlineActivityRow: View {
                     CriaChip(
                         text: Self.count(counts.value.comments, "comment"), systemImage: "bubble.left", tint: Color(.mutedForeground)
                     )
+                    .touchExpanded(vertical: 9)
                 }
                 .accessibilityHint("Opens all details")
             }

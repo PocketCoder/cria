@@ -78,11 +78,7 @@ struct TodayEmptyView: View {
                 PullForwardSheet(items: data.upcoming) { ids in pull(ids) }
             }
             .errorHaptic(failure)
-            .alert("Could not move", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert("Could not move", message: $failure)
         }
         if !data.suggestions.isEmpty {
             Section {
@@ -123,7 +119,7 @@ struct TodayEmptyView: View {
     }
 
     private func detail(_ item: TaskListItem) -> String {
-        let when = item.task.dueDate.map { "due \(DueDates.label($0, now: Date(), display: dateDisplay))" } ?? "no due date"
+        let when = item.task.dueDate.map { "due \(DueDates.label($0, now: Date(), display: dateDisplay))" } ?? "no deadline"
         return [item.projectTitle, when].compactMap { $0 }.joined(separator: " · ")
     }
 

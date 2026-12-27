@@ -69,7 +69,8 @@ struct EditorHost: View {
             }
             .fullScreenCover(item: $viewingImage) { ImageViewer(item: $0, services: services) }
             .onAppear { configureController() }
-            .saveFailureAlert($failure)
+            .errorHaptic(failure)
+            .failureAlert(message: $failure)
     }
 
     @ViewBuilder private var editor: some View {
@@ -231,7 +232,8 @@ struct DescriptionEditorView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { failure = save() }
             }
-            .saveFailureAlert($failure)
+            .errorHaptic(failure)
+            .failureAlert(message: $failure)
     }
 
     private static func html(_ document: RichDocument) -> String {
@@ -286,7 +288,8 @@ struct CommentComposerSheet: View {
                 .confirmationDialog("Discard this comment?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
                     Button("Discard", role: .destructive) { dismiss() }
                 }
-                .saveFailureAlert($failure)
+                .errorHaptic(failure)
+                .failureAlert(message: $failure)
         }
         // A swipe-down would throw the draft away without asking; Cancel asks.
         .interactiveDismissDisabled(true)

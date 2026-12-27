@@ -82,7 +82,7 @@ extension QuickAddSheet {
     /// Adds the typed task to the list and clears the form for the next one.
     func queueCurrent() {
         guard canSubmit, let item = buildItem() else { return }
-        withAnimation(.snappy) { queue.append(QueuedQuickAdd(item: item)) }
+        withMotion(.snappy) { queue.append(QueuedQuickAdd(item: item)) }
         startNext(added: nil)
     }
 
@@ -156,7 +156,7 @@ extension QuickAddSheet {
                 Text(title).font(Theme.rowSubtitle).lineLimit(1)
                 Spacer(minLength: 4)
                 Button {
-                    withAnimation(.snappy) { _ = subtasks.remove(at: index) }
+                    withMotion(.snappy) { _ = subtasks.remove(at: index) }
                 } label: {
                     Image(systemName: "xmark").frame(width: 28, height: 28)
                 }
@@ -203,7 +203,7 @@ extension QuickAddSheet {
             focusTitle()
             return
         }
-        withAnimation(.snappy) { subtasks.append(title) }
+        withMotion(.snappy) { subtasks.append(title) }
         subtaskLine = ""
         // Return ends editing; take the focus back for the next subtask.
         Task { @MainActor in focused = .subtask }
@@ -225,7 +225,7 @@ struct QuickAddQueueList: View {
             HStack {
                 Text("\(queue.count) to add").font(Theme.caption).foregroundStyle(Color(.mutedForeground))
                 Spacer()
-                Button("Clear", role: .destructive) { withAnimation(.snappy) { queue = [] } }
+                Button("Clear", role: .destructive) { withMotion(.snappy) { queue = [] } }
                     .font(Theme.caption)
                     .buttonStyle(.borderless)
                     .macPointer()
@@ -269,7 +269,7 @@ struct QuickAddQueueList: View {
             }
             Spacer(minLength: 4)
             Button {
-                withAnimation(.snappy) { _ = queue.remove(at: index) }
+                withMotion(.snappy) { _ = queue.remove(at: index) }
             } label: {
                 Image(systemName: "xmark").frame(width: 28, height: 28)
             }

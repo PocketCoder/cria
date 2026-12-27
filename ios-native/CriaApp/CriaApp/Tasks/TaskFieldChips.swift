@@ -19,7 +19,7 @@ enum TaskFieldKind: String, CaseIterable, Hashable {
     var systemImage: String {
         switch self {
         case .dates: "flag"
-        case .priority: "flag"
+        case .priority: TaskSymbol.priority
         case .labels: "tag"
         case .assignee: "person.2"
         case .reminder: "bell"

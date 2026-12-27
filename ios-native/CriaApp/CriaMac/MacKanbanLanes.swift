@@ -19,7 +19,7 @@ struct MacKanbanLanes: View {
     let onMove: (String, KanbanColumn) -> Void
     @Environment(\.taskOpener) private var openTask
     @Environment(UndoCenter.self) private var undo: UndoCenter?
-    @Environment(\.macSidebarActions) private var sheets
+    @State private var failure: String?
 
     var body: some View {
         ScrollView([.horizontal, .vertical]) {
@@ -40,6 +40,18 @@ struct MacKanbanLanes: View {
             .padding(16)
         }
         .scrollIndicators(Theme.horizontalScrollIndicators)
+        .failureAlert(message: $failure)
+    }
+
+    /// False when the change was refused (the alert says why).
+    private func toggleDone(_ task: TaskRecord) -> Bool {
+        do {
+            try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+            return true
+        } catch {
+            failure = ErrorMessage.text(for: error)
+            return false
+        }
     }
 
     private func row(_ lane: KanbanLane) -> some View {
@@ -88,14 +100,6 @@ struct MacKanbanLanes: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(MacTheme.label2)
                 .padding(.top, 8)
-        }
-    }
-
-    private func toggleDone(_ parent: TaskRecord) {
-        do {
-            try undo.updateTask(services, localId: parent.localId, patch: TaskPatch(done: !parent.done))
-        } catch {
-            sheets?.fail("Could not save", error)
         }
     }
 

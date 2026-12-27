@@ -67,7 +67,7 @@ extension TaskDetailView {
         return TaskAddChips(
             task: task, missing: presence(task).missing, apply: { _ = apply($0) }, onPickDate: { editingDate = $0 },
             onEditLabels: { showLabels = true }, onAssign: { state.assigning = true },
-            onReveal: { kind in withAnimation(.snappy) { _ = revealed.insert(kind) } }
+            onReveal: { kind in withMotion(.snappy) { _ = revealed.insert(kind) } }
         )
     }
 
@@ -96,7 +96,7 @@ extension TaskDetailView {
             ForEach(TableCells.priorityNames.indices, id: \.self) { Text(TableCells.priorityNames[$0]).tag($0) }
         } label: {
             Label { Text("Priority") } icon: {
-                Image(systemName: "flag")
+                Image(systemName: TaskSymbol.priority)
                     .foregroundStyle(ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground))
             }
         }

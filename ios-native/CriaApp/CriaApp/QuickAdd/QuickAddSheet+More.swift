@@ -42,7 +42,7 @@ extension QuickAddSheet {
             Picker(selection: priorityPick) {
                 ForEach(0...5, id: \.self) { Text($0 == 0 ? "No priority" : "Priority \($0)").tag($0) }
             } label: {
-                Label("Priority", systemImage: "flag")
+                Label("Priority", systemImage: TaskSymbol.priority)
             }
             .pickerStyle(.menu)
         case .reminders:

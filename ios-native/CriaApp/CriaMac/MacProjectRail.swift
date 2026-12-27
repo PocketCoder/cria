@@ -46,7 +46,7 @@ struct MacProjectRailHost: ViewModifier {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .animation(.smooth, value: showsRail)
+        .motion(.smooth, value: showsRail)
         .onReceive(NotificationCenter.default.publisher(for: .criaProjectInfoCommand)) { _ in showInfo.toggle() }
         // A filter left on with the rail hidden would hide tasks with nothing on screen to say why.
         .onChange(of: showInfo) { _, shown in if !shown { labelFilter = nil } }
@@ -279,7 +279,7 @@ private struct MacRailProgress: View {
                     .trim(from: 0, to: fraction)
                     .stroke(Color(.primary), style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.smooth(duration: 0.4), value: fraction)
+                    .motion(.smooth(duration: 0.4), value: fraction)
             }
             .frame(width: 44, height: 44)
             .accessibilityHidden(true)

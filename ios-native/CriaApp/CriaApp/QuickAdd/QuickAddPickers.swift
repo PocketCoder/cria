@@ -12,7 +12,7 @@ enum QuickAddPickerSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// The When chip (design v2): the day to start, a marigold star, as on the open task card. Sets the start date.
+/// The When chip (design v2): the day to start, a marigold calendar, as on the open task card. Sets the start date.
 struct QuickAddWhenChip: View {
     let whenISO: String
     var showsLabel = true
@@ -23,7 +23,7 @@ struct QuickAddWhenChip: View {
         Button(action: onTap) {
             CriaChip(
                 text: whenISO.isEmpty ? (showsLabel ? "When" : "") : DueDates.label(whenISO, now: Date(), display: dateDisplay),
-                systemImage: "star", tint: whenISO.isEmpty ? Color(.mutedForeground) : Color(.warningText)
+                systemImage: TaskSymbol.when, tint: whenISO.isEmpty ? Color(.mutedForeground) : Color(.warningText)
             )
         }
         .buttonStyle(.plain)
@@ -78,7 +78,7 @@ struct QuickAddReminderMenu: View {
 
     private var presets: [(title: String, reminder: QuickAddReminder)] {
         [
-            ("At due time", .beforeDue(seconds: 0)), ("1 hour before", .beforeDue(seconds: 3_600)),
+            ("At the deadline", .beforeDue(seconds: 0)), ("1 hour before", .beforeDue(seconds: 3_600)),
             ("Day before, \(Self.time(preferences.custom.dayReminderMinute, display: dateDisplay))", .daysBeforeDue(days: 1, minute: nil))
         ]
     }
@@ -121,7 +121,7 @@ struct QuickAddReminderMenu: View {
         }
         switch only {
         case .beforeDue(let seconds):
-            return seconds == 0 ? "At due time" : "\(ReminderText.span(seconds: seconds)) before"
+            return seconds == 0 ? "At the deadline" : "\(ReminderText.span(seconds: seconds)) before"
         case .atTime(let iso):
             guard let date = DueDates.parse(iso) else { return "Remind" }
             return DueDates.fullLabel(date, display: dateDisplay)

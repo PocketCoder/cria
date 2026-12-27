@@ -97,9 +97,9 @@ public struct QuickAddDefaults: Equatable, Sendable {
         Array(Set(presetPeriods + held)).sorted(by: >)
     }
 
-    /// "At due time", "30 minutes before", "2 days before", "1 hour after".
+    /// "At the deadline", "30 minutes before", "2 days before", "1 hour after".
     public static func title(forPeriod period: Int) -> String {
-        guard period != 0 else { return "At due time" }
+        guard period != 0 else { return "At the deadline" }
         let seconds = abs(period)
         let units: [(size: Int, name: String)] = [(604_800, "week"), (86_400, "day"), (3_600, "hour"), (60, "minute")]
         let unit = units.first { seconds % $0.size == 0 } ?? (size: 60, name: "minute")
