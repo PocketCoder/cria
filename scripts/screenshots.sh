@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PLATFORM="${1:-}"
-OUT="${2:-marketing}/$PLATFORM"
+OUT="${2:-screenshots}/$PLATFORM"
 DEVICE="${DEVICE:-iPhone 17 Pro Max}"
 WORK="$(mktemp -d)"
 APP_PID=""

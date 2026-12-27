@@ -19,7 +19,7 @@ cd ios-native/CriaApp && xcodegen generate     # regenerate CriaApp.xcodeproj fr
 cd ios-native/CriaKit && swift test            # CriaKit unit tests
 cd ios-native && swiftlint lint --strict       # what CI runs
 scripts/bump.sh <patch|minor|major|X.Y.Z>      # bump VERSION
-scripts/screenshots.sh <ios|mac>               # marketing screenshots, into marketing/ (needs a Mac)
+scripts/screenshots.sh <ios|mac>               # marketing screenshots, into screenshots/ (needs a Mac)
 ```
 
 App builds need Xcode on a Mac (see `ios-native/README.md`). **Always** run `swift test` and `swiftlint lint --strict`
@@ -207,7 +207,8 @@ A milestone tag (`vX.N.0` only, not a patch or a prerelease) also runs `.github/
 marketing screenshots of the iPhone and Mac apps to its own run, apart from the release so it can never block one.
 `scripts/screenshots.sh <ios|mac>` lists the scenes. A Debug build started with `-MarketingCapture <scene>`
 (`CriaApp/Marketing/MarketingCapture.swift`) runs on `DemoServer` (`CriaKit/Demo/`), which answers the app's requests
-from invented data. Keep all of it inside `#if DEBUG`, and add new demo content there when a screen needs it.
+from invented data. The copies in `screenshots/` are used by the README and the SideStore source (`ci.yml`); refresh them
+by committing a run's artifacts. Keep all of it inside `#if DEBUG`, and add new demo content there when a screen needs it.
 
 Versioning is plain `0.x.y`; minor per milestone, patch for fixes.
 
