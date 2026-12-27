@@ -91,7 +91,8 @@ capture_mac() {
   shoot() { # file scene appearance
     local ready="$WORK/$1.ready"
     "$WORK/dd/Build/Products/Debug/Cria.app/Contents/MacOS/Cria" -MarketingCapture "$2" -MarketingReadyFile "$ready" \
-      -MarketingAppearance "$3" -AppleLanguages "(en-GB)" -AppleLocale en_GB >"$WORK/$1.log" 2>&1 &
+      -MarketingAppearance "$3" -AppleLanguages "(en-GB)" -AppleLocale en_GB -AppleShowScrollBars WhenScrolling \
+      >"$WORK/$1.log" 2>&1 &
     APP_PID=$!
     wait_ready "$ready" "$1" || { tail -20 "$WORK/$1.log" >&2; return 1; }
     # The whole virtual screen, 2880 by 1800 pixels.
