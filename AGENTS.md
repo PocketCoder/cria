@@ -26,7 +26,7 @@ before declaring a change done where you can; macOS CI is the gate for the app t
 
 ## Current state
 
-Version `0.15.0`, in [`VERSION`](VERSION), the only version source: CI reads it for the nightly and release builds.
+The version is in [`VERSION`](VERSION), the only version source: CI reads it for the nightly and release builds.
 Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMAINING.md](REMAINING.md).
 
 **Known gaps / deferred:**
@@ -35,7 +35,7 @@ Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMA
   `notification.created` and pro-licence `timer.*`, with no task, project,
   label or comment events, so true live sync isn't possible upstream.
 - **Mac stable channel:** tag releases ship "Cria" (`io.cria.app`, Sparkle feed `appcast.xml` on gh-pages), self-signed
-  and not notarised. The same release writes `update.json`, which hands installed Tauri builds the native app.
+  and not notarised.
 
 ## Native Swift iOS app (`ios-native/`)
 
@@ -89,6 +89,9 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
 - **Updates and quick add:** Sparkle is wired with the EdDSA public key set in `project.yml`
   (`CRIA_SPARKLE_PUBLIC_KEY`; the private half is the `SPARKLE_PRIVATE_KEY` Actions secret); `MacUpdater` only starts
   with a key. The global hotkey opens a floating quick-add panel (`QuickAddPanel.swift`), not the main window.
+- **Quitting:** `MacAppDelegate.applicationShouldTerminate` ends the edit in every window, so an editor that saves when it
+  loses the keyboard is saved on ⌘Q and on a Sparkle relaunch. One that does not must save on
+  `NSApplication.willTerminateNotification`.
 - **Mac shell:** `MacShellView` (three columns), `MacActions` (selection, menus, palette), `MacCommands`, `MacKeyboard`
   (`g`-sequences, task keys). Shared task rows select into the detail column through the `\.taskOpener` environment
   value; `TaskDetailView` carries out menu and key commands posted as `TaskCommand` notifications. Reminder and
@@ -97,12 +100,15 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
   crash (`IRGenRequest`, `report_fatal_error`) names the file in "While evaluating request"; rewrite the construct
   (a `Binding(get:set:)` in `MacSettingsView` did it once).
 - **CI layout:** one workflow, [ci.yml](.github/workflows/ci.yml). A `changes` job (path filters) decides which jobs run:
-  `kit` (SwiftLint plus CriaKit tests), `ios` and `mac`; a change to `VERSION` rebuilds both apps.
+  `kit` (SwiftLint plus CriaKit tests), `ios` and `mac`; a change to `VERSION` rebuilds both apps. The filters are in
+  `.github/path-filters.yml`. On `dev` each app is compared with the commit it was last published from (the tags
+  `nightly-ios` and `nightly-mac`, moved by `publish`; delete one to force that app's build).
   A push to `dev` makes `ios` and `mac` build the real thing (unsigned `.ipa`; signed, packaged, launch-checked
   `Cria (Nightly)` DMG and zip, with the update zip signed for Sparkle) and the single `publish` job then writes the
   rolling `nightly` release, `nightly-appcast.xml` (Sparkle) and `sidestore.json`.
   A Mac-only change does not rebuild the `.ipa`, and the other way round. Shared setup lives in
-  `.github/actions/apple-setup`. Tag releases are `release.yml`; `schema-drift.yml` and `pr-label.yml` are separate.
+  `.github/actions/apple-setup`. Tag releases are `release.yml`; `pr-label.yml` is separate. Actions are pinned by commit
+  SHA with the version in a comment, which Dependabot updates.
 
 ## Sync rules
 
@@ -121,7 +127,12 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
 - Every syncable table has `updated_at`, `synced_at`, `last_synced`, `dirty`, `deleted`. `last_synced` (a JSON
   snapshot) feeds conflict detection.
 - The outbox drains FIFO with exponential backoff; ops that keep failing go to the dead-letter table, shown in the
-  Outbox screen.
+  Outbox screen. An update held by an open conflict (and later ops on the same item) is stepped over, not waited for.
+- A row with an unresolved conflict stays `dirty` until the user chooses: never clear it, that loses their side.
+- Creates go through `recoverCreate` (`Sync/CreateRecovery.swift`), which looks for the item on the server when an earlier
+  attempt got no answer. A new create executor must too, or a lost reply makes a duplicate.
+- The database belongs to one account (`account_owner`, `Account/AccountOwner.swift`). `AppModel` checks it at sign-in and
+  sets `SignedInFlag` only afterwards; unsent changes of another account are never sent, the user is asked.
 
 ## Vikunja server behaviour
 
@@ -198,7 +209,8 @@ no personal info); otherwise they fall back to ad-hoc.
 2. Merge `dev` into `main` and push `main`.
 3. On `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`. The `v*` tag triggers `.github/workflows/release.yml`, which
    checks `VERSION` against the tag, builds the unsigned iOS `.ipa` and the Mac app, creates the GitHub Release and,
-   for a tag without a `-` suffix, writes `appcast.xml` and `update.json` on gh-pages.
+   for the highest version without a `-` suffix, writes `appcast.xml` on gh-pages (releasing an older tag again leaves
+   the feed alone, or Sparkle would downgrade everyone).
    **Push tags standalone** (`git push origin vX.Y.Z` only): GitHub can drop the tag event when branch and tag refs
    are pushed together.
 
