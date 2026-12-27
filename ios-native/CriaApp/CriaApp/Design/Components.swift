@@ -131,7 +131,7 @@ struct PriorityCheck: View {
                 if isDone {
                     Image(systemName: "checkmark")
                         .font(.system(size: ring * 0.5, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(priority > 0 ? Color(.priorityForeground) : Color(.background))
                         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale.combined(with: .opacity))
                 }
             }

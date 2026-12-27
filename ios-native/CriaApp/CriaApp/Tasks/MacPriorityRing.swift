@@ -15,6 +15,7 @@ struct MacPriorityRing: View {
     @Environment(\.playsCompletionSound) private var playsSound
     @Environment(\.preferences) private var preferences
 
+    private var tickColor: Color { priority > 0 ? Color(.priorityForeground) : .white }
     private var color: Color { ThemeToken.priority(priority).map { Color($0) } ?? MacTheme.label3 }
 
     var body: some View {
@@ -43,10 +44,10 @@ struct MacPriorityRing: View {
             Circle().strokeBorder(color, lineWidth: 1.5)
             // Always there, so the keyframes see the tap's trigger and draw the tick in.
             Color.clear
-                .keyframeAnimator(initialValue: 1.0, trigger: burst) { [tick = size * 0.62] _, progress in
+                .keyframeAnimator(initialValue: 1.0, trigger: burst) { [tick = size * 0.62, tint = tickColor] _, progress in
                     Self.tickPath(tick)
                         .trim(from: 0, to: SpringSmooth.value(progress))
-                        .stroke(.white, style: StrokeStyle(lineWidth: tick * 3.6 / 24, lineCap: .round, lineJoin: .round))
+                        .stroke(tint, style: StrokeStyle(lineWidth: tick * 3.6 / 24, lineCap: .round, lineJoin: .round))
                 } keyframes: { _ in
                     MoveKeyframe(0)
                     LinearKeyframe(0, duration: 0.08)

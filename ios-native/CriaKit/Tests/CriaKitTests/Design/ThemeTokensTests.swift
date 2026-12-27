@@ -49,6 +49,49 @@ final class ThemeTokensTests: XCTestCase {
         }
     }
 
+    private static let priorities: [ThemeToken] = [
+        .priorityLow, .priorityMedium, .priorityHigh, .priorityUrgent, .priorityCritical
+    ]
+    private static let texts: [ThemeToken] = [.mutedForeground, .successText, .warningText, .infoText]
+    private static let surfaces: [ThemeToken] = [.background, .cell, .grouped]
+
+    /// WCAG contrast ratio.
+    private func contrast(_ first: ColorSpec, _ second: ColorSpec) -> Double {
+        func luminance(_ spec: ColorSpec) -> Double {
+            let rgb = spec.rgb
+            let linear = [rgb.red, rgb.green, rgb.blue].map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+        }
+        let pair = [luminance(first), luminance(second)].sorted()
+        return (pair[1] + 0.05) / (pair[0] + 0.05)
+    }
+
+    /// Graphics need 3:1 and text 4.5:1; with Increase Contrast on, 4.5:1 and 7:1.
+    func testContrastOnEverySurface() {
+        for highContrast in [false, true] {
+            for isDark in [false, true] {
+                func spec(_ token: ThemeToken) -> ColorSpec { token.spec(isDark: isDark, highContrast: highContrast) }
+                let mode = "dark \(isDark), high contrast \(highContrast)"
+                for surface in Self.surfaces {
+                    for token in Self.priorities {
+                        let ratio = contrast(spec(token), spec(surface))
+                        XCTAssertGreaterThanOrEqual(ratio, highContrast ? 4.5 : 3, "\(token) on \(surface), \(mode)")
+                    }
+                    for token in Self.texts {
+                        let ratio = contrast(spec(token), spec(surface))
+                        XCTAssertGreaterThanOrEqual(ratio, highContrast ? 7 : 4.5, "\(token) on \(surface), \(mode)")
+                    }
+                }
+                for token in Self.priorities {
+                    XCTAssertGreaterThanOrEqual(contrast(spec(.priorityForeground), spec(token)), 3, "tick on \(token), \(mode)")
+                }
+                if highContrast {
+                    XCTAssertGreaterThanOrEqual(contrast(spec(.border), spec(.background)), 3, "border, \(mode)")
+                }
+            }
+        }
+    }
+
     func testPriorityScale() {
         XCTAssertNil(ThemeToken.priority(0))
         XCTAssertEqual(ThemeToken.priority(1), .priorityLow)

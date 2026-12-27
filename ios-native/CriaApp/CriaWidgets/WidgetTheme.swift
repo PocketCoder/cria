@@ -10,16 +10,22 @@ import AppKit
 /// of the system's. The app's `Color(ThemeToken)` is not in this target, so this builds the same light and dark pair.
 enum WidgetTheme {
     static func color(_ token: ThemeToken) -> Color {
-        let pair = token.pair
         #if canImport(UIKit)
         return Color(uiColor: UIColor { traits in
-            let rgb = (traits.userInterfaceStyle == .dark ? pair.dark : pair.light).rgb
+            let rgb = token.spec(
+                isDark: traits.userInterfaceStyle == .dark, highContrast: traits.accessibilityContrast == .high
+            ).rgb
             return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         })
         #else
         return Color(nsColor: NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let rgb = (isDark ? pair.dark : pair.light).rgb
+            let match = appearance.bestMatch(from: [
+                .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua
+            ])
+            let rgb = token.spec(
+                isDark: match == .darkAqua || match == .accessibilityHighContrastDarkAqua,
+                highContrast: match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
+            ).rgb
             return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         })
         #endif
