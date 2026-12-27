@@ -16,10 +16,11 @@ extension CriaStore {
 
     /// Clears `dirty` and `deleted` on synced rows with nothing in the outbox or the dead-letter table: a discarded
     /// op, or an edit whose push cleared the flag only conditionally. A dead-lettered row is left alone, so the
-    /// failed local edit stays on screen until the user retries or discards it. A pull leaves a dirty row alone and
-    /// never brings back a deleted one, so an orphaned row stopped taking the server's changes for good. Afterwards
-    /// the next pull overwrites it and the reconcile removes it if the server no longer has it. A task hidden by a
-    /// project delete still queued or dead-lettered stays hidden. Returns the number of rows freed.
+    /// failed local edit stays on screen until the user retries or discards it. So is one with an unresolved conflict:
+    /// its op is gone, but the edit must survive until the user has merged the two versions. A pull leaves a dirty row
+    /// alone and never brings back a deleted one, so an orphaned row stopped taking the server's changes for good.
+    /// Afterwards the next pull overwrites it and the reconcile removes it if the server no longer has it. A task hidden
+    /// by a project delete still queued or dead-lettered stays hidden. Returns the number of rows freed.
     @discardableResult
     public func healOrphanedSyncFlags() throws -> Int {
         try database.writer.write { connection in
@@ -33,14 +34,18 @@ extension CriaStore {
                                       AND o.entity_local_id = tasks.project_local_id)
                    AND NOT EXISTS (SELECT 1 FROM outbox_dead_letter d WHERE d.entity_type = 'project' AND d.op = 'delete'
                                       AND d.entity_local_id = tasks.project_local_id)
+                   AND NOT EXISTS (SELECT 1 FROM conflicts c WHERE c.entity_type = 'task' AND c.resolved_at IS NULL
+                                      AND c.entity_local_id = tasks.local_id)
                 """)
             healed += connection.changesCount
-            for table in ["projects", "labels"] {
+            for (table, entity) in [("projects", OutboxEntity.project), ("labels", .label)] {
                 try connection.execute(sql: """
                     UPDATE \(table) SET dirty = 0, deleted = 0
                      WHERE (dirty = 1 OR deleted = 1) AND server_id IS NOT NULL
                        AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity_local_id = \(table).local_id)
                        AND NOT EXISTS (SELECT 1 FROM outbox_dead_letter d WHERE d.entity_local_id = \(table).local_id)
+                       AND NOT EXISTS (SELECT 1 FROM conflicts c WHERE c.entity_type = '\(entity.rawValue)' AND c.resolved_at IS NULL
+                                          AND c.entity_local_id = \(table).local_id)
                     """)
                 healed += connection.changesCount
             }

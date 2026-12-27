@@ -24,32 +24,54 @@ public struct CommentExecutor: OutboxExecutor {
             throw ApiError.blocked("task_comment: parent task not synced yet")
         }
 
-        switch op.op {
-        case "create":
-            if deleted {
-                try store.dropRow(table: "task_comments", localId: localId, announcing: [.comments])
-                return
-            }
-            if serverId != 0 { return }
-            if let cached = cachedCreateResponse(op.payload) {
-                try store.markCommentSynced(localId: localId, serverId: cached, updatedAt: nil, onlyIfUnchangedSince: nil)
-                return
-            }
-            let created = try await api.createComment(taskId: taskServerId, ["comment": .string(comment)])
-            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
-            try store.markCommentSynced(localId: localId, serverId: created.id, updatedAt: nil, onlyIfUnchangedSince: nil)
-        case "update":
-            if serverId == 0 { throw ApiError.blocked("Cannot update a comment without server id") }
-            let updated = try await api.updateComment(taskId: taskServerId, id: serverId, ["comment": .string(comment)])
-            try store.markCommentSynced(localId: localId, serverId: nil, updatedAt: updated.updated, onlyIfUnchangedSince: updatedAt)
-        case "delete":
-            if serverId != 0 {
-                try await api.performIgnoring404(.delete, "/tasks/\(taskServerId)/comments/\(serverId)")
-            }
+        let item = PushItem(record: CommentPush(serverId: serverId, taskServerId: taskServerId, comment: comment, updatedAt: updatedAt),
+                            deleted: deleted)
+        switch try op.operation() {
+        case .create: try await create(op, item, api, store)
+        case .update: try await update(op, item.record, api, store)
+        case .delete: try await delete(op, item.record, api, store)
+        case .upload, .add, .remove: throw op.unsupported
+        }
+    }
+
+    private struct CommentPush {
+        let serverId: Int
+        let taskServerId: Int
+        let comment: String
+        let updatedAt: String
+    }
+
+    private func create(_ op: OutboxRow, _ item: PushItem<CommentPush>, _ api: ApiClient, _ store: CriaStore) async throws {
+        let localId = op.entityLocalId
+        if item.deleted {
             try store.dropRow(table: "task_comments", localId: localId, announcing: [.comments])
-        default:
             return
         }
+        if item.record.serverId != 0 { return }
+        if let cached = cachedCreateResponse(op.payload) {
+            try store.markCommentSynced(localId: localId, serverId: cached, updatedAt: nil, onlyIfUnchangedSince: nil)
+            return
+        }
+        let created = try await api.createComment(taskId: item.record.taskServerId, ["comment": .string(item.record.comment)])
+        try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
+        try store.markCommentSynced(localId: localId, serverId: created.id, updatedAt: nil, onlyIfUnchangedSince: nil)
+    }
+
+    private func update(_ op: OutboxRow, _ comment: CommentPush, _ api: ApiClient, _ store: CriaStore) async throws {
+        if comment.serverId == 0 { throw ApiError.blocked("Cannot update a comment without server id") }
+        let updated = try await api.updateComment(
+            taskId: comment.taskServerId, id: comment.serverId, ["comment": .string(comment.comment)]
+        )
+        try store.markCommentSynced(
+            localId: op.entityLocalId, serverId: nil, updatedAt: updated.updated, onlyIfUnchangedSince: comment.updatedAt
+        )
+    }
+
+    private func delete(_ op: OutboxRow, _ comment: CommentPush, _ api: ApiClient, _ store: CriaStore) async throws {
+        if comment.serverId != 0 {
+            try await api.performIgnoring404(.delete, "/tasks/\(comment.taskServerId)/comments/\(comment.serverId)")
+        }
+        try store.dropRow(table: "task_comments", localId: op.entityLocalId, announcing: [.comments])
     }
 }
 
@@ -57,23 +79,13 @@ extension CriaStore {
     func markCommentSynced(localId: String, serverId: Int?, updatedAt: String?, onlyIfUnchangedSince: String?) throws {
         let now = isoNow()
         try userWrite(announcing: [.comments]) { connection in
-            var assignments = ["synced_at = ?", "dirty = 0"]
-            var arguments: [(any DatabaseValueConvertible)?] = [now]
-            if let serverId {
-                assignments.append("server_id = ?")
-                arguments.append(serverId)
-            }
-            if let updatedAt {
-                assignments.append("updated_at = ?")
-                arguments.append(updatedAt)
-            }
-            var sql = "UPDATE task_comments SET \(assignments.joined(separator: ", ")) WHERE local_id = ?"
-            arguments.append(localId)
-            if let onlyIfUnchangedSince {
-                sql += " AND updated_at = ?"
-                arguments.append(onlyIfUnchangedSince)
-            }
-            try connection.execute(sql: sql, arguments: StatementArguments(arguments))
+            var columns: [(name: String, value: (any DatabaseValueConvertible)?)] = [("synced_at", now)]
+            if let serverId { columns.append(("server_id", serverId)) }
+            try CriaStore.settle(
+                connection,
+                PushedRow(table: "task_comments", localId: localId, updatedAt: updatedAt, onlyIfUnchangedSince: onlyIfUnchangedSince),
+                setting: columns
+            )
         }
     }
 }
@@ -81,14 +93,14 @@ extension CriaStore {
 public extension OutboxDrainer {
     /// Registers every entity executor. Attachment uploads join in S-37.
     func registerStandardExecutors() {
-        register("task", TaskExecutor())
-        for type in ["task_label", "task_assignee", "task_relation"] { register(type, TaskLinkExecutor()) }
-        register("project", ProjectExecutor())
-        register("label", LabelExecutor())
-        register("view", ViewExecutor())
-        register("bucket", BucketExecutor())
-        register("task_bucket", TaskBucketExecutor())
-        register("task_position", TaskPositionExecutor())
-        register("task_comment", CommentExecutor())
+        register(.task, TaskExecutor())
+        for link in [OutboxEntity.taskLabel, .taskAssignee, .taskRelation] { register(link, TaskLinkExecutor()) }
+        register(.project, ProjectExecutor())
+        register(.label, LabelExecutor())
+        register(.view, ViewExecutor())
+        register(.bucket, BucketExecutor())
+        register(.taskBucket, TaskBucketExecutor())
+        register(.taskPosition, TaskPositionExecutor())
+        register(.taskComment, CommentExecutor())
     }
 }

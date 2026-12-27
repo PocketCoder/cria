@@ -10,14 +10,6 @@ struct LabelEditTarget: Identifiable {
     var id: String { label.localId }
 }
 
-/// The swatches offered for labels: the project editor's set (`PROJECT_COLORS` in `sidebarLogic.ts`).
-private let labelColours = [
-    "ef4444", "f97316", "eab308", "22c55e", "06b6d4", "3b82f6", "8b5cf6", "ec4899", "78716c", "000000"
-]
-
-/// Spoken names for the swatches, in the same order, so VoiceOver does not read out raw hex.
-private let labelColourNames = ["Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink", "Grey", "Black"]
-
 /// Renames and recolours a label. A colour set elsewhere (Vikunja-web allows any) is offered as an extra swatch, so
 /// saving keeps it; the colour picker sets any other.
 struct LabelEditorSheet: View {
@@ -27,8 +19,6 @@ struct LabelEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var colour: String?
-    /// Counts swatch taps, for the selection haptic.
-    @State private var swatchPicks = 0
     @State private var errorMessage: String?
 
     /// The stored colour as six lowercase digits, so it matches a swatch whatever case or `#` it came with.
@@ -40,7 +30,7 @@ struct LabelEditorSheet: View {
 
     /// The fixed swatches, then the label's stored colour and the picked one when they are not among them.
     private var swatches: [String] {
-        var all = labelColours
+        var all = SwatchColour.all
         for extra in [Self.normalised(label.hexColor), colour].compactMap({ $0 }) where !all.contains(extra) {
             all.append(extra)
         }
@@ -63,13 +53,7 @@ struct LabelEditorSheet: View {
                     CriaTextField("Title", text: $title)
                 }
                 Section("Colour") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            swatch(nil)
-                            ForEach(swatches, id: \.self) { swatch($0) }
-                        }
-                    }
-                    .sensoryFeedback(.selection, trigger: swatchPicks)
+                    ColourSwatchRow(colours: swatches, selection: $colour)
                     ColorPicker("Custom colour", selection: customColour, supportsOpacity: false)
                 }
                 if let errorMessage {
@@ -91,28 +75,6 @@ struct LabelEditorSheet: View {
                 colour = Self.normalised(label.hexColor)
             }
         }
-    }
-
-    private func swatch(_ hex: String?) -> some View {
-        Button {
-            colour = hex
-            swatchPicks += 1
-        } label: {
-            Circle()
-                .fill(Color(hexString: hex) ?? Color(.muted))
-                .frame(width: 28, height: 28)
-                .overlay(Circle().stroke(Color(.primary), lineWidth: colour == hex ? 3 : 0))
-                .overlay { if hex == nil { Image(systemName: "slash.circle").font(Theme.caption) } }
-        }
-        .buttonStyle(.plain)
-        .macPointer()
-        .accessibilityLabel(swatchName(hex))
-        .accessibilityAddTraits(colour == hex ? .isSelected : [])
-    }
-
-    private func swatchName(_ hex: String?) -> String {
-        guard let hex else { return "No colour" }
-        return labelColours.firstIndex(of: hex).map { labelColourNames[$0] } ?? "Custom colour"
     }
 
     /// Six lowercase hex digits for a picked colour, clamped to sRGB.

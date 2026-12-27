@@ -37,6 +37,10 @@ public actor OutboxDrainer {
         executors[entityType] = executor
     }
 
+    func register(_ entity: OutboxEntity, _ executor: any OutboxExecutor) {
+        register(entity.rawValue, executor)
+    }
+
     /// Backoff after the nth failed attempt: `min(60, 2^n)` seconds.
     public static func backoff(attempts: Int) -> TimeInterval {
         min(maxBackoff, pow(2, Double(min(attempts, 30))))
@@ -122,10 +126,15 @@ public actor OutboxDrainer {
 
 public enum OutboxError: Error, Equatable, CustomStringConvertible {
     case noExecutor(String)
+    /// An operation its executor cannot carry out. Not retryable, so it lands in the Outbox screen instead of being
+    /// dropped as if it had been sent.
+    case unsupportedOperation(entityType: String, operation: String)
 
     public var description: String {
         switch self {
         case .noExecutor(let type): "No executor for outbox entity type '\(type)'"
+        case .unsupportedOperation(let entityType, let operation):
+            "This version of Cria cannot send the change '\(operation)' for '\(entityType)'. Update Cria and try again."
         }
     }
 }

@@ -153,7 +153,7 @@ private struct MacContent: View {
         NavigationStack(path: navigation.pathBinding(for: .browse)) {
             root
                 .criaCanvas()
-                .navigationDestination(for: Route.self) { MacRouteDestination(route: $0, services: services).criaCanvas() }
+                .navigationDestination(for: Route.self) { RouteDestination(route: $0, services: services).criaCanvas() }
         }
         .environment(\.taskOpener, actions.opener)
         .environment(\.openTaskState, actions.panel)
@@ -261,38 +261,22 @@ struct MacTaskInspector: View {
     /// Files dropped on a task's detail are queued as attachments, as the iOS Add file does.
     private func attach(_ urls: [URL], to taskLocalId: String) -> Bool {
         var queued = false
+        var failures: [String] = []
         for url in urls where url.isFileURL {
-            guard let data = try? Data(contentsOf: url) else { continue }
+            let name = url.lastPathComponent
+            guard let data = try? Data(contentsOf: url) else {
+                failures.append("Could not read \(name).")
+                continue
+            }
             let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            if (try? services.attachFile(taskLocalId: taskLocalId, fileName: url.lastPathComponent, mime: mime, data: data)) != nil {
+            do {
+                _ = try services.attachFile(taskLocalId: taskLocalId, fileName: name, mime: mime, data: data)
                 queued = true
+            } catch {
+                failures.append("Could not attach \(name). \(ErrorMessage.text(for: error))")
             }
         }
+        if !failures.isEmpty { actions.failure = failures.joined(separator: " ") }
         return queued
-    }
-}
-
-/// Screens pushed from a list: a copy of the iOS `RouteDestination`, which lives in the excluded iOS shell.
-struct MacRouteDestination: View {
-    let route: Route
-    let services: AppServices
-
-    var body: some View {
-        switch route {
-        case .project(let localId):
-            ProjectScreen(services: services, projectLocalId: localId, title: "Project")
-        case .favorites:
-            TaskListView(services: services, source: .favorites, title: "Favourites")
-        case .unread:
-            TaskListView(services: services, source: .unread, title: "Unread")
-        case .label(let localId):
-            LabelTasksScreen(services: services, labelLocalId: localId)
-        case .task(let localId):
-            TaskDetailView(services: services, taskLocalId: localId)
-        case .inbox:
-            InboxScreen(services: services)
-        case .savedFilter(let serverId):
-            SavedFilterScreen(services: services, serverId: serverId)
-        }
     }
 }

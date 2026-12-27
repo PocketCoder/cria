@@ -5,7 +5,7 @@ import XCTest
 /// 24 June 2021, 12:00 UTC.
 final class QuickAddExpandedDatesTests: XCTestCase {
     private func expanded(_ text: String) -> QuickAddResult {
-        parseQuickAdd(text, now: june24, mode: .vikunja, calendar: utcCalendar, expanded: true)
+        parseQuickAdd(text, options: QuickAddOptions(now: june24, mode: .vikunja, calendar: utcCalendar, expanded: true))
     }
 
     func testShortDayWords() {
