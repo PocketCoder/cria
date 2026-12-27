@@ -212,8 +212,7 @@ private struct MacSelectionScreen: View {
         case .inbox:
             // The default project's own page, so Inbox has its views (List, Board, Table, Gantt) and project menu.
             if let localId = services.rememberedDefaultProjectLocalId() {
-                let title = (try? services.store.project(localId: localId))?.title ?? "Inbox"
-                ProjectScreen(services: services, projectLocalId: localId, title: title)
+                ProjectScreen(services: services, projectLocalId: localId, title: "Inbox")
             } else {
                 InboxScreen(services: services)
             }
@@ -223,12 +222,10 @@ private struct MacSelectionScreen: View {
         case .unread: TaskListView(services: services, source: .unread, title: "Unread")
         case .search: SearchScreen(services: services, query: "")
         case .project(let localId):
-            let title = (try? services.store.project(localId: localId))?.title ?? "Project"
-            ProjectScreen(services: services, projectLocalId: localId, title: title)
+            ProjectScreen(services: services, projectLocalId: localId, title: "Project")
         case .savedFilter(let serverId): SavedFilterScreen(services: services, serverId: serverId)
         case .label(let localId):
-            let title = (try? services.store.labels())?.first { $0.localId == localId }?.title ?? "Label"
-            TaskListView(services: services, source: .label(localId), title: title)
+            LabelTasksScreen(services: services, labelLocalId: localId)
         }
     }
 }
@@ -283,15 +280,13 @@ struct MacRouteDestination: View {
     var body: some View {
         switch route {
         case .project(let localId):
-            let title = (try? services.store.project(localId: localId))?.title ?? "Project"
-            ProjectScreen(services: services, projectLocalId: localId, title: title)
+            ProjectScreen(services: services, projectLocalId: localId, title: "Project")
         case .favorites:
             TaskListView(services: services, source: .favorites, title: "Favourites")
         case .unread:
             TaskListView(services: services, source: .unread, title: "Unread")
         case .label(let localId):
-            let title = (try? services.store.labels())?.first { $0.localId == localId }?.title ?? "Label"
-            TaskListView(services: services, source: .label(localId), title: title)
+            LabelTasksScreen(services: services, labelLocalId: localId)
         case .task(let localId):
             TaskDetailView(services: services, taskLocalId: localId)
         case .inbox:

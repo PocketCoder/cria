@@ -125,7 +125,7 @@ private struct TableDateEditor: View {
     let onFailure: (String) -> Void
     @Environment(UndoCenter.self) private var undo: UndoCenter?
 
-    private var task: TaskRecord? { try? services.store.task(localId: taskLocalId) }
+    @State private var tasks = ReadOnce<String, TaskRecord?>()
 
     private func current(_ task: TaskRecord) -> String? {
         switch field {
@@ -136,7 +136,7 @@ private struct TableDateEditor: View {
     }
 
     var body: some View {
-        if let task {
+        if let task = tasks.value(for: taskLocalId, read: { try? services.store.task(localId: taskLocalId) }) {
             let repeatValue = field == .due ? RepeatValue(after: task.repeatAfter, mode: task.repeatMode) : nil
             DateSheet(title: field.title, iso: current(task), repeatValue: repeatValue) { iso, chosenRepeat in
                 var patch = TaskPatch()

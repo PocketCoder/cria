@@ -89,6 +89,14 @@ struct ConflictSheet: View {
     let prompt: ConflictPrompt
     @Environment(\.dismiss) private var dismiss
     @State private var failure: String?
+    /// What this device holds for each conflict, read when the list of conflicts changes.
+    @State private var details: [Int: Detail] = [:]
+
+    private struct Detail {
+        var task: TaskRecord?
+        var name: String?
+        var diff: [ConflictFieldDiff]
+    }
 
     var body: some View {
         NavigationStack {
@@ -96,9 +104,9 @@ struct ConflictSheet: View {
                 ForEach(prompt.conflicts, id: \.id) { conflict in
                     ConflictSection(
                         conflict: conflict,
-                        current: currentTask(conflict),
-                        diff: (try? services.store.conflictDiff(conflict)) ?? conflict.diff,
-                        currentName: currentName(conflict),
+                        current: details[conflict.id]?.task,
+                        diff: details[conflict.id]?.diff ?? conflict.diff,
+                        currentName: details[conflict.id]?.name,
                         onKeepMine: { resolve { try services.store.resolveConflictKeepMine(id: conflict.id) } },
                         onUseTheirs: { resolve { try services.store.resolveConflictUseTheirs(id: conflict.id) } }
                     )
@@ -122,9 +130,17 @@ struct ConflictSheet: View {
             .failureAlert("Could not resolve the conflict", message: $failure)
         }
         .onAppear { prompt.sheetAppeared() }
+        .onChange(of: prompt.conflicts, initial: true) { _, conflicts in readDetails(conflicts) }
         .onChange(of: prompt.conflicts.isEmpty) { _, isEmpty in
             if isEmpty { dismiss() }
         }
+    }
+
+    private func readDetails(_ conflicts: [ConflictRecord]) {
+        details = Dictionary(conflicts.map { conflict in
+            let diff = (try? services.store.conflictDiff(conflict)) ?? conflict.diff
+            return (conflict.id, Detail(task: currentTask(conflict), name: currentName(conflict), diff: diff))
+        }, uniquingKeysWith: { first, _ in first })
     }
 
     private func currentTask(_ conflict: ConflictRecord) -> TaskRecord? {

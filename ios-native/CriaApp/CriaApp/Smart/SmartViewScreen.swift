@@ -387,9 +387,12 @@ struct InboxScreen: View {
 struct SavedFilterScreen: View {
     let services: AppServices
     let serverId: Int
+    @State private var titles = ReadOnce<Int, String>()
 
     var body: some View {
-        let title = (try? services.store.savedFilter(serverId: serverId))?.title ?? "Filter"
+        let title = titles.value(for: serverId) {
+            (try? services.store.savedFilter(serverId: serverId))?.title ?? "Filter"
+        }
         SmartViewScreen(services: services, view: .savedFilter(serverId: serverId), title: title)
             .id(serverId)
     }
