@@ -61,7 +61,10 @@ struct TeamDetailView: View {
     @State private var team: Team?
     @State private var name = ""
     @State private var username = ""
+    /// Why the last change failed.
     @State private var errorMessage: String?
+    /// Why the team could not be fetched. Kept apart, so reloading after a failed change does not hide its error.
+    @State private var loadError: String?
     @State private var confirmingDelete = false
     @State private var memberToRemove: TeamMember?
     @Environment(\.dismiss) private var dismiss
@@ -69,7 +72,14 @@ struct TeamDetailView: View {
     var body: some View {
         Form {
             Section("Name") {
-                CriaTextField("Name", text: $name).onSubmit { Task { await rename() } }
+                // Renaming sends the team's visibility too, so it waits until that is known.
+                CriaTextField("Name", text: $name).onSubmit { rename() }.disabled(team == nil)
+            }
+            if let loadError {
+                Section {
+                    Text(loadError).foregroundStyle(Color(.destructive))
+                    Button("Try again") { Task { await load() } }
+                }
             }
             Section("Members") {
                 ForEach(team?.members ?? []) { member in
@@ -97,7 +107,7 @@ struct TeamDetailView: View {
         .navigationTitle(team?.name ?? "Team")
         .confirmationDialog("Delete this team?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
-                run {
+                run(reloads: false) {
                     try await services.api.deleteTeam(id: teamId)
                     onChange()
                     dismiss()
@@ -117,18 +127,29 @@ struct TeamDetailView: View {
         .task { await load() }
     }
 
+    /// Fetches the team. A failure is shown and keeps the last good copy.
     private func load() async {
-        team = try? await services.api.team(id: teamId)
-        name = team?.name ?? ""
+        do {
+            guard let loaded = try await services.api.team(id: teamId) else {
+                loadError = "The server sent a team Cria could not read."
+                return
+            }
+            team = loaded
+            name = loaded.name
+            loadError = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            loadError = ErrorMessage.text(for: error)
+        }
     }
 
-    private func rename() async {
+    private func rename() {
         let newName = name.trimmingCharacters(in: .whitespaces)
-        guard !newName.isEmpty else { return }
-        let isPublic = team?.isPublic ?? false
+        guard let team, !newName.isEmpty else { return }
         // Tell the list only once the server has the new name, or it reloads the old one.
         run {
-            try await services.api.renameTeam(id: teamId, name: newName, isPublic: isPublic)
+            try await services.api.renameTeam(id: teamId, name: newName, isPublic: team.isPublic)
             onChange()
         }
     }
@@ -139,8 +160,8 @@ struct TeamDetailView: View {
         run { try await services.api.addTeamMember(teamId: teamId, username: target) }
     }
 
-    /// Runs a server action, then reloads; shows the error on failure.
-    private func run(_ action: @escaping @MainActor () async throws -> Void) {
+    /// Runs a server action, then reloads (unless the team is gone); shows the error on failure.
+    private func run(reloads: Bool = true, _ action: @escaping @MainActor () async throws -> Void) {
         Task {
             do {
                 try await action()
@@ -148,7 +169,7 @@ struct TeamDetailView: View {
             } catch {
                 errorMessage = ErrorMessage.text(for: error)
             }
-            await load()
+            if reloads { await load() }
         }
     }
 }

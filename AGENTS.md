@@ -54,6 +54,8 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
 - **Errors shown to the user** go through `ErrorMessage.text(for:)` (CriaKit `API/ErrorMessage.swift`), never
   `String(describing:)` or `"\(error)"`, which print type dumps for some errors. A new error type should conform to
   `CustomStringConvertible` (or `LocalizedError`) with a sentence a user can act on. Logs keep the raw description.
+- **Failed actions** are never dropped with `try?`: show the error with `.failureAlert(message:)`
+  (`Design/FailureAlert.swift`) or in the screen's own error text. Mac commands set `MacActions.failure`.
 - **Empty states** must not claim "nothing here" before data has arrived: `CriaStore.hasPulledTasks()` says whether a
   task pull has ever stored anything on this device.
 - **Design v2:** radii come from `Theme.controlRadius` (8) and `Theme.cardRadius` (14 Mac, 22 iOS), never literals;
@@ -69,7 +71,6 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
   brings one up to 44pt. Text on a surface uses the `...Text` tokens; `ThemeTokensTests` holds the contrast minimums,
   Increase Contrast included.
 - **Notification permission** is asked for only from a user's action, through `NotificationPermission`, never by a scheduler.
-- **Failed saves** from a view use `errorHaptic(failure)` and `failureAlert(message: $failure)`, never a bare `try?`.
 - **Linux:** the app cannot be compiled on Linux. `CriaKit` can with a Swift toolchain if the Keychain (`Security`),
   Darwin notifications, `FoundationNetworking` imports and a few CoreFoundation calls are stubbed in a scratch copy;
   macOS CI is the gate.
@@ -130,6 +131,14 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
   `local_id`, so offline creates work.
 - Every syncable table has `updated_at`, `synced_at`, `last_synced`, `dirty`, `deleted`. `last_synced` (a JSON
   snapshot) feeds conflict detection.
+- Before sending an edit to a task, project or label, the executor reads the server's copy
+  (`CriaStore.serverCopyDiverged`). If it cannot be read, the edit stays queued and is retried, never sent blind. If it
+  differs, the edit waits as a conflict for the user (`ConflictSheet`), and `healOrphanedSyncFlags` must leave such rows
+  alone.
+- A pull carries on past a project, board or row it cannot fetch or read, and notes it in `SyncIssues`, which the
+  coordinator shows in the sync status. Don't swallow such an error with `try?`.
+- Executors switch over `OutboxOp` (`OutboxRow.operation()`); an operation one does not handle throws, so it is
+  dead-lettered instead of dropped.
 - The outbox drains FIFO with exponential backoff; ops that keep failing go to the dead-letter table, shown in the
   Outbox screen.
 

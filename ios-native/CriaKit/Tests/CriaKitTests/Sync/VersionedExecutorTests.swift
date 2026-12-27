@@ -73,6 +73,7 @@ final class VersionedExecutorTests: XCTestCase {
             let store = try makeStore()
             let local = try seedProject(store, serverId: 4, title: "Work")
             let server = StubServer()
+            server.json("GET /projects/4", #"{"id": 4, "title": "Work"}"#)
             server.json("\(flavour.update) /projects/4", #"{"id": 4, "title": "Work", "updated": "2026-06-11T10:00:00Z"}"#)
             server.json("DELETE /projects/4", "", status: flavour.version == .apiV2 ? 204 : 200)
             try store.setProjectFavorite(localId: local, isFavorite: true)

@@ -64,9 +64,8 @@ extension QuickAddSheet {
 
     /// Reads a typed subtask line the way the task name is read.
     var parseSubtask: (String) -> QuickAddResult {
-        let mode = mode, detect = preferences.custom.detectDates, expanded = preferences.custom.expandedQuickAdd
-        let dueTime = QuickAddDefaults.current().dueTime
-        return { parseQuickAddTask($0, mode: mode, detectDates: detect, defaultDueTime: dueTime, expanded: expanded) }
+        let options = parseOptions
+        return { parseQuickAddTask($0, options: options) }
     }
 
     func submit() {

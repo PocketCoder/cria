@@ -7,7 +7,10 @@ private func expand(
     _ text: String, mode: QuickAddMagicMode = .vikunja, detectDates: Bool = true, defaultTime: DefaultDueTime? = nil
 ) -> QuickAddResult {
     parseQuickAdd(
-        text, now: june24, mode: mode, calendar: utcCalendar, detectDates: detectDates, defaultDueTime: defaultTime, expanded: true
+        text,
+        options: QuickAddOptions(
+            now: june24, mode: mode, calendar: utcCalendar, detectDates: detectDates, defaultDueTime: defaultTime, expanded: true
+        )
     )
 }
 
@@ -331,10 +334,10 @@ final class QuickAddExpandedWholeLineTests: XCTestCase {
     }
 
     func testTaskParseCarriesTheFlag() {
-        let withFlag = parseQuickAddTask("Fix p1", now: june24, calendar: utcCalendar, expanded: true)
+        let withFlag = parseQuickAddTask("Fix p1", options: QuickAddOptions(now: june24, calendar: utcCalendar, expanded: true))
         XCTAssertEqual(withFlag.priority, 4)
-        XCTAssertNil(parseQuickAddTask("Fix p1", now: june24, calendar: utcCalendar).priority)
+        XCTAssertNil(parseQuickAddTask("Fix p1", options: QuickAddOptions(now: june24, calendar: utcCalendar)).priority)
         // A line of only expanded words keeps its text, like any line the magic would empty.
-        XCTAssertEqual(parseQuickAddTask("p1", now: june24, calendar: utcCalendar, expanded: true).title, "p1")
+        XCTAssertEqual(parseQuickAddTask("p1", options: QuickAddOptions(now: june24, calendar: utcCalendar, expanded: true)).title, "p1")
     }
 }

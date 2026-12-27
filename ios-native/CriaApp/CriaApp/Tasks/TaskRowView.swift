@@ -345,12 +345,7 @@ extension TaskRowView {
                     spoken: "Checklist \(item.checklist.checked) of \(item.checklist.total) done"
                 )
             }
-            if macCommentCount > 0 {
-                MacSignal(
-                    systemImage: "bubble.left", text: "\(macCommentCount)",
-                    spoken: macCommentCount == 1 ? "1 comment" : "\(macCommentCount) comments"
-                )
-            }
+            if macCommentCount > 0 { MacSignal.comments(macCommentCount) }
             if macHasDescription { MacSignal(systemImage: "text.alignleft", spoken: "Has notes") }
             if item.hasAttachments { MacSignal(systemImage: "paperclip", spoken: "Has attachments") }
             ForEach(item.labels.prefix(3), id: \.localId) { label in MacLabelTag(label: label) }

@@ -61,7 +61,7 @@ public extension Ramble {
             plain.notes = draft.notes
             return plain
         }
-        let parsed = parseQuickAdd(normaliseLine(raw), now: now, mode: mode, calendar: calendar)
+        let parsed = parseQuickAdd(normaliseLine(raw), options: QuickAddOptions(now: now, mode: mode, calendar: calendar))
         let title = tidyTitle(parsed.title, capitalise: raw.first?.isUppercase == true)
         guard !title.isEmpty else { return nil }
         let due = allDayWhenRelative(parsed.dueDate, line: normaliseLine(raw), calendar: calendar)
@@ -93,7 +93,7 @@ public extension Ramble {
     ) -> RambleProposal {
         guard let suggestion = proposal.suggestion else { return proposal }
         var next = proposal
-        let parsed = parseQuickAdd(suggestion, mode: mode)
+        let parsed = parseQuickAdd(suggestion, options: QuickAddOptions(mode: mode))
         if let project = parsed.projectTitle.flatMap({ findProject(titled: $0, in: projects) }) {
             next.projectLocalId = project.localId
         }

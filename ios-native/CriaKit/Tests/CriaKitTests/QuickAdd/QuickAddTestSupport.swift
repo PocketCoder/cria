@@ -13,11 +13,11 @@ let utcCalendar: Calendar = {
 let quickAddNow = DueDates.parse("2026-05-27T10:00:00Z") ?? Date()
 
 func parse(_ input: String, mode: QuickAddMagicMode = .default) -> QuickAddResult {
-    parseQuickAdd(input, now: quickAddNow, mode: mode, calendar: utcCalendar)
+    parseQuickAdd(input, options: QuickAddOptions(now: quickAddNow, mode: mode, calendar: utcCalendar))
 }
 
 func parseTask(_ input: String, mode: QuickAddMagicMode = .default) -> QuickAddResult {
-    parseQuickAddTask(input, now: quickAddNow, mode: mode, calendar: utcCalendar)
+    parseQuickAddTask(input, options: QuickAddOptions(now: quickAddNow, mode: mode, calendar: utcCalendar))
 }
 
 /// Everything a literal title must leave empty.
