@@ -19,6 +19,12 @@ struct TaskRowView: View {
 
     private var task: TaskRecord { item.task }
 
+    /// The row shows done at once and saves a moment later (`TaskRowLink.toggle`), so the ring always plays.
+    private func ringTapped() -> Bool {
+        onToggle()
+        return true
+    }
+
     /// The Mac's smaller ring is centred on the title's line, whatever the text size. iOS keeps the top alignment its
     /// 44pt target and the title's top inset were laid out for.
     private static var ringAlignment: VerticalAlignment {
@@ -34,7 +40,7 @@ struct TaskRowView: View {
         macBody
         #else
         HStack(alignment: Self.ringAlignment, spacing: Theme.checkGap) {
-            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: onToggle)
+            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: ringTapped)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     #if os(macOS)
@@ -246,7 +252,7 @@ extension TaskRowView {
             // A subtask's ring is a little smaller than its parent's.
             PriorityCheck(
                 priority: task.priority, isDone: task.done || completing, size: tree.depth > 0 ? 16 : Theme.checkSize,
-                action: onToggle
+                action: ringTapped
             )
                 // The ring's 24pt target overhangs the 18pt title line; it must not add to the row's height.
                 .padding(.vertical, -3)

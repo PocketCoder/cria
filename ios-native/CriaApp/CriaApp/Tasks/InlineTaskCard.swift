@@ -124,7 +124,10 @@ struct InlineTaskCard: View {
     /// it, or on its row in the list).
     private var header: some View {
         HStack(alignment: Self.headerAlignment, spacing: Self.headerGap) {
-            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: onToggleDone)
+            PriorityCheck(priority: task.priority, isDone: task.done || completing) {
+                onToggleDone()
+                return true
+            }
                 #if os(macOS)
                 // As in the Mac row: the 24pt target overhangs the 18pt title line without adding height.
                 .padding(.vertical, -3)

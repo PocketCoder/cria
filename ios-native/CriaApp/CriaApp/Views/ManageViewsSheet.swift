@@ -13,6 +13,7 @@ struct ManageViewsSheet: View {
     @State private var renaming: ViewRecord?
     @State private var renameDraft = ""
     @State private var message: String?
+    @State private var messageTitle = "Can't delete"
     @State private var editing: ViewEditTarget?
     /// Counts finished drags, for the drop haptic.
     @State private var reorders = 0
@@ -48,7 +49,7 @@ struct ManageViewsSheet: View {
                 Button("Save") { commitRename() }
                 Button("Cancel", role: .cancel) { renaming = nil }
             }
-            .failureAlert("Can't delete", message: $message)
+            .failureAlert(messageTitle, message: $message)
         }
     }
 
@@ -110,26 +111,42 @@ struct ManageViewsSheet: View {
             position: last + Position.baseStep,
             bucketConfigurationMode: newKind == .kanban ? .manual : nil
         )
-        _ = try? services.store.createView(projectLocalId: projectLocalId, input)
-        newTitle = ""
+        if attempt({ _ = try services.store.createView(projectLocalId: projectLocalId, input) }) { newTitle = "" }
     }
 
     private func commitRename() {
         let title = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         if let view = renaming, !title.isEmpty {
-            _ = try? services.store.updateView(localId: view.localId, ViewUpdate(title: title))
+            _ = attempt { _ = try services.store.updateView(localId: view.localId, ViewUpdate(title: title)) }
         }
         renaming = nil
     }
 
     private func delete(_ view: ViewRecord) {
         switch ViewManagement.deleteBlocker(slots, localId: view.localId) {
-        case .lastView?: message = "A project needs at least one view."
-        case .placeholder?: message = "This default view has not synced yet. Try again after the next sync."
+        case .lastView?: refuseDelete("A project needs at least one view.")
+        case .placeholder?: refuseDelete("This default view has not synced yet. Try again after the next sync.")
         case nil:
-            try? services.store.deleteView(localId: view.localId)
+            guard attempt({ try services.store.deleteView(localId: view.localId) }) else { return }
             deletions += 1
             onDeleted(view.localId)
+        }
+    }
+
+    private func refuseDelete(_ reason: String) {
+        messageTitle = "Can't delete"
+        message = reason
+    }
+
+    /// Runs a change to the project's views. False, with the alert up, when it could not be saved.
+    private func attempt(_ work: () throws -> Void) -> Bool {
+        do {
+            try work()
+            return true
+        } catch {
+            messageTitle = "Could not save"
+            message = ErrorMessage.text(for: error)
+            return false
         }
     }
 
@@ -139,12 +156,12 @@ struct ManageViewsSheet: View {
         guard views.indices.contains(target), from != target else { return }
         let active = views[from].localId
         guard let reorder = ViewManagement.planReorder(slots, activeId: active, overId: views[target].localId) else { return }
-        switch reorder.plan {
-        case .midpoint(let position):
-            _ = try? services.store.updateView(localId: active, ViewUpdate(position: position))
-        case .reindex:
-            try? services.store.reindexViews(reorder.orderedIds)
+        let saved = attempt {
+            switch reorder.plan {
+            case .midpoint(let position): _ = try services.store.updateView(localId: active, ViewUpdate(position: position))
+            case .reindex: try services.store.reindexViews(reorder.orderedIds)
+            }
         }
-        reorders += 1
+        if saved { reorders += 1 }
     }
 }

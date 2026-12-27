@@ -24,6 +24,7 @@ struct MacOverlays: ViewModifier {
                 actions.showingPhoto = false
                 QuickAddPanel.shared.show(services: services, contextProjectId: nil, initialLine: "", screen: .photo)
             }
+            .failureAlert(message: $actions.failure)
     }
 
     @ViewBuilder private var palette: some View {

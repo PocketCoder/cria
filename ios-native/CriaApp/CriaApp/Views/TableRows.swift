@@ -43,7 +43,7 @@ struct TableCompactRow: View {
             .accessibilityLabel(spokenLabel)
             .accessibilityValue(task.done ? "Done" : "")
         }
-        .accessibilityAction(named: task.done ? "Mark not done" : "Mark done") { toggle() }
+        .accessibilityAction(named: task.done ? "Mark not done" : "Mark done") { _ = toggle() }
         .accessibilityActions {
             if let onEdit {
                 ForEach(columns.filter(TableEditing.isEditable), id: \.self) { column in
@@ -55,8 +55,7 @@ struct TableCompactRow: View {
         }
         .swipeActions(edge: .leading) {
             Button(task.done ? "Reopen" : "Done", systemImage: "checkmark") {
-                if !task.done { completions += 1 }
-                toggle()
+                if toggle(), !task.done { completions += 1 }
             }
             .tint(Color(.meadow500))
         }
@@ -167,11 +166,14 @@ struct TableCompactRow: View {
         }
     }
 
-    private func toggle() {
+    /// False when the change was refused (the alert says why).
+    private func toggle() -> Bool {
         do {
             try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+            return true
         } catch {
             failure = ErrorMessage.text(for: error)
+            return false
         }
     }
 }
