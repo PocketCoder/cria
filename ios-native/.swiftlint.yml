@@ -4,6 +4,8 @@ included:
   - CriaKit/Tests
   - CriaApp/CriaApp
   - CriaApp/CriaMac
+  - CriaApp/CriaShare
+  - CriaApp/CriaWidgets
 excluded:
   - CriaApp/CriaApp.xcodeproj
   - CriaKit/.build
