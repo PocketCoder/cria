@@ -81,7 +81,7 @@ final class CustomisationTests: XCTestCase {
     }
 
     func testDetectDatesOffKeepsTheDateInTheTitle() {
-        let parsed = parseQuickAddTask("Call mum tomorrow", detectDates: false)
+        let parsed = parseQuickAddTask("Call mum tomorrow", options: QuickAddOptions(detectDates: false))
         XCTAssertEqual(parsed.title, "Call mum tomorrow")
         XCTAssertNil(parsed.dueDate)
     }

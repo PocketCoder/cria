@@ -10,8 +10,11 @@ public func parseQuickAddLine(_ line: String, now: Date = Date(), defaults: User
     let custom = PreferencesStore(defaults: defaults).load().custom
     let mode = defaults.string(forKey: quickAddMagicModeKey).flatMap(QuickAddMagicMode.init(rawValue:)) ?? .default
     return parseQuickAddTask(
-        line, now: now, mode: mode, detectDates: custom.detectDates,
-        defaultDueTime: QuickAddDefaults.current(in: defaults).dueTime, expanded: custom.expandedQuickAdd
+        line,
+        options: QuickAddOptions(
+            now: now, mode: mode, detectDates: custom.detectDates,
+            defaultDueTime: QuickAddDefaults.current(in: defaults).dueTime, expanded: custom.expandedQuickAdd
+        )
     )
 }
 

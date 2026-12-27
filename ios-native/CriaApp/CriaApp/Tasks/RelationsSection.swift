@@ -167,8 +167,11 @@ struct RelationsSection: View {
     /// The typed line as quick add reads it: date, priority, labels, assignees, reminders and `+project`.
     private func parsedSubtask(_ line: String) -> QuickAddResult {
         parseQuickAddTask(
-            line, mode: QuickAddMagicMode(rawValue: magicModeRaw) ?? .default, detectDates: preferences.custom.detectDates,
-            defaultDueTime: QuickAddDefaults.current().dueTime, expanded: preferences.custom.expandedQuickAdd
+            line,
+            options: QuickAddOptions(
+                mode: QuickAddMagicMode(rawValue: magicModeRaw) ?? .default, detectDates: preferences.custom.detectDates,
+                defaultDueTime: QuickAddDefaults.current().dueTime, expanded: preferences.custom.expandedQuickAdd
+            )
         )
     }
 

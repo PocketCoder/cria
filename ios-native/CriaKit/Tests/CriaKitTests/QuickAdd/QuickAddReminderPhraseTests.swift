@@ -26,7 +26,7 @@ final class QuickAddReminderPhraseTests: XCTestCase {
         XCTAssertEqual(parseQuickAddTask("Stretch remind at 5pm").reminders, [.atTimeOfDay(minute: 17 * 60)])
         XCTAssertEqual(parseQuickAddTask("Remind Sam about the bins").reminders, [], "not a reminder phrase")
         XCTAssertEqual(parseQuickAddTask("Bins remind at 25").reminders, [])
-        XCTAssertEqual(parseQuickAddTask("Bins remind day before", detectDates: false).reminders, [])
+        XCTAssertEqual(parseQuickAddTask("Bins remind day before", options: QuickAddOptions(detectDates: false)).reminders, [])
     }
 
     func testDayBeforeFiresAtTheChosenTimeOnThatDay() throws {

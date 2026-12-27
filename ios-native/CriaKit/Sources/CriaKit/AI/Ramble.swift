@@ -49,7 +49,7 @@ public enum Ramble {
     /// Whether a line still has a title once its quick-add tokens are stripped. Parsed in the user's mode, the
     /// syntax the model was asked to write.
     public static func hasTitle(_ line: String, mode: QuickAddMagicMode) -> Bool {
-        !parseQuickAdd(line.trimmingCharacters(in: .whitespaces), mode: mode).title.isEmpty
+        !parseQuickAdd(line.trimmingCharacters(in: .whitespaces), options: QuickAddOptions(mode: mode)).title.isEmpty
     }
 
     /// Drafts that will be created: ticked and with a title. A line of only tokens is skipped.
@@ -83,7 +83,7 @@ public extension CriaStore {
         mode: QuickAddMagicMode,
         notes: String? = nil
     ) throws -> TaskRecord? {
-        let parsed = parseQuickAdd(line, mode: mode)
+        let parsed = parseQuickAdd(line, options: QuickAddOptions(mode: mode))
         guard !parsed.title.isEmpty else { return nil }
         let project = parsed.projectTitle.flatMap { findProject(titled: $0, in: projects) }
         var input = TaskInput(title: parsed.title, projectLocalId: project?.localId ?? fallbackProjectId)
