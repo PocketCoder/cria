@@ -253,11 +253,7 @@ private struct MacLabelManager: View {
         } message: { target in
             Text(target.message)
         }
-        .alert("Could not delete", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert("Could not delete", message: $failure)
         .task { await live.run() }
     }
 }

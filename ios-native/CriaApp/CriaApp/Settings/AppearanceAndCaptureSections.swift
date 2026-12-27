@@ -4,7 +4,7 @@ import SwiftUI
 /// Settings > Appearance: colour scheme (read by `RootView`) and the completion sound (read by `PriorityCheck`). Both
 /// follow the account (`PreferencesModel` pushes them), as on desktop.
 struct AppearanceSettingsSection: View {
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
 
     var body: some View {
         Section {
@@ -35,7 +35,7 @@ struct AppearanceSettingsSection: View {
 
 /// Settings > Photo capture: the project and label `ShoppingPhotoSheet` starts with. Blank project means ask each time.
 struct PhotoCaptureSettingsSection: View {
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     let projects: [ProjectRecord]
 
     var body: some View {

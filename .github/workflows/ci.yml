@@ -4,7 +4,7 @@ name: CI
 #
 #   changes   works out which parts of the repo the change touches, so each job below only runs when it matters
 #   kit       SwiftLint over all Swift, then the CriaKit tests
-#   ios       the iOS app: a simulator build, and on a push to dev the unsigned .ipa
+#   ios       the iOS app: a simulator build and the app tests, and on a push to dev the unsigned .ipa
 #   mac       the Mac app: a build, and on a push to dev the signed, packaged "Cria (Nightly)" with a launch check
 #   publish   push to dev only: the one place that updates the rolling `nightly` release, the Sparkle feed
 #             (nightly-appcast.xml) and the SideStore source (sidestore.json)
@@ -125,6 +125,21 @@ jobs:
             -project CriaApp.xcodeproj \
             -scheme CriaApp \
             -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
+
+      # On whichever iPhone simulator this runner image has, so a new Xcode does not break the name.
+      - name: App tests
+        if: env.NIGHTLY != 'true'
+        working-directory: ios-native/CriaApp
+        run: |
+          set -euo pipefail
+          DEVICE="$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid // empty')"
+          [ -n "$DEVICE" ] || { echo "No iPhone simulator available" >&2; exit 1; }
+          xcodebuild test \
+            -project CriaApp.xcodeproj \
+            -scheme CriaApp \
+            -destination "id=$DEVICE" \
             CODE_SIGNING_ALLOWED=NO
 
       # SideStore only offers an update when the marketing version changes, so each run gets MAJOR.MINOR.RUN and the same

@@ -48,6 +48,21 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Listen while you speak a list of tasks.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Turn what you say into text for your tasks.
         CODE_SIGN_ENTITLEMENTS: CriaApp/CriaApp.entitlements
+    # Both apps name their scheme here: once one scheme is written out, Xcode may stop making the others by itself.
+    scheme:
+      testTargets: [CriaAppTests]
+  # Tests of the app target's own code (the logic in CriaKit has its tests in the package).
+  CriaAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [CriaAppTests]
+    dependencies:
+      - target: CriaApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.cria.app.swift.tests
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
   CriaShare:
     type: app-extension
     platform: iOS
@@ -69,7 +84,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.cria.app.swift.share
         PRODUCT_NAME: CriaShare
-        SWIFT_VERSION: "5.0"
+        SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: CriaShare/CriaShare.entitlements
@@ -89,7 +104,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.cria.app.swift.widgets
         PRODUCT_NAME: CriaWidgets
-        SWIFT_VERSION: "5.0"
+        SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: CriaWidgets/CriaWidgets.entitlements
@@ -149,6 +164,7 @@ targets:
           CRIA_BUNDLE_ID: io.cria.app.dev
         Release:
           CRIA_BUNDLE_ID: io.cria.app
+    scheme: {}
   # The same widgets as iOS, on the Mac desktop and in Notification Centre. Sandboxed, as WidgetKit requires; with no
   # app group it reaches the app's database and shared defaults through the exceptions in CriaWidgetsMac.entitlements.
   CriaWidgetsMac:
@@ -167,7 +183,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(CRIA_BUNDLE_ID).widgets
         PRODUCT_NAME: CriaWidgetsMac
-        SWIFT_VERSION: "5.0"
+        SWIFT_VERSION: "6.0"
         GENERATE_INFOPLIST_FILE: YES
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: CriaWidgets/CriaWidgetsMac.entitlements

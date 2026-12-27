@@ -9,7 +9,8 @@ struct MacPriorityRing: View {
     let priority: Int
     let isDone: Bool
     var size: CGFloat = Theme.checkSize
-    let action: () -> Void
+    /// Returns false when the change was refused, so the sound and pop do not claim it worked.
+    let action: () -> Bool
     @State private var burst = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.playsCompletionSound) private var playsSound
@@ -20,11 +21,9 @@ struct MacPriorityRing: View {
 
     var body: some View {
         Button {
-            if !isDone {
-                if !reduceMotion { burst += 1 }
-                if playsSound { CompletionSound.play(preferences.custom.completionTone) }
-            }
-            action()
+            guard action(), !isDone else { return }
+            if !reduceMotion { burst += 1 }
+            if playsSound { CompletionSound.play(preferences.custom.completionTone) }
         } label: {
             face
                 .frame(width: max(Theme.checkTarget, size), height: max(Theme.checkTarget, size))

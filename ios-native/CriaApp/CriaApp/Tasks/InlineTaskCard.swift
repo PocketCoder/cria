@@ -117,18 +117,17 @@ struct InlineTaskCard: View {
         })
         .popover(item: $editing) { field in dateSheet(field) }
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
     }
 
     /// The ring completes the task, the title edits in place, and only the chevron closes the card (or a tap outside
     /// it, or on its row in the list).
     private var header: some View {
         HStack(alignment: Self.headerAlignment, spacing: Self.headerGap) {
-            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: onToggleDone)
+            PriorityCheck(priority: task.priority, isDone: task.done || completing) {
+                onToggleDone()
+                return true
+            }
                 #if os(macOS)
                 // As in the Mac row: the 24pt target overhangs the 18pt title line without adding height.
                 .padding(.vertical, -3)

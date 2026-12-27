@@ -96,7 +96,8 @@ struct PriorityCheck: View {
     let priority: Int
     let isDone: Bool
     var size: CGFloat = Theme.checkSize
-    let action: () -> Void
+    /// Returns false when the change was refused, so the haptic, sound and pop do not claim it worked.
+    let action: () -> Bool
     @State private var burst = 0
     /// Every completion, burst or not, so the haptic plays under Reduce Motion too.
     @State private var completions = 0
@@ -124,12 +125,10 @@ struct PriorityCheck: View {
 
     private var iosBody: some View {
         Button {
-            if !isDone {
-                completions += 1
-                if !reduceMotion { burst += 1 }
-                if playsSound { CompletionSound.play(preferences.custom.completionTone) }
-            }
-            action()
+            guard action(), !isDone else { return }
+            completions += 1
+            if !reduceMotion { burst += 1 }
+            if playsSound { CompletionSound.play(preferences.custom.completionTone) }
         } label: {
             ZStack {
                 Circle().fill(isDone ? color : color.opacity(priority > 0 ? 0.16 : 0))

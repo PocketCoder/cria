@@ -24,6 +24,9 @@ struct GanttScreen: View {
     @State private var reorders = 0
     /// The undated tasks being given dates in the "No dates" mode; nil shows the timeline.
     @State private var triage: [GanttNode]?
+    @State private var failure: String?
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
+    @Environment(FirstSyncGate.self) private var firstSync: FirstSyncGate?
 
     init(services: AppServices, projectLocalId: String, projectColour: String? = nil) {
         self.services = services
@@ -72,7 +75,14 @@ struct GanttScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if shown.nodes.isEmpty {
+            if !live.hasLoaded {
+                // Fills the pane while the first read runs, so the header is already pinned at the top.
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if shown.nodes.isEmpty, let firstSync, !firstSync.isReady {
+                FirstSyncNotice(gate: firstSync, services: services)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if shown.nodes.isEmpty {
                 ContentUnavailableView {
                     Label("No tasks yet", systemImage: "chart.bar.doc.horizontal")
                 } description: {
@@ -85,12 +95,13 @@ struct GanttScreen: View {
                 GanttTriage(services: services, nodes: triage, today: today) { self.triage = nil }
             } else {
                 GanttChart(
-                    services: services, data: shown, nodes: datedNodes, range: range,
+                    data: shown, nodes: datedNodes, range: range,
                     dayWidth: dayWidth, weekZoom: weekZoom, projectColour: projectColour, reordering: reordering,
-                    onReorder: { id, rows in reorder(id, by: rows) }
+                    onReorder: { id, rows in reorder(id, by: rows) },
+                    onSetDates: setDates
                 )
                 if !datelessNodes.isEmpty {
-                    GanttTray(services: services, nodes: datelessNodes, today: today) { triage = datelessNodes }
+                    GanttTray(nodes: datelessNodes, today: today, onSetDates: setDates) { triage = datelessNodes }
                 }
             }
         }
@@ -116,7 +127,20 @@ struct GanttScreen: View {
             GanttFilterSheet(filters: Binding(get: { filters }, set: { filtersText = $0.stored }), automatic: automaticRange)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: reorders)
+        .errorHaptic(failure)
+        .failureAlert(message: $failure)
         .task { await live.run() }
+    }
+
+    /// Saves a task's dates with an undo toast. False when the change was refused, and the alert says why.
+    private func setDates(_ taskLocalId: String, start: Int, end: Int) -> Bool {
+        do {
+            try undo.setGanttDates(services, taskLocalId: taskLocalId, start: start, end: end)
+            return true
+        } catch {
+            failure = ErrorMessage.text(for: error)
+            return false
+        }
     }
 
     /// Drops a row `rows` places up or down among its siblings (a subtask stays under its parent) and writes the
@@ -131,6 +155,7 @@ struct GanttScreen: View {
             reorders += 1
         } catch {
             optimistic = OptimisticOrder()
+            failure = ErrorMessage.text(for: error)
         }
     }
 }
@@ -138,12 +163,12 @@ struct GanttScreen: View {
 /// Tasks with no dates. Tapping one opens it to set dates; dragging one onto the chart schedules it from the day it
 /// lands on.
 struct GanttTray: View {
-    let services: AppServices
     let nodes: [GanttNode]
     let today: Int
+    /// Saves a task's start and end day; false when the change was refused.
+    let onSetDates: (String, Int, Int) -> Bool
     /// Opens the "No dates" mode.
     let onTriage: () -> Void
-    @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     var body: some View {
         #if os(macOS)
@@ -225,8 +250,6 @@ struct GanttTray: View {
 
     /// Gives a dateless task a default span starting today.
     private func schedule(_ node: GanttNode) {
-        _ = try? undo.setGanttDates(
-            services, taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
-        )
+        _ = onSetDates(node.taskLocalId, today, today + GanttMetrics.defaultSpanDays - 1)
     }
 }

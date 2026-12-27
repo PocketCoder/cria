@@ -24,12 +24,14 @@ struct MonthGrid: View {
 
     var body: some View {
         let days = MonthGridLayout.days(forMonthContaining: month, calendar: calendar)
+        let symbols = weekdaySymbols
         VStack(spacing: 4) {
             header
             Grid(horizontalSpacing: 0, verticalSpacing: 2) {
                 GridRow {
-                    ForEach(weekdaySymbols, id: \.self) { symbol in
-                        Text(symbol)
+                    // By position: the one-letter names repeat (T and S in English).
+                    ForEach(0..<7, id: \.self) { weekday in
+                        Text(symbols[weekday])
                             .font(Theme.chip)
                             .foregroundStyle(Color(.mutedForeground))
                             .frame(maxWidth: .infinity)

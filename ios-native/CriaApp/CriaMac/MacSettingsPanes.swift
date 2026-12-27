@@ -20,7 +20,7 @@ struct MacSettingRow: View {
 /// Settings > General: Startup, Menu bar and Dock, Quick add.
 struct MacGeneralPane: View {
     let model: SettingsModel
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     let projects: [ProjectRecord]
     let serverEditable: Bool
     @AppStorage(MacPrefs.menuBar) private var menuBar = true
@@ -119,7 +119,7 @@ struct MacGeneralPane: View {
 
 /// Settings > Customise: Sidebar and Lists. The iPhone-only rows (haptics, swipe actions, tab bar) are left out.
 struct MacCustomisePane: View {
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     @AppStorage(MacPrefs.showFavourites) private var showFavourites = true
     /// Read by the task lists (`cria.taskList.showDone`).
     @AppStorage("cria.taskList.showDone") private var showDone = true
@@ -173,7 +173,7 @@ struct MacCustomisePane: View {
 struct MacNotificationsPane: View {
     let services: AppServices
     let model: SettingsModel
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     @State private var status = UNAuthorizationStatus.notDetermined
 
     private var notificationsOn: Bool { prefs.value.notificationsEnabled && status != .denied }

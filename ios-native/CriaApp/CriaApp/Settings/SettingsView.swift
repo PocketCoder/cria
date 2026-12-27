@@ -7,7 +7,7 @@ struct SettingsView: View {
     let services: AppServices
     let onSignOut: (_ wipeLocalData: Bool) -> Void
     @State private var model: SettingsModel
-    @StateObject private var prefs: PreferencesModel
+    @State private var prefs: PreferencesModel
     @State private var projects: [ProjectRecord] = []
     @State private var fullSyncing = false
     /// A link-share session has no account: the account screens and server-backed preferences would only fail.
@@ -18,10 +18,14 @@ struct SettingsView: View {
         self.services = services
         self.onSignOut = onSignOut
         _model = State(initialValue: SettingsModel(services: services))
-        _prefs = StateObject(wrappedValue: PreferencesModel(services: services))
+        _prefs = State(initialValue: PreferencesModel(services: services))
     }
 
     var body: some View {
+        platformBody.onAppear { prefs.followServerChanges() }
+    }
+
+    @ViewBuilder private var platformBody: some View {
         #if os(macOS)
         macTabs
         #else

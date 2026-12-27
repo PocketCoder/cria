@@ -199,11 +199,7 @@ struct ProjectListView: View {
         .taskSelection(selection, services: services)
         .sensoryFeedback(.impact(weight: .light), trigger: reorders)
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
         .task { await live.run() }
         #if os(macOS)
         .modifier(MacProjectRailHost(
