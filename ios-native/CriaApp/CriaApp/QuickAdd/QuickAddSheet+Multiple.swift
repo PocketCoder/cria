@@ -72,10 +72,16 @@ extension QuickAddSheet {
         guard let item = buildItem() else { return }
         do {
             try services.store.persistQuickAddItem(item, parse: parseSubtask)
+            askAboutReminders([item])
             if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeAdded() }
         } catch {
             errorMessage = ErrorMessage.text(for: error)
         }
+    }
+
+    private func askAboutReminders(_ items: [QuickAddBatchItem]) {
+        guard items.contains(where: { !$0.reminders.isEmpty }) else { return }
+        Task { await NotificationPermission.askForReminder() }
     }
 
     /// Adds the typed task to the list and clears the form for the next one.
@@ -99,6 +105,7 @@ extension QuickAddSheet {
             for entry in queue {
                 count += try services.store.persistQuickAddItem(entry.item, parse: parseSubtask).count
                 queue.removeAll { $0.id == entry.id }
+                askAboutReminders([entry.item])
             }
             if addAnother { startNext(added: "Added \(count) task\(count == 1 ? "" : "s")") } else { closeAdded() }
         } catch {
@@ -157,7 +164,7 @@ extension QuickAddSheet {
                 Button {
                     withMotion(.snappy) { _ = subtasks.remove(at: index) }
                 } label: {
-                    Image(systemName: "xmark").frame(width: 28, height: 28)
+                    Image(systemName: "xmark").frame(width: 28, height: 28).criaHitTarget(drawn: 28, keepsLayout: true)
                 }
                 .buttonStyle(.borderless)
                 .macPointer()
@@ -270,7 +277,7 @@ struct QuickAddQueueList: View {
             Button {
                 withMotion(.snappy) { _ = queue.remove(at: index) }
             } label: {
-                Image(systemName: "xmark").frame(width: 28, height: 28)
+                Image(systemName: "xmark").frame(width: 28, height: 28).criaHitTarget(drawn: 28, keepsLayout: true)
             }
             .macPointer()
             .accessibilityLabel("Remove \(entry.item.input.title)")

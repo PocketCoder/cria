@@ -111,7 +111,14 @@ struct RootView: View {
             } else if let change = model.accountChange {
                 AccountChangeView(model: model, change: change)
             } else if let error = model.startupError {
-                Text(error).padding()
+                ContentUnavailableView {
+                    Label("Cria could not open your tasks", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Try again") { Task { await model.retryStartup() } }
+                        .buttonStyle(.borderedProminent)
+                }
             } else {
                 ProgressView()
             }

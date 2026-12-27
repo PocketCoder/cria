@@ -36,7 +36,7 @@ extension KanbanColumnView {
                 .font(Theme.caption.weight(.semibold))
                 .foregroundStyle(Color(.mutedForeground))
                 .frame(width: 24, height: Self.headerHeight)
-                .contentShape(Rectangle())
+                .kanbanHeaderTarget(width: 24, height: Self.headerHeight)
         }
         .buttonStyle(.plain)
         .macPointer()
@@ -65,7 +65,7 @@ extension KanbanColumnView {
                 .font(Theme.rowSubtitle.weight(.semibold))
                 .foregroundStyle(Color(.mutedForeground))
                 .frame(width: 36, height: Self.headerHeight)
-                .contentShape(Rectangle())
+                .kanbanHeaderTarget(width: 36, height: Self.headerHeight)
         }
         .accessibilityLabel("Options for \(column.bucket.title)")
     }
@@ -94,5 +94,18 @@ extension KanbanColumnView {
 
     var countText: String {
         column.bucket.limit > 0 ? "\(column.tasks.count)/\(column.bucket.limit)" : "\(column.tasks.count)"
+    }
+}
+
+private extension View {
+    /// A 44pt tap area on iOS around a smaller icon, without making the header taller or moving its title.
+    func kanbanHeaderTarget(width: CGFloat, height: CGFloat) -> some View {
+        let wide = max(0, (Theme.touchTarget - width) / 2)
+        let tall = max(0, (Theme.touchTarget - height) / 2)
+        return padding(.horizontal, wide)
+            .padding(.vertical, tall)
+            .contentShape(Rectangle())
+            .padding(.horizontal, -wide)
+            .padding(.vertical, -tall)
     }
 }

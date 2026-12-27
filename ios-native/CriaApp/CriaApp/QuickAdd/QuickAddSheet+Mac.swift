@@ -74,7 +74,7 @@ extension QuickAddSheet {
 
     static func tokenTint(_ kind: QuickAddTokenKind) -> Color? {
         switch kind {
-        case .label: return Color(.info)
+        case .label: return Color(.infoText)
         case .project: return Color(.primary)
         case .priority: return Color(.warningText)
         case .date, .deadline, .duration: return Color(.foreground)

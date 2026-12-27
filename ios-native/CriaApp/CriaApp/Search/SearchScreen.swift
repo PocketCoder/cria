@@ -233,7 +233,7 @@ enum SearchHighlightStyle {
 
     private static func colour(_ kind: SearchHighlightKind) -> Color {
         switch kind {
-        case .label: return Color(.info)
+        case .label: return Color(.infoText)
         case .priority: return Color(.warningText)
         case .date: return Color(.foreground)
         }

@@ -59,6 +59,7 @@ struct RambleSheet: View {
                 }
                 .task { await startOnOpen() }
                 .onDisappear { speech.stop() }
+                .modifier(StopListeningWhenInterrupted(speech: speech))
                 // A finished-in-the-background notice has done its job once the user is back.
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { RambleNotice.clear() }
@@ -124,6 +125,12 @@ struct RambleSheet: View {
             Text(statusLine).font(Theme.caption).foregroundStyle(Color(.mutedForeground)).multilineTextAlignment(.center)
             if let problem = speech.problem {
                 Text(problem).font(Theme.caption).foregroundStyle(Color(.destructive))
+                #if os(iOS)
+                if speech.needsSettings {
+                    Button("Open Settings") { ExternalLink.openAppSettings() }
+                        .frame(minHeight: 44)
+                }
+                #endif
             }
             Button {
                 generation = Task { await generate() }
@@ -234,7 +241,7 @@ struct RambleSheet: View {
             }
         } catch {
             if Task.isCancelled { return }
-            errorMessage = AIPrompts.errorMessage(String(describing: error))
+            errorMessage = AIModelError.text(for: error)
         }
     }
 
@@ -253,7 +260,9 @@ struct RambleSheet: View {
         proposals = []
         finish()
     }
+}
 
+extension RambleSheet {
     /// Each task leaves the list once it exists, so after a failure only what is left stays and Add makes no duplicates.
     func save() {
         let batch = chosen

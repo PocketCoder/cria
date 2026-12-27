@@ -26,13 +26,16 @@ struct ColourSwatchRow: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack {
+            HStack(spacing: Self.spacing) {
                 swatch(nil)
                 ForEach(colours, id: \.self) { swatch($0) }
             }
         }
         .sensoryFeedback(.selection, trigger: picks)
     }
+
+    /// On iOS each swatch's 44pt tap area already keeps the circles apart.
+    private static let spacing: CGFloat? = Theme.touchTarget > 0 ? 0 : nil
 
     private func swatch(_ hex: String?) -> some View {
         Button {
@@ -44,6 +47,7 @@ struct ColourSwatchRow: View {
                 .frame(width: 28, height: 28)
                 .overlay(Circle().stroke(Color(.primary), lineWidth: selection == hex ? 3 : 0))
                 .overlay { if hex == nil { Image(systemName: "slash.circle").font(Theme.caption) } }
+                .criaHitTarget()
         }
         .buttonStyle(.plain)
         .macPointer()

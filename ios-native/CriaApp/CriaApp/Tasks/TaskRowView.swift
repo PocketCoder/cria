@@ -6,6 +6,7 @@ import SwiftUI
 struct TaskRowView: View {
     @Environment(\.dateDisplay) private var dateDisplay
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
     /// Comment counts the list read from the server (Mac only); a task with no entry shows none.
     @Environment(\.commentCounts) private var commentCounts
     let item: TaskListItem
@@ -177,11 +178,12 @@ struct TaskRowView: View {
     }
 
     @ViewBuilder private var metadata: some View {
+        let showsPriority = PriorityChip.shows(task, differentiates: differentiates)
         let due = task.done ? nil : task.dueDate
         let others = task.done ? 0 : item.labels.count + (showProject && item.projectTitle != nil ? 1 : 0)
         let signals = !task.done && TaskRowSignals.hasAny(item, repeatShownByDue: dueChipRepeats)
         let when = whenDate
-        if others + (due == nil ? 0 : 1) + (when == nil ? 0 : 1) > 0 || tree.progress != nil || signals {
+        if others + (due == nil ? 0 : 1) + (when == nil ? 0 : 1) > 0 || showsPriority || tree.progress != nil || signals {
             // Chips stack at accessibility sizes, where a row of them would truncate.
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
@@ -202,6 +204,7 @@ struct TaskRowView: View {
                         tint: pressing ? Color(.destructive) : Color(.mutedForeground)
                     )
                 }
+                if showsPriority { PriorityChip(priority: task.priority) }
                 if showProject && !task.done, let title = item.projectTitle {
                     CriaChip(text: title, tint: Color(.mutedForeground))
                 }

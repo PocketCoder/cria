@@ -285,6 +285,7 @@ struct InlineTaskCard: View {
     #if os(macOS)
     private static let iconTarget: CGFloat = 26
     #else
+    /// The tap area is 40 wide and 44 tall: six icons and All details have to fit the narrowest iPhone.
     private static let iconTarget: CGFloat = 36
     #endif
 

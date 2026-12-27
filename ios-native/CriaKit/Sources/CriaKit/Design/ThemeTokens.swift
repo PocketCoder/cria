@@ -55,7 +55,7 @@ public enum ThemeToken: String, CaseIterable, Sendable {
     case background, card, foreground, muted, mutedForeground, border, input
     case primary, primaryForeground, primarySoft
     case destructive, success, warning, info, ring
-    case destructiveForeground, successText, warningText, warningForeground
+    case destructiveForeground, successText, warningText, infoText, warningForeground
     case priorityLow, priorityMedium, priorityHigh, priorityUrgent, priorityCritical, priorityForeground
     /// Native iOS surfaces: the screen behind inset-grouped lists, and the row/card colour on top of it.
     case grouped, cell
@@ -64,6 +64,30 @@ public enum ThemeToken: String, CaseIterable, Sendable {
     case llama500, llama800, plum500, fleece500, heather600
 
     public var pair: ThemePair { Self.table[self] ?? Self.fallback }
+
+    /// The colours while the system's Increase Contrast setting is on. Tokens without stronger values keep their own.
+    public var highContrastPair: ThemePair { Self.highContrastTable[self] ?? pair }
+
+    /// The one colour to draw for an appearance.
+    public func spec(isDark: Bool, highContrast: Bool) -> ColorSpec {
+        let chosen = highContrast ? highContrastPair : pair
+        return isDark ? chosen.dark : chosen.light
+    }
+
+    private static let highContrastTable: [ThemeToken: ThemePair] = [
+        .border: ThemePair(light: .oklch(60, 0.01, 95), dark: .oklch(58, 0.012, 285)),
+        .mutedForeground: ThemePair(light: .oklch(38, 0.015, 285), dark: .oklch(82, 0.012, 285)),
+        .successText: ThemePair(light: .oklch(42, 0.12, 150), dark: .oklch(80, 0.13, 150)),
+        .warningText: ThemePair(light: .oklch(43, 0.09, 70), dark: .oklch(87, 0.12, 85)),
+        .infoText: ThemePair(light: .oklch(42, 0.11, 240), dark: .oklch(80, 0.09, 240)),
+        .priorityLow: ThemePair(light: .oklch(48, 0.12, 240), dark: .oklch(74, 0.11, 240)),
+        .priorityMedium: ThemePair(light: .oklch(46, 0.13, 150), dark: .oklch(78, 0.14, 150)),
+        .priorityHigh: ThemePair(light: .oklch(48, 0.1, 75), dark: .oklch(87, 0.13, 85)),
+        .priorityUrgent: ThemePair(light: .oklch(51, 0.15, 45), dark: .oklch(79, 0.13, 45)),
+        .priorityCritical: ThemePair(light: .oklch(48, 0.19, 27), dark: .oklch(76, 0.13, 25)),
+        // White on the darker light-mode fills above.
+        .priorityForeground: ThemePair(light: .oklch(99, 0, 0), dark: .oklch(17, 0.045, 300))
+    ]
 
     private static let fallback = ThemePair(light: .hex(0), dark: .hex(0xFFFFFF))
 
@@ -82,15 +106,16 @@ public enum ThemeToken: String, CaseIterable, Sendable {
         .destructiveForeground: ThemePair(light: .oklch(99, 0, 0), dark: .oklch(17, 0.045, 300)),
         .successText: ThemePair(light: .oklch(50, 0.14, 150), dark: .oklch(72, 0.13, 150)),
         .warningText: ThemePair(light: .oklch(50, 0.11, 70), dark: .oklch(80, 0.12, 85)),
+        .infoText: ThemePair(light: .oklch(50, 0.12, 240), dark: .oklch(72, 0.11, 240)),
         .warningForeground: ThemePair(light: .oklch(24, 0.015, 285), dark: .oklch(17, 0.045, 300)),
         .success: ThemePair(light: .oklch(62, 0.16, 150), dark: .oklch(72, 0.13, 150)),
         .warning: ThemePair(light: .oklch(75, 0.16, 80), dark: .oklch(80, 0.12, 85)),
         .info: ThemePair(light: .oklch(62, 0.12, 240), dark: .oklch(62, 0.12, 240)),
         .ring: ThemePair(light: .oklch(55, 0.16, 300), dark: .oklch(67, 0.14, 300)),
         .priorityLow: ThemePair(light: .oklch(62, 0.12, 240), dark: .oklch(62, 0.12, 240)),
-        .priorityMedium: ThemePair(light: .oklch(68, 0.14, 150), dark: .oklch(68, 0.14, 150)),
-        .priorityHigh: ThemePair(light: .oklch(76, 0.15, 75), dark: .oklch(80, 0.12, 85)),
-        .priorityUrgent: ThemePair(light: .oklch(68, 0.19, 45), dark: .oklch(72, 0.16, 45)),
+        .priorityMedium: ThemePair(light: .oklch(62, 0.14, 150), dark: .oklch(68, 0.14, 150)),
+        .priorityHigh: ThemePair(light: .oklch(64, 0.13, 75), dark: .oklch(80, 0.12, 85)),
+        .priorityUrgent: ThemePair(light: .oklch(66, 0.19, 45), dark: .oklch(72, 0.16, 45)),
         .priorityCritical: ThemePair(light: .oklch(58, 0.22, 27), dark: .oklch(66, 0.19, 25)),
         .priorityForeground: ThemePair(light: .oklch(17, 0.045, 300), dark: .oklch(17, 0.045, 300)),
         .grouped: ThemePair(light: .oklch(96.4, 0.006, 95), dark: .oklch(11, 0.01, 285)),

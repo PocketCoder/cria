@@ -82,7 +82,7 @@ struct ShellView: View {
                 onPalette: { showingPalette = true }, onNewTask: { addRequest = QuickAddRequest(title: "") }, onGo: jump
             ))
             .sheet(isPresented: $showingPalette) {
-                IOSCommandPalette(services: services, onChoose: choose)
+                IOSCommandPalette(services: services, onChoose: choose, undoMessage: undoCenter.nextMessage)
             }
             .sheet(item: $addRequest) { request in
                 QuickAddSheet(services: services, contextProjectId: nil, initialLine: request.title)
@@ -188,6 +188,7 @@ struct ShellView: View {
         case .savedFilter(let serverId): navigation.state.open(.savedFilter(serverId), on: .browse)
         case .task(let localId): navigation.state.push(.task(localId))
         case .newTask: addRequest = QuickAddRequest(title: "")
+        case .undo: undoCenter.undo()
         case .ramble: paletteSheet = .ramble
         case .photo: paletteSheet = .photo
         case .settings: paletteSheet = .settings

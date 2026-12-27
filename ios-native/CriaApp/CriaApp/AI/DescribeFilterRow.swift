@@ -57,7 +57,7 @@ struct DescribeFilterRow: View {
                 onQuery(query)
             }
         } catch {
-            errorMessage = AIPrompts.errorMessage(String(describing: error))
+            errorMessage = AIModelError.text(for: error)
         }
     }
 }

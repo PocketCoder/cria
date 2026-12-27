@@ -78,7 +78,7 @@ struct ProjectRowView: View {
                 .foregroundStyle(Color(.mutedForeground))
                 .rotationEffect(.degrees(row.isExpanded ? 180 : 0))
                 .motion(.spring(duration: 0.24, bounce: 0.25), value: row.isExpanded)
-                .frame(width: 32, height: 44)
+                .frame(width: max(32, Theme.touchTarget), height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)

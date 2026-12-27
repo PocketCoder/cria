@@ -2,6 +2,7 @@ import AVFoundation
 import Foundation
 import Observation
 import Speech
+import SwiftUI
 
 /// Why listening could not start, as a sentence the user can act on.
 private enum SpeechCaptureError: LocalizedError {
@@ -96,6 +97,9 @@ final class SpeechCapture {
     /// Listening, or finishing the last words. The transcript may still change.
     var isCapturing: Bool { isListening || awaitingFinal }
 
+    /// Only the Settings app can put this right.
+    var needsSettings: Bool { state == .denied }
+
     var problem: String? {
         switch state {
         case .denied: "Allow microphone and speech recognition for Cria in Settings to dictate."
@@ -184,4 +188,50 @@ final class SpeechCapture {
         guard speech else { return false }
         return await AVAudioApplication.requestRecordPermission()
     }
+}
+
+/// Stops listening when the microphone is taken away: a phone call or Siri, the headset being unplugged, or the app
+/// going to the background. The words so far stay, and the mic button starts again.
+struct StopListeningWhenInterrupted: ViewModifier {
+    let speech: SpeechCapture
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { speech.stop() }
+            }
+            .task {
+                for await _ in Self.interruptions() { speech.stop() }
+            }
+        #else
+        content
+        #endif
+    }
+
+    #if os(iOS)
+    /// The audio session posts these on its own queue, so they are read there and handed over as plain signals.
+    private nonisolated static func interruptions() -> AsyncStream<Void> {
+        AsyncStream { continuation in
+            let center = NotificationCenter.default
+            nonisolated(unsafe) let tokens = [
+                center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { note in
+                    let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                    if raw == AVAudioSession.InterruptionType.began.rawValue { continuation.yield() }
+                },
+                center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { note in
+                    let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                    if raw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { continuation.yield() }
+                },
+                center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: nil) { _ in
+                    continuation.yield()
+                }
+            ]
+            continuation.onTermination = { _ in
+                for token in tokens { NotificationCenter.default.removeObserver(token) }
+            }
+        }
+    }
+    #endif
 }

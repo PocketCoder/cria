@@ -66,7 +66,11 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
 - **Symbols, glass and motion:** When is `TaskSymbol.when` (calendar), Priority is `TaskSymbol.priority`
   (exclamation mark), the star is only a favourite and the flag only a deadline; the due date is called "Deadline" in
   the interface. Toasts use `floatingGlass()`. Anything that slides, grows or scrolls animates with `withMotion` or
-  `.motion(_:value:)`, which honour Reduce Motion. `touchExpanded` widens a small control's tap area on iOS.
+  `.motion(_:value:)`, and enters with `slideTransition()`, which honour Reduce Motion.
+- **Accessibility:** small iOS buttons need a 44pt tap area: `touchExpanded` widens one by set amounts, `criaHitTarget()`
+  brings one up to 44pt. Text on a surface uses the `...Text` tokens; `ThemeTokensTests` holds the contrast minimums,
+  Increase Contrast included.
+- **Notification permission** is asked for only from a user's action, through `NotificationPermission`, never by a scheduler.
 - **Linux:** the app cannot be compiled on Linux. `CriaKit` can with a Swift toolchain if the Keychain (`Security`),
   Darwin notifications, `FoundationNetworking` imports and a few CoreFoundation calls are stubbed in a scratch copy;
   macOS CI is the gate.

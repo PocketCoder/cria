@@ -182,7 +182,7 @@ final class AppModel {
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()
         AppIconBadge.clear()
-        await SpotlightIndexer.clear()
+        await SpotlightIndexer.shared.clear()
         if wipeLocalData { await wipeLocalFiles() }
         // After any wipe, so the widget does not read the old database one last time.
         WidgetCenter.shared.reloadAllTimelines()

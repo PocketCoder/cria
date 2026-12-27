@@ -32,8 +32,8 @@ struct SystemOnDeviceModel: OnDeviceModel {
             } catch is CancellationError {
                 throw AIModelError(message: "cancelled")
             } catch {
-                // The screen shows a plain sentence, so the detail is kept here.
-                Self.log.error("generate failed: \(String(describing: error))")
+                // The screen shows a plain sentence, so the detail is kept here. Private: it can quote the task's text.
+                Self.log.error("generate failed: \(String(describing: error), privacy: .private)")
                 throw AIModelError(message: String(describing: error))
             }
         }
@@ -45,6 +45,13 @@ struct SystemOnDeviceModel: OnDeviceModel {
 struct AIModelError: Error, CustomStringConvertible {
     let message: String
     var description: String { message }
+
+    /// What a screen shows when an AI action fails: the model's own errors by code, anything else (the store, say) as
+    /// elsewhere in the app.
+    static func text(for error: any Error) -> String {
+        guard let error = error as? AIModelError else { return ErrorMessage.text(for: error) }
+        return AIPrompts.errorMessage(error.message)
+    }
 }
 
 /// Whether the AI buttons show. Checked once per launch and again on demand; defaults to hidden until known.

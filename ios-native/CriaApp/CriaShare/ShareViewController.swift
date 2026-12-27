@@ -12,6 +12,8 @@ final class ShareViewController: UIViewController {
         view.backgroundColor = .systemBackground
         label.text = "Adding to Cria…"
         label.textAlignment = .center
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         label.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(label)
@@ -59,9 +61,10 @@ final class ShareViewController: UIViewController {
 
     private func finish(_ message: String, success: Bool) {
         label.text = message
+        UIAccessibility.post(notification: .announcement, argument: message)
         Task {
             // Long enough to read the message.
-            try? await Task.sleep(for: .seconds(success ? 0.6 : 1.8))
+            try? await Task.sleep(for: .seconds(success ? 0.6 : 4))
             if success {
                 extensionContext?.completeRequest(returningItems: nil)
             } else {

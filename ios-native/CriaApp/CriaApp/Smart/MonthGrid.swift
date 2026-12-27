@@ -70,7 +70,7 @@ struct MonthGrid: View {
             Image(systemName: systemImage)
                 .font(Theme.rowSubtitle.weight(.semibold))
                 .foregroundStyle(Color(.mutedForeground))
-                .frame(width: 36, height: 36)
+                .frame(width: max(36, Theme.touchTarget), height: max(36, Theme.touchTarget))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

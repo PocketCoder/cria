@@ -27,7 +27,7 @@ struct ReminderSection: View {
     let apply: (TaskPatch) -> Void
     let onCustomRepeat: () -> Void
     @State private var custom: Date?
-    @State private var systemDenied = false
+    @State private var permission: UNAuthorizationStatus?
 
     var body: some View {
         Section(Self.sectionTitle) {
@@ -45,7 +45,7 @@ struct ReminderSection: View {
             ForEach(Array(reminders.enumerated()), id: \.offset) { _, reminder in
                 ReminderRow(services: services, taskLocalId: task.localId, reminder: reminder, state: state)
             }
-            if !reminders.isEmpty && (systemDenied || !preferences.notificationsEnabled) { notificationWarning }
+            if !reminders.isEmpty && (permission?.allowsDelivery == false || !preferences.notificationsEnabled) { notificationWarning }
             // The Add row is always here, so it carries the read. Again on coming back from Settings, so the warning
             // clears once notifications are allowed.
             Group {
@@ -55,7 +55,7 @@ struct ReminderSection: View {
                     addMenu
                 }
             }
-            .task(id: scenePhase) { await readSystemDenied() }
+            .task(id: scenePhase) { permission = await NotificationPermission.status() }
         }
     }
 
@@ -76,10 +76,6 @@ struct ReminderSection: View {
         .accessibilityValue(summary)
     }
 
-    private func readSystemDenied() async {
-        systemDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
-    }
-
     #if os(macOS)
     private static var sectionTitle: LocalizedStringKey { "Reminders" }
     #else
@@ -97,12 +93,9 @@ struct ReminderSection: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color(.warning)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text(systemDenied
-                     ? "Notifications are off for Cria on this \(Self.deviceName), so reminders will not alert you."
-                     : "Notifications are switched off in Cria, so reminders will not alert you.")
-                    .font(Theme.caption)
-                Button("Open notification settings") {
-                    ExternalLink.openNotificationSettings()
+                Text(warningText).font(Theme.caption)
+                Button(canAsk ? "Allow notifications" : "Open notification settings") {
+                    if canAsk { askForPermission() } else { ExternalLink.openNotificationSettings() }
                 }
                 .font(Theme.chip)
                 .macPointer()
@@ -110,6 +103,23 @@ struct ReminderSection: View {
         }
         // Borderless, or a tap anywhere in the row would run the button.
         .buttonStyle(.borderless)
+    }
+
+    /// Nobody has answered the system's prompt yet, so Cria can still show it.
+    private var canAsk: Bool { permission == .notDetermined && preferences.notificationsEnabled }
+
+    private var warningText: String {
+        if canAsk { return "Cria needs your permission before reminders can alert you on this \(Self.deviceName)." }
+        return permission == .denied
+            ? "Notifications are off for Cria on this \(Self.deviceName), so reminders will not alert you."
+            : "Notifications are switched off in Cria, so reminders will not alert you."
+    }
+
+    private func askForPermission() {
+        Task {
+            await NotificationPermission.askForReminder()
+            permission = await NotificationPermission.status()
+        }
     }
 
     /// Moves the due date on by a preset. Interval presets count from the later of the due date and today; a due
@@ -210,6 +220,7 @@ struct ReminderSection: View {
 
     private func add(_ input: ReminderInput) {
         state.attempt { try services.store.addReminder(taskLocalId: task.localId, input) }
+        askForPermission()
     }
 }
 
