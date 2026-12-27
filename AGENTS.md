@@ -19,6 +19,7 @@ cd ios-native/CriaApp && xcodegen generate     # regenerate CriaApp.xcodeproj fr
 cd ios-native/CriaKit && swift test            # CriaKit unit tests
 cd ios-native && swiftlint lint --strict       # what CI runs
 scripts/bump.sh <patch|minor|major|X.Y.Z>      # bump VERSION
+scripts/screenshots.sh <ios|mac>               # marketing screenshots, into marketing/ (needs a Mac)
 ```
 
 App builds need Xcode on a Mac (see `ios-native/README.md`). **Always** run `swift test` and `swiftlint lint --strict`
@@ -102,7 +103,7 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
   `Cria (Nightly)` DMG and zip, with the update zip signed for Sparkle) and the single `publish` job then writes the
   rolling `nightly` release, `nightly-appcast.xml` (Sparkle) and `sidestore.json`.
   A Mac-only change does not rebuild the `.ipa`, and the other way round. Shared setup lives in
-  `.github/actions/apple-setup`. Tag releases are `release.yml`; `schema-drift.yml` and `pr-label.yml` are separate.
+  `.github/actions/apple-setup`. Tag releases are `release.yml`, with `screenshots.yml` for milestone tags; `schema-drift.yml` and `pr-label.yml` are separate.
 
 ## Sync rules
 
@@ -201,6 +202,12 @@ no personal info); otherwise they fall back to ad-hoc.
    for a tag without a `-` suffix, writes `appcast.xml` and `update.json` on gh-pages.
    **Push tags standalone** (`git push origin vX.Y.Z` only): GitHub can drop the tag event when branch and tag refs
    are pushed together.
+
+A milestone tag (`vX.N.0` only, not a patch or a prerelease) also runs `.github/workflows/screenshots.yml`, which attaches
+marketing screenshots of the iPhone and Mac apps to its own run, apart from the release so it can never block one.
+`scripts/screenshots.sh <ios|mac>` lists the scenes. A Debug build started with `-MarketingCapture <scene>`
+(`CriaApp/Marketing/MarketingCapture.swift`) runs on `DemoServer` (`CriaKit/Demo/`), which answers the app's requests
+from invented data. Keep all of it inside `#if DEBUG`, and add new demo content there when a screen needs it.
 
 Versioning is plain `0.x.y`; minor per milestone, patch for fixes.
 

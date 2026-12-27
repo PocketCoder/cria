@@ -2,10 +2,9 @@
 import AppKit
 
 /// Sets the Mac up for a marketing screenshot: no Dock or menu bar, a plain backdrop over the desktop, and the window
-/// centred in the top-left 1440 by 900 points of the screen, which is what the script photographs.
+/// centred on the main screen, which the script makes 1440 by 900 points and photographs whole.
 @MainActor
 enum MarketingStage {
-    private static let stage = NSSize(width: 1440, height: 900)
     private static let window = NSSize(width: 1240, height: 780)
     private static var backdrop: NSWindow?
 
@@ -19,10 +18,8 @@ enum MarketingStage {
         NSApp.presentationOptions = [.hideDock, .hideMenuBar]
         guard let screen = NSScreen.screens.first,
               let main = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else { return }
-        let area = NSRect(
-            x: screen.frame.minX, y: screen.frame.maxY - stage.height, width: stage.width, height: stage.height
-        )
-        showBackdrop(over: screen.frame, isDark: isDark)
+        let area = screen.frame
+        showBackdrop(over: area, isDark: isDark)
         main.setFrame(
             NSRect(x: area.midX - window.width / 2, y: area.midY - window.height / 2, width: window.width, height: window.height),
             display: true

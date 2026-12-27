@@ -5,7 +5,8 @@
 # Usage: scripts/screenshots.sh <ios|mac> [output folder]
 #   Needs a Mac with Xcode, and the project generated (cd ios-native/CriaApp && xcodegen generate).
 #   DEVICE picks the simulator; the default is the 6.9-inch iPhone the App Store asks for.
-#   The Mac run covers the whole screen while it works, and the terminal needs Screen Recording permission.
+#   The Mac run adds a virtual Retina screen (virtual-display.m), makes it the main one until it is done, and needs
+#   Screen Recording permission for the terminal.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,8 +15,10 @@ OUT="${2:-marketing}/$PLATFORM"
 DEVICE="${DEVICE:-iPhone 17 Pro Max}"
 WORK="$(mktemp -d)"
 APP_PID=""
+DISPLAY_PID=""
 cleanup() {
   if [ -n "$APP_PID" ]; then kill "$APP_PID" 2>/dev/null || true; fi
+  if [ -n "$DISPLAY_PID" ]; then kill "$DISPLAY_PID" 2>/dev/null || true; fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -37,7 +40,7 @@ wait_ready() { # file name
     fi
     sleep 1
   done
-  echo "$2: the app did not become ready within 2 minutes (it may have crashed)" >&2
+  echo "$2: not ready within 2 minutes (it may have crashed)" >&2
   return 1
 }
 
@@ -80,6 +83,10 @@ for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=
 capture_mac() {
   # A bundle id of its own keeps its preferences away from an installed Cria, and no Sparkle key means no update window.
   build CriaMac 'generic/platform=macOS' CRIA_BUNDLE_ID=io.cria.app.capture CRIA_SPARKLE_PUBLIC_KEY= ONLY_ACTIVE_ARCH=YES
+  clang -fobjc-arc -framework Cocoa scripts/virtual-display.m -o "$WORK/virtual-display"
+  "$WORK/virtual-display" >"$WORK/display.ready" &
+  DISPLAY_PID=$!
+  wait_ready "$WORK/display.ready" "virtual display"
 
   shoot() { # file scene appearance
     local ready="$WORK/$1.ready"
@@ -87,7 +94,7 @@ capture_mac() {
       -MarketingAppearance "$3" -AppleLanguages "(en-GB)" -AppleLocale en_GB >"$WORK/$1.log" 2>&1 &
     APP_PID=$!
     wait_ready "$ready" "$1" || { tail -20 "$WORK/$1.log" >&2; return 1; }
-    # The 1440 by 900 points MarketingStage lays out: 2880 by 1800 pixels on a Retina screen.
+    # The whole virtual screen, 2880 by 1800 pixels.
     screencapture -x -R 0,0,1440,900 "$OUT/$1.png"
     kill "$APP_PID" 2>/dev/null || true
     wait "$APP_PID" 2>/dev/null || true
