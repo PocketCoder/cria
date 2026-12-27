@@ -24,6 +24,10 @@ final class AppModel {
     /// racing the launch) cannot open the database twice.
     private var isStarting = false
     private var isStartingServices = false
+    /// Unsent changes on this device that belong, or may belong, to another account. Nothing syncs until the user answers.
+    private(set) var accountChange: AccountChange?
+    private var sessionWatch: Task<Void, Never>?
+    private var isSigningOut = false
     /// Why "delete local data" did not finish, for an alert. The account is signed out either way.
     private(set) var wipeError: String?
     #if os(macOS)
@@ -51,17 +55,34 @@ final class AppModel {
         guard !isStarting else { return }
         isStarting = true
         defer { isStarting = false }
+        watchSession()
         launchLog.info("start: hydrating credentials")
         await session.hydrate()
         status = await session.status
         launchLog.info("start: hydrate finished")
-        // Only ever set here: a Keychain that is not readable yet (before first unlock) must not blank the widget.
         if case .authenticated(let credentials) = status {
-            SignedInFlag.set(true)
             LinkShareSessionFlag.set(credentials.authMethod == .linkShare)
         }
         await startServicesIfNeeded()
         launchLog.info("start: finished")
+    }
+
+    /// The session can end by itself (a revoked or expired sign-in). Without this the app went on looking signed in while
+    /// nothing synced. Local data and unsent changes stay for the next sign-in.
+    private func watchSession() {
+        guard sessionWatch == nil else { return }
+        let session = session
+        sessionWatch = Task { [weak self] in
+            for await change in await session.statusChanges() where change == .unauthenticated {
+                await self?.sessionEnded()
+            }
+        }
+    }
+
+    private func sessionEnded() async {
+        guard case .authenticated = status, !isSigningOut, await session.status == .unauthenticated else { return }
+        launchLog.error("session: ended by the server, signing out")
+        await signOut()
     }
 
     /// The launch safety net: if credentials are still loading after the spinner's grace period, show the sign-in
@@ -87,9 +108,9 @@ final class AppModel {
         launchLog.info("takeover: finished")
         switch outcome {
         case .adopted:
+            await nameAdoptedAccount()
             status = await session.status
             if case .authenticated(let credentials) = status {
-                SignedInFlag.set(true)
                 LinkShareSessionFlag.set(credentials.authMethod == .linkShare)
             }
             await startServicesIfNeeded()
@@ -104,11 +125,22 @@ final class AppModel {
     }
     #endif
 
+    #if os(macOS)
+    /// The desktop app's sign-in does not say whose it is: ask the server, so another account's data is not reused.
+    private func nameAdoptedAccount() async {
+        guard case .authenticated(var credentials) = await session.status, credentials.account == nil,
+              let user = try? await api.currentUser() else { return }
+        // A refresh during that read may have replaced the tokens.
+        if case .authenticated(let current) = await session.status { credentials = current }
+        credentials.account = String(user.id)
+        try? await session.signIn(credentials)
+    }
+    #endif
+
     func signedIn(_ result: SignInResult) async throws {
         try await session.signIn(result.credentials)
         status = await session.status
         if case .authenticated = status {
-            SignedInFlag.set(true)
             LinkShareSessionFlag.set(result.credentials.authMethod == .linkShare)
         }
         await startServicesIfNeeded()
@@ -116,11 +148,15 @@ final class AppModel {
 
     /// `wipeLocalData` also deletes the database, queued blobs and cached backgrounds.
     func signOut(wipeLocalData: Bool = false) async {
+        isSigningOut = true
+        defer { isSigningOut = false }
+        accountChange = nil
         // First, so the widget, extensions and an in-flight reminder pass stop treating the account as signed in.
         SignedInFlag.set(false)
         LinkShareSessionFlag.set(false)
         await services?.stop()
         services = nil
+        TimeTracker.shared.reset()
         await session.signOut()
         status = await session.status
         // The previous account's task titles must not stay in system search, Notification Centre or on the Home Screen.
@@ -171,13 +207,17 @@ final class AppModel {
     }
 
     private func startServicesIfNeeded() async {
-        guard case .authenticated = status, services == nil, !isStartingServices else { return }
+        guard case .authenticated(let credentials) = status, services == nil, !isStartingServices, accountChange == nil
+        else { return }
         isStartingServices = true
         defer { isStartingServices = false }
         do {
             let root = CriaPaths.dataDirectory()
             launchLog.info("services: opening database")
-            let database = try CriaDatabase.open(at: CriaPaths.databaseURL(root: root))
+            guard let database = try openDatabase(root: root, for: AccountIdentity(credentials)) else { return }
+            // Only once the data is known to be this account's: the widget and extensions write to it on this flag. A
+            // Keychain that is not readable yet (before first unlock) never clears it, so the widget does not go blank.
+            SignedInFlag.set(true)
             launchLog.info("services: database open, building services")
             let built = await AppServices(
                 api: api,
@@ -189,9 +229,75 @@ final class AppModel {
             startupError = nil
             launchLog.info("services: ready")
             Task { await built.start() }
+            if credentials.account == nil, credentials.authMethod != .linkShare {
+                Task { await recordOwner(credentials, services: built) }
+            }
         } catch {
             launchLog.error("services: failed: \(String(describing: error), privacy: .public)")
             startupError = ErrorMessage.text(for: error)
         }
     }
+
+    /// A sign-in stored by an older version does not say whose it is. Asked once per launch, so that a later sign-in can
+    /// tell whether the data is its own.
+    private func recordOwner(_ credentials: Credentials, services built: AppServices) async {
+        guard let user = try? await api.currentUser(), services === built else { return }
+        let identity = AccountIdentity(serverURL: credentials.serverURL, account: String(user.id))
+        try? built.store.claim(for: identity)
+    }
+
+    /// Opens the database for this account. Another account's data with nothing left to send is replaced; with unsent
+    /// changes it returns nil and `accountChange` asks, because sent from here they would change the wrong tasks.
+    private func openDatabase(root: URL, for identity: AccountIdentity) throws -> CriaDatabase? {
+        let url = CriaPaths.databaseURL(root: root)
+        var database = try CriaDatabase.open(at: url)
+        switch try CriaStore(database: database).accountDecision(for: identity) {
+        case .proceed:
+            break
+        case .replace:
+            launchLog.info("services: replacing another account's data")
+            try database.close()
+            try LocalDataWipe.wipe(root: root)
+            LocalDataWipe.forgetAccount()
+            database = try CriaDatabase.open(at: url)
+        case .ask(let unsent, let server, let ownerKnown):
+            launchLog.info("services: unsent changes from another sign-in, asking")
+            try database.close()
+            // The widget and extensions must not use this data while it is undecided.
+            SignedInFlag.set(false)
+            accountChange = AccountChange(unsent: unsent, server: server, ownerKnown: ownerKnown)
+            return nil
+        }
+        try CriaStore(database: database).claim(for: identity)
+        return database
+    }
+
+    /// The answer to `accountChange`: delete the old data, or (only offered when its owner is not known) take it over.
+    func resolveAccountChange(keepChanges: Bool) async {
+        guard accountChange != nil, case .authenticated(let credentials) = status else { return }
+        do {
+            let root = CriaPaths.dataDirectory()
+            if keepChanges {
+                let database = try CriaDatabase.open(at: CriaPaths.databaseURL(root: root))
+                try CriaStore(database: database).claim(for: AccountIdentity(credentials))
+                try database.close()
+            } else {
+                try LocalDataWipe.wipe(root: root)
+                LocalDataWipe.forgetAccount()
+            }
+            startupError = nil
+        } catch {
+            startupError = ErrorMessage.text(for: error)
+        }
+        accountChange = nil
+        await startServicesIfNeeded()
+    }
+}
+
+/// See `AppModel.accountChange`.
+struct AccountChange: Equatable {
+    let unsent: Int
+    /// The server the changes were made for, when known.
+    let server: String?
+    let ownerKnown: Bool
 }

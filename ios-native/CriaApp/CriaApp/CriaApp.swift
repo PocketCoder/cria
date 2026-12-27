@@ -108,6 +108,8 @@ struct RootView: View {
                 .task { await SummaryScheduler.run(store: services.store) }
                 .task { await SyncSideEffects.run(services: services) }
                 .task { await AppIconBadge.run(store: services.store) }
+            } else if let change = model.accountChange {
+                AccountChangeView(model: model, change: change)
             } else if let error = model.startupError {
                 Text(error).padding()
             } else {
