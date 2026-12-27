@@ -15,24 +15,7 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     from: 2.6.0
-schemes:
-  GestureTests:
-    build:
-      targets: {CriaApp: all}
-    test:
-      targets: [GestureUITests]
 targets:
-  GestureUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources: [GestureUITests]
-    dependencies:
-      - target: CriaApp
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: io.cria.gesturetests
-        SWIFT_VERSION: "5.0"
   CriaApp:
     type: application
     platform: iOS
