@@ -38,7 +38,7 @@ struct InlineReminderMenu: View {
         } label: {
             Image(systemName: reminders.value.isEmpty ? "bell" : "bell.fill")
                 .frame(width: size, height: size)
-                .contentShape(Rectangle())
+                .touchExpanded(horizontal: 2, vertical: 4)
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)

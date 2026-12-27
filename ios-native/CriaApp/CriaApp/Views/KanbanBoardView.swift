@@ -76,7 +76,7 @@ struct KanbanBoardView: View {
     private var collapsedIds: Set<String> { KanbanCollapse.decode(collapsedText) }
 
     private func toggleCollapsed(_ bucketLocalId: String) {
-        withAnimation(.snappy(duration: 0.25)) {
+        withMotion(.snappy(duration: 0.25)) {
             collapsedText = KanbanCollapse.toggled(collapsedText, bucketLocalId: bucketLocalId)
         }
     }
@@ -224,7 +224,7 @@ extension KanbanBoardView {
         .scrollPosition(id: $shownColumn, anchor: .leading)
         // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
         .scrollIndicators(Theme.horizontalScrollIndicators)
-        .animation(.snappy(duration: 0.25), value: dragging)
+        .motion(.snappy(duration: 0.25), value: dragging)
         .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in endStaleDrag() })
     }
 

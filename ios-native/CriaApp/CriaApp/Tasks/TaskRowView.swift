@@ -135,7 +135,7 @@ struct TaskRowView: View {
         return parts.joined(separator: ", ")
     }
 
-    /// Design system v2: the start date is the task's "When", shown (marigold, with a star) while it is today or
+    /// Design system v2: the start date is the task's "When", shown (marigold, with a calendar) while it is today or
     /// ahead; once it has passed the task is simply under way and the chip would be noise.
     private var whenDate: String? {
         guard !task.done, let start = task.startDate, !DueDates.isOverdue(start, now: Date()) else { return nil }
@@ -182,7 +182,10 @@ struct TaskRowView: View {
             layout {
                 if let progress = tree.progress { subtaskChip(progress) }
                 if let when {
-                    CriaChip(text: DueDates.label(when, now: Date(), display: dateDisplay), systemImage: "star", tint: Color(.warningText))
+                    CriaChip(
+                        text: DueDates.label(when, now: Date(), display: dateDisplay),
+                        systemImage: TaskSymbol.when, tint: Color(.warningText)
+                    )
                 }
                 if let due {
                     // Design system v2: the due date is the deadline, flagged, and coral once it is today or past.
@@ -317,7 +320,10 @@ extension TaskRowView {
         HStack(spacing: 10) {
             if let progress = tree.progress { MacSignal.subtasks(done: progress.done, total: progress.total) }
             if let start = whenDate {
-                MacSignal(systemImage: "star", text: DueDates.label(start, now: Date(), display: dateDisplay), tint: Color(.warningText))
+                MacSignal(
+                    systemImage: TaskSymbol.when, text: DueDates.label(start, now: Date(), display: dateDisplay),
+                    tint: Color(.warningText)
+                )
             }
             if let due = task.dueDate {
                 MacSignal(systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay), tint: macDueTint(due))
@@ -368,7 +374,7 @@ extension TaskRowView {
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(MacTheme.label3)
                     .rotationEffect(.degrees(collapsed ? 0 : 90))
-                    .animation(.snappy(duration: 0.2), value: collapsed)
+                    .motion(.snappy(duration: 0.2), value: collapsed)
                     .frame(width: 14, height: 18)
                     .contentShape(Rectangle())
             }

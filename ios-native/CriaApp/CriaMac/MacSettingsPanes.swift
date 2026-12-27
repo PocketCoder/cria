@@ -149,7 +149,7 @@ struct MacCustomisePane: View {
         Section("Projects") {
             Toggle(isOn: $prefs.value.custom.kanbanSortByDue) {
                 MacSettingRow(
-                    title: "Sort board cards by due date",
+                    title: "Sort board cards by deadline",
                     help: "Soonest first, undated last. Dragging then only moves a card between columns."
                 )
             }

@@ -60,6 +60,10 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
   Newsreader reading face (`ReadingType`, fonts in `CriaApp/Fonts/`, OFL). Due chips turn red only when
   `DueDates.isDeadlinePressing` (today or overdue). A list row opens in place as `InlineTaskCard` through the
   shell's `\.inlineTaskState`; set it to nil where rows must open the task directly (the Mac inspector does).
+- **Symbols, glass and motion:** When is `TaskSymbol.when` (calendar), Priority is `TaskSymbol.priority`
+  (exclamation mark), the star is only a favourite and the flag only a deadline; the due date is called "Deadline" in
+  the interface. Toasts use `floatingGlass()`. Anything that slides, grows or scrolls animates with `withMotion` or
+  `.motion(_:value:)`, which honour Reduce Motion. `touchExpanded` widens a small control's tap area on iOS.
 - **Linux:** the app cannot be compiled on Linux. `CriaKit` can with a Swift toolchain if the Keychain (`Security`),
   Darwin notifications, `FoundationNetworking` imports and a few CoreFoundation calls are stubbed in a scratch copy;
   macOS CI is the gate.

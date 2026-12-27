@@ -66,7 +66,7 @@ struct ViewSettingsSheet: View {
                 } footer: {
                     Text(
                         "Leave empty to show every task. With the switch on, a task with no value for a field in the filter, "
-                            + "such as no due date, still shows."
+                            + "such as no deadline, still shows."
                     )
                 }
                 if isBoard { bucketSections }

@@ -39,7 +39,7 @@ struct CustomiseSettingsSection: View {
         }
         Section {
             Toggle(isOn: $prefs.value.custom.kanbanSortByDue) {
-                SettingsLabel("Sort board cards by due date", symbol: "calendar.badge.clock", token: .coral500)
+                SettingsLabel("Sort board cards by deadline", symbol: "calendar.badge.clock", token: .coral500)
             }
             Toggle(isOn: $prefs.value.custom.syncProjectViews) {
                 SettingsLabel("Sync project views", symbol: "arrow.triangle.2.circlepath", token: .sky500)

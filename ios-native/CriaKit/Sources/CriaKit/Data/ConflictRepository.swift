@@ -35,7 +35,7 @@ public struct ConflictFieldDiff: Equatable, Sendable {
 }
 
 private let fieldLabels: [String: String] = [
-    "title": "Title", "description": "Description", "done": "Done", "due_date": "Due date",
+    "title": "Title", "description": "Description", "done": "Done", "due_date": "Deadline",
     "start_date": "Start date", "end_date": "End date", "priority": "Priority", "percent_done": "Progress",
     "hex_color": "Colour", "position": "Position", "parent_project_id": "Parent project", "is_archived": "Archived",
     "is_favorite": "Favourite", "identifier": "Identifier"

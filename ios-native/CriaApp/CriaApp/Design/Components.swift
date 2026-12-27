@@ -106,6 +106,12 @@ struct PriorityCheck: View {
     @Environment(\.preferences) private var preferences
 
     private var color: Color { ThemeToken.priority(priority).map { Color($0) } ?? Color(.mutedForeground) }
+
+    /// The tick on a filled ring: dark on the priority colours, where white fell under 3:1 (1.9 on High in dark mode).
+    static func tick(_ priority: Int) -> Color {
+        ThemeToken.priority(priority) == nil ? Color(.primaryForeground) : Color(.priorityForeground)
+    }
+
     private var ring: CGFloat { size * min(max(typeScale, 1), 1.6) }
 
     var body: some View {
@@ -131,7 +137,7 @@ struct PriorityCheck: View {
                 if isDone {
                     Image(systemName: "checkmark")
                         .font(.system(size: ring * 0.5, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Self.tick(priority))
                         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale.combined(with: .opacity))
                 }
             }
@@ -346,9 +352,11 @@ extension View {
 
     /// FAB pinned bottom-trailing, above the tab bar. For list screens only (not Search or task detail). The extra
     /// bottom margin lets the last row scroll clear of the button.
-    func criaFab(menu: [FabMenuItem] = [], _ action: @escaping () -> Void) -> some View {
-        contentMargins(.bottom, CriaFab.clearance, for: .scrollContent)
-            .overlay(alignment: .bottomTrailing) { CriaFab(action: action, menuItems: menu) }
+    func criaFab(menu: [FabMenuItem] = [], isHidden: Bool = false, _ action: @escaping () -> Void) -> some View {
+        contentMargins(.bottom, isHidden ? 0 : CriaFab.clearance, for: .scrollContent)
+            .overlay(alignment: .bottomTrailing) {
+                if !isHidden { CriaFab(action: action, menuItems: menu).transition(.opacity) }
+            }
     }
 
     /// Prominent button: Liquid Glass on iOS 26, filled primary capsule before.

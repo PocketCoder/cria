@@ -92,7 +92,7 @@ struct TableEditCell: View {
         case .labels: return "tag"
         case .assignees: return "person"
         case .dueDate: return "flag"
-        case .startDate: return "star"
+        case .startDate: return TaskSymbol.when
         default: return "calendar"
         }
     }

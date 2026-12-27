@@ -7,7 +7,7 @@ import UserNotifications
 
 /// The reminder presets relative to the due date, shared by the Reminders section and the inspector's Add menu.
 let reminderPresets: [(title: String, period: Int)] = [
-    ("At due time", 0), ("5 minutes before", -300), ("1 hour before", -3600)
+    ("At the deadline", 0), ("5 minutes before", -300), ("1 hour before", -3600)
 ]
 
 /// The due date, its repeat and the reminders, together. Reminders ride the task update, so each change is queued
@@ -41,7 +41,7 @@ struct ReminderSection: View {
                 RepeatRow(task: task, apply: apply, onCustom: onCustomRepeat)
             }
             #endif
-            // Position as identity: two reminders can read the same ("1 day before due date" twice).
+            // Position as identity: two reminders can read the same ("1 day before deadline" twice).
             ForEach(Array(reminders.enumerated()), id: \.offset) { _, reminder in
                 ReminderRow(services: services, taskLocalId: task.localId, reminder: reminder, state: state)
             }
@@ -83,7 +83,7 @@ struct ReminderSection: View {
     #if os(macOS)
     private static var sectionTitle: LocalizedStringKey { "Reminders" }
     #else
-    private static var sectionTitle: LocalizedStringKey { "Due & reminders" }
+    private static var sectionTitle: LocalizedStringKey { "Deadline & reminders" }
     #endif
 
     /// Reminders are stored on the server either way, but this phone only alerts when the OS and Cria's switch allow it.
@@ -139,7 +139,7 @@ struct ReminderSection: View {
                 Section {
                     presetButtons
                 } header: {
-                    if !DueDates.hasTimeOfDay(due) { Text("The due date has no time, so these count from midnight") }
+                    if !DueDates.hasTimeOfDay(due) { Text("The deadline has no time, so these count from midnight") }
                 }
             }
             Button("In one hour") { add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600)))) }
