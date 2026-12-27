@@ -1,13 +1,17 @@
+import Foundation
 #if os(macOS)
 import CoreGraphics
-import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+#else
+import UIKit
+#endif
 
-/// Re-encodes a picked photo as JPEG for an upload, the Mac counterpart of the `UIGraphicsImageRenderer` code in
-/// `AvatarImage` and `BackgroundImage`: longest side capped at `maxSide` (never enlarged), orientation applied, and a
-/// white backdrop because JPEG has no alpha.
+/// Re-encodes a picked photo as JPEG for an upload (`AvatarImage`, `BackgroundImage`): longest side capped at `maxSide`
+/// (never enlarged), orientation applied, and a white backdrop because JPEG has no alpha. Nil when the data is not an
+/// image.
 enum JPEGReencoder {
+    #if os(macOS)
     static func jpeg(from data: Data, maxSide: CGFloat, quality: CGFloat) -> Data? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -35,5 +39,23 @@ enum JPEGReencoder {
         guard CGImageDestinationFinalize(destination) else { return nil }
         return output as Data
     }
+    #else
+    @MainActor
+    static func jpeg(from data: Data, maxSide: CGFloat, quality: CGFloat) -> Data? {
+        guard let image = PlatformImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
+        let longest = max(image.size.width, image.size.height)
+        let factor = min(1, maxSide / longest)
+        let size = CGSize(width: max(1, (image.size.width * factor).rounded()), height: max(1, (image.size.height * factor).rounded()))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let rendered = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            // JPEG has no alpha: a transparent PNG would otherwise come out black.
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        return rendered.jpegData(compressionQuality: quality)
+    }
+    #endif
 }
-#endif

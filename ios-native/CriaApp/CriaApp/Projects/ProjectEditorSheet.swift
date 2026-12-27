@@ -16,14 +16,6 @@ enum ProjectEditorTarget: Identifiable {
     }
 }
 
-/// The colours offered by the project editor (`PROJECT_COLORS` in `sidebarLogic.ts`).
-private let projectColours = [
-    "ef4444", "f97316", "eab308", "22c55e", "06b6d4", "3b82f6", "8b5cf6", "ec4899", "78716c", "000000"
-]
-
-/// Spoken names for the swatches, in the same order, so VoiceOver does not read out raw hex.
-private let projectColourNames = ["Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink", "Grey", "Black"]
-
 struct ProjectEditorSheet: View {
     let services: AppServices
     let target: ProjectEditorTarget
@@ -35,8 +27,6 @@ struct ProjectEditorSheet: View {
     /// What the editor's text needs at the current width.
     @State private var descriptionHeight: CGFloat = 0
     @State private var colour: String?
-    /// Counts swatch taps, for the selection haptic.
-    @State private var swatchPicks = 0
     @State private var identifier = ""
     @State private var parent: String?
     @State private var isArchived = false
@@ -97,13 +87,7 @@ struct ProjectEditorSheet: View {
                 }
                 identifierSection
                 Section("Colour") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            swatch(nil)
-                            ForEach(projectColours, id: \.self) { swatch($0) }
-                        }
-                    }
-                    .sensoryFeedback(.selection, trigger: swatchPicks)
+                    ColourSwatchRow(selection: $colour)
                 }
                 Section("Parent project") {
                     Picker("Parent", selection: $parent) {
@@ -161,23 +145,6 @@ struct ProjectEditorSheet: View {
                 Text("Optional. Up to \(ProjectIdentifier.maxLength) characters, unique to this project. Tasks are numbered like PROJ-12.")
             }
         }
-    }
-
-    private func swatch(_ hex: String?) -> some View {
-        Button {
-            colour = hex
-            swatchPicks += 1
-        } label: {
-            Circle()
-                .fill(Color(hexString: hex) ?? Color(.muted))
-                .frame(width: 28, height: 28)
-                .overlay(Circle().stroke(Color(.primary), lineWidth: colour == hex ? 3 : 0))
-                .overlay { if hex == nil { Image(systemName: "slash.circle").font(Theme.caption) } }
-        }
-        .buttonStyle(.plain)
-        .macPointer()
-        .accessibilityLabel(hex.flatMap { projectColours.firstIndex(of: $0) }.map { projectColourNames[$0] } ?? hex ?? "No colour")
-        .accessibilityAddTraits(colour == hex ? .isSelected : [])
     }
 
     private func load() {
