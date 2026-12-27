@@ -35,7 +35,7 @@ struct OutboxView: View {
             if !live.value.failed.isEmpty { failedSection }
         }
         .overlay {
-            if live.value.waiting.isEmpty && live.value.failed.isEmpty {
+            if live.hasLoaded && live.value.waiting.isEmpty && live.value.failed.isEmpty {
                 ContentUnavailableView("Everything's synced", systemImage: "checkmark.circle",
                                        description: Text("Nothing is waiting to sync."))
             }
