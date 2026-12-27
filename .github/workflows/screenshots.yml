@@ -45,4 +45,4 @@ jobs:
         with: {swiftlint: 'true', generate: 'false'}
       - run: cd ios-native && swiftlint lint --strict --quiet
       - if: ${{ !cancelled() }}
-        run: cd ios-native/CriaKit && swift test 2>&1 | grep -E "error|warning: unre|Executed [0-9]{3,}"; exit ${PIPESTATUS[0]}
+        run: cd ios-native/CriaKit && swift test 2>&1 | grep -E "error|Executed [0-9]{3,}"; exit ${PIPESTATUS[0]}
