@@ -24,7 +24,7 @@
 @property(readonly) unsigned int displayID;
 @end
 
-static void wait(double seconds) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]]; }
+static void pause_for(double seconds) { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]]; }
 
 int main(void) {
     @autoreleasepool {
@@ -44,7 +44,7 @@ int main(void) {
         settings.hiDPI = 1;
         settings.modes = @[[[CGVirtualDisplayMode alloc] initWithWidth:1440 height:900 refreshRate:60]];
         if (![display applySettings:settings]) { fprintf(stderr, "no virtual display\n"); return 1; }
-        wait(3);
+        pause_for(3);
 
         // The display at the origin is the main one.
         CGDisplayConfigRef config;
@@ -52,7 +52,7 @@ int main(void) {
         CGConfigureDisplayOrigin(config, display.displayID, 0, 0);
         CGConfigureDisplayOrigin(config, original, 1440, 0);
         CGError error = CGCompleteDisplayConfiguration(config, kCGConfigureForAppOnly);
-        wait(2);
+        pause_for(2);
         if (error != kCGErrorSuccess || CGMainDisplayID() != display.displayID) {
             fprintf(stderr, "the virtual display did not become the main one (%d)\n", error);
             return 1;
@@ -60,7 +60,7 @@ int main(void) {
         printf("ready\n");
         fflush(stdout);
         // Goes away with the script that started it, however that ends.
-        while (getppid() != 1) wait(1);
+        while (getppid() != 1) pause_for(1);
         return display ? 0 : 1;
     }
 }
