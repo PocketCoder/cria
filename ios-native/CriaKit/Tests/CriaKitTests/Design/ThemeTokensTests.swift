@@ -55,39 +55,38 @@ final class ThemeTokensTests: XCTestCase {
     private static let texts: [ThemeToken] = [.mutedForeground, .successText, .warningText, .infoText]
     private static let surfaces: [ThemeToken] = [.background, .cell, .grouped]
 
-    /// WCAG contrast ratio.
-    private func contrast(_ first: ColorSpec, _ second: ColorSpec) -> Double {
-        func luminance(_ spec: ColorSpec) -> Double {
-            let rgb = spec.rgb
-            let linear = [rgb.red, rgb.green, rgb.blue].map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
-            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    /// Relative luminance of a token. Works from tokens, because macOS has a `ColorSpec` of its own and the bare type
+    /// name is ambiguous there.
+    private func luminance(_ token: ThemeToken, isDark: Bool, highContrast: Bool) -> Double {
+        func linearised(_ channel: Double) -> Double {
+            if channel <= 0.04045 { return channel / 12.92 }
+            return pow((channel + 0.055) / 1.055, 2.4)
         }
-        let pair = [luminance(first), luminance(second)].sorted()
-        return (pair[1] + 0.05) / (pair[0] + 0.05)
+        let rgb = token.spec(isDark: isDark, highContrast: highContrast).rgb
+        let red: Double = 0.2126 * linearised(rgb.red)
+        let green: Double = 0.7152 * linearised(rgb.green)
+        let blue: Double = 0.0722 * linearised(rgb.blue)
+        return red + green + blue
     }
 
     /// Graphics need 3:1 and text 4.5:1; with Increase Contrast on, 4.5:1 and 7:1.
     func testContrastOnEverySurface() {
         for highContrast in [false, true] {
             for isDark in [false, true] {
-                func spec(_ token: ThemeToken) -> ColorSpec { token.spec(isDark: isDark, highContrast: highContrast) }
-                let mode = "dark \(isDark), high contrast \(highContrast)"
+                func assertContrast(_ token: ThemeToken, on surface: ThemeToken, atLeast minimum: Double) {
+                    let first = luminance(token, isDark: isDark, highContrast: highContrast)
+                    let second = luminance(surface, isDark: isDark, highContrast: highContrast)
+                    let ratio: Double = (max(first, second) + 0.05) / (min(first, second) + 0.05)
+                    XCTAssertGreaterThanOrEqual(
+                        ratio, minimum, "\(token) on \(surface), dark \(isDark), high contrast \(highContrast)"
+                    )
+                }
                 for surface in Self.surfaces {
-                    for token in Self.priorities {
-                        let ratio = contrast(spec(token), spec(surface))
-                        XCTAssertGreaterThanOrEqual(ratio, highContrast ? 4.5 : 3, "\(token) on \(surface), \(mode)")
-                    }
-                    for token in Self.texts {
-                        let ratio = contrast(spec(token), spec(surface))
-                        XCTAssertGreaterThanOrEqual(ratio, highContrast ? 7 : 4.5, "\(token) on \(surface), \(mode)")
-                    }
+                    for token in Self.priorities { assertContrast(token, on: surface, atLeast: highContrast ? 4.5 : 3) }
+                    for token in Self.texts { assertContrast(token, on: surface, atLeast: highContrast ? 7 : 4.5) }
                 }
-                for token in Self.priorities {
-                    XCTAssertGreaterThanOrEqual(contrast(spec(.priorityForeground), spec(token)), 3, "tick on \(token), \(mode)")
-                }
-                if highContrast {
-                    XCTAssertGreaterThanOrEqual(contrast(spec(.border), spec(.background)), 3, "border, \(mode)")
-                }
+                for token in Self.priorities { assertContrast(.priorityForeground, on: token, atLeast: 3) }
+                if highContrast { assertContrast(.border, on: .background, atLeast: 3) }
             }
         }
     }
