@@ -114,9 +114,7 @@ struct KanbanCardView: View {
                 onRequest: { quickRequest = $0 }
             )
         }
-        .modifier(TaskQuickPrompts(
-            services: services, target: TaskQuickTarget(task), request: $quickRequest, onSubtask: onSubtask
-        ))
+        .modifier(TaskQuickPrompts(services: services, target: TaskQuickTarget(task), request: $quickRequest, onSubtask: onSubtask))
         .errorHaptic(failure)
         .failureAlert(message: $failure)
     }
@@ -336,12 +334,10 @@ extension KanbanCardView {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The count covers every subtask: those listed in the card and those with a card elsewhere.
-    private var macProgress: SubtaskProgress? { progress }
     private var hasNotes: Bool { MacSignal.hasNotes(task.description) }
     private var commentCount: Int { task.serverId.flatMap { commentCounts[$0] } ?? 0 }
     private func macHasSignals(hasNotes: Bool) -> Bool {
-        macProgress != nil || hasChips || task.repeatAfter > 0 || hasNotes || commentCount > 0
+        progress != nil || hasChips || task.repeatAfter > 0 || hasNotes || commentCount > 0
     }
 
     @ViewBuilder private var whenSignal: some View {
@@ -356,7 +352,7 @@ extension KanbanCardView {
     /// The Mac card's line: the same quiet glyphs as a Mac row (`MacSignal`), in the same order.
     @ViewBuilder private func macSignals(hasNotes: Bool) -> some View {
         Group {
-            if let progress = macProgress {
+            if let progress {
                 if subtaskPointers.isEmpty && subtasks.isEmpty {
                     MacSignal.subtasks(done: progress.done, total: progress.total)
                 } else {
