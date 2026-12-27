@@ -39,12 +39,30 @@ final class AppModel {
     #endif
 
     init() {
-        let core = HTTPCore()
+        let (core, credentials) = Self.makeNetwork()
         self.core = core
-        let session = AuthSession(core: core, resolver: .shared)
+        let session = AuthSession(store: credentials, core: core, resolver: .shared)
         self.session = session
         self.api = ApiClient(session: session, core: core, resolver: .shared)
         self.loginService = LoginService(core: core, resolver: .shared)
+    }
+
+    /// The real network and Keychain, or the demo server in a Debug build launched for a marketing screenshot.
+    private static func makeNetwork() -> (HTTPCore, CredentialStore) {
+        #if DEBUG
+        if let capture = MarketingCapture.current {
+            capture.prepare()
+            return (capture.makeCore(), capture.makeCredentialStore())
+        }
+        #endif
+        return (HTTPCore(), CredentialStore())
+    }
+
+    private static func dataDirectory() -> URL {
+        #if DEBUG
+        if let capture = MarketingCapture.current { return capture.dataDirectory }
+        #endif
+        return CriaPaths.dataDirectory()
     }
 
     func start() async {
@@ -175,7 +193,7 @@ final class AppModel {
         isStartingServices = true
         defer { isStartingServices = false }
         do {
-            let root = CriaPaths.dataDirectory()
+            let root = Self.dataDirectory()
             launchLog.info("services: opening database")
             let database = try CriaDatabase.open(at: CriaPaths.databaseURL(root: root))
             launchLog.info("services: database open, building services")
@@ -188,7 +206,12 @@ final class AppModel {
             services = built
             startupError = nil
             launchLog.info("services: ready")
-            Task { await built.start() }
+            Task {
+                await built.start()
+                #if DEBUG
+                await MarketingCapture.current?.show(in: self, services: built)
+                #endif
+            }
         } catch {
             launchLog.error("services: failed: \(String(describing: error), privacy: .public)")
             startupError = ErrorMessage.text(for: error)

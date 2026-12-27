@@ -13,7 +13,7 @@ struct PriorityChip: View {
     var body: some View {
         if let name = TableCells.priorityName(priority) {
             CriaChip(
-                text: name, systemImage: "flag.fill",
+                text: name, systemImage: TaskSymbol.priority,
                 tint: ThemeToken.priority(priority).map { Color($0) } ?? Color(.mutedForeground)
             )
         }

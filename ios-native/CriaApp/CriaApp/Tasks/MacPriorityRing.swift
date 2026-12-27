@@ -9,22 +9,21 @@ struct MacPriorityRing: View {
     let priority: Int
     let isDone: Bool
     var size: CGFloat = Theme.checkSize
-    let action: () -> Void
+    /// Returns false when the change was refused, so the sound and pop do not claim it worked.
+    let action: () -> Bool
     @State private var burst = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.playsCompletionSound) private var playsSound
     @Environment(\.preferences) private var preferences
 
-    private var tickColor: Color { priority > 0 ? Color(.priorityForeground) : .white }
     private var color: Color { ThemeToken.priority(priority).map { Color($0) } ?? MacTheme.label3 }
+    private var tickTint: Color { PriorityCheck.tick(priority) }
 
     var body: some View {
         Button {
-            if !isDone {
-                if !reduceMotion { burst += 1 }
-                if playsSound { CompletionSound.play(preferences.custom.completionTone) }
-            }
-            action()
+            guard action(), !isDone else { return }
+            if !reduceMotion { burst += 1 }
+            if playsSound { CompletionSound.play(preferences.custom.completionTone) }
         } label: {
             face
                 .frame(width: max(Theme.checkTarget, size), height: max(Theme.checkTarget, size))
@@ -44,7 +43,7 @@ struct MacPriorityRing: View {
             Circle().strokeBorder(color, lineWidth: 1.5)
             // Always there, so the keyframes see the tap's trigger and draw the tick in.
             Color.clear
-                .keyframeAnimator(initialValue: 1.0, trigger: burst) { [tick = size * 0.62, tint = tickColor] _, progress in
+                .keyframeAnimator(initialValue: 1.0, trigger: burst) { [tick = size * 0.62, tint = tickTint] _, progress in
                     Self.tickPath(tick)
                         .trim(from: 0, to: SpringSmooth.value(progress))
                         .stroke(tint, style: StrokeStyle(lineWidth: tick * 3.6 / 24, lineCap: .round, lineJoin: .round))

@@ -55,6 +55,8 @@ struct QuickAddButton: ViewModifier {
     var contextProjectId: String?
     @State private var sheet: AddSheet?
     @Environment(UndoCenter.self) private var undo: UndoCenter?
+    /// Nil on screens without multi-select. While selecting, the bulk actions own the bottom of the screen.
+    @Environment(TaskSelection.self) private var selection: TaskSelection?
     private var aiStatus: AIStatus { AIStatus.shared }
 
     func body(content: Content) -> some View {
@@ -81,7 +83,7 @@ struct QuickAddButton: ViewModifier {
         #if os(macOS)
         content
         #else
-        content.criaFab(menu: fabMenu) { sheet = .quickAdd }
+        content.criaFab(menu: fabMenu, isHidden: selection?.isActive == true) { sheet = .quickAdd }
         #endif
     }
 

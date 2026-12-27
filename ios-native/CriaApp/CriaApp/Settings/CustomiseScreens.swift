@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Settings > Customise > Navigation: the tab bar, the home view and task counts. Read by `ShellView`.
 struct NavigationSettingsView: View {
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
 
     private var custom: Customisation { prefs.value.custom }
     private var available: [AppTab] { Customisation.tabChoices.filter { !custom.tabs.contains($0) } }
@@ -62,7 +62,7 @@ struct NavigationSettingsView: View {
 /// Settings > Customise > Quick Add: which chips the row shows, their order, and whether they carry words. Read by
 /// `QuickAddSheet`; chips left out move to its ••• menu.
 struct QuickAddSettingsView: View {
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
 
     private var custom: Customisation { prefs.value.custom }
     private var more: [QuickAddAction] { QuickAddAction.allCases.filter { !custom.quickAddActions.contains($0) } }
@@ -114,7 +114,7 @@ struct QuickAddSettingsView: View {
 /// repeating tasks and where web links open. Read by `QuickAddSheet`, the date parser (via `CriaRules`), the task
 /// repository and `LinkOpener`.
 struct DatesAndTasksSettingsView: View {
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
 
     var body: some View {
         List {
@@ -123,7 +123,7 @@ struct DatesAndTasksSettingsView: View {
             } header: {
                 Text("Smart date recognition")
             } footer: {
-                Text("Quick add turns words like “tomorrow at 5pm” into the due date. Off, they stay in the title.")
+                Text("Quick add turns words like “tomorrow at 5pm” into the deadline. Off, they stay in the title.")
             }
             Section("Date phrases") {
                 Picker("Interpret “next week” as", selection: $prefs.value.custom.nextWeekDay) {
@@ -195,7 +195,7 @@ extension QuickAddAction {
     var symbol: String {
         switch self {
         case .date: return "flag"
-        case .priority: return "exclamationmark.2"
+        case .priority: return TaskSymbol.priority
         case .reminders: return "bell"
         case .labels: return "tag"
         }

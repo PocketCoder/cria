@@ -8,7 +8,7 @@ public enum SwipeAction: String, CaseIterable, Sendable {
         switch self {
         case .none: return "None"
         case .complete: return "Complete"
-        case .schedule: return "Schedule"
+        case .schedule: return "Deadline"
         case .star: return "Star"
         case .delete: return "Delete"
         }

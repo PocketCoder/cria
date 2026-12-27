@@ -117,18 +117,17 @@ struct InlineTaskCard: View {
         })
         .popover(item: $editing) { field in dateSheet(field) }
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
     }
 
     /// The ring completes the task, the title edits in place, and only the chevron closes the card (or a tap outside
     /// it, or on its row in the list).
     private var header: some View {
         HStack(alignment: Self.headerAlignment, spacing: Self.headerGap) {
-            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: onToggleDone)
+            PriorityCheck(priority: task.priority, isDone: task.done || completing) {
+                onToggleDone()
+                return true
+            }
                 #if os(macOS)
                 // As in the Mac row: the 24pt target overhangs the 18pt title line without adding height.
                 .padding(.vertical, -3)
@@ -154,8 +153,8 @@ struct InlineTaskCard: View {
                 Image(systemName: "chevron.up")
                     .font(Theme.chip)
                     .foregroundStyle(Color(.mutedForeground))
-                    .frame(width: Self.iconTarget, height: max(Self.iconTarget, Theme.touchTarget))
-                    .contentShape(Rectangle())
+                    .frame(width: Self.iconTarget, height: Self.iconTarget)
+                    .touchExpanded(horizontal: 4, vertical: 4)
                     #if os(macOS)
                     .padding(.vertical, -4)
                     .alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
@@ -206,8 +205,9 @@ struct InlineTaskCard: View {
             Button { editing = .when } label: {
                 CriaChip(
                     text: task.startDate.map { DueDates.label($0, now: now, display: dateDisplay) } ?? "When",
-                    systemImage: "star", tint: Color(.warningText)
+                    systemImage: TaskSymbol.when, tint: Color(.warningText)
                 )
+                .touchExpanded(vertical: 9)
             }
             .accessibilityLabel(task.startDate == nil ? "Set when" : "When, \(DueDates.label(task.startDate ?? "", now: now))")
             Button { editing = .deadline } label: {
@@ -217,11 +217,13 @@ struct InlineTaskCard: View {
                     tint: task.dueDate.map { DueDates.isDeadlinePressing($0, now: now) } == true
                         ? Color(.destructive) : Color(.mutedForeground)
                 )
+                .touchExpanded(vertical: 9)
             }
             .accessibilityLabel(task.dueDate == nil ? "Set deadline" : "Deadline, \(DueDates.label(task.dueDate ?? "", now: now))")
             ForEach(item.labels.prefix(4), id: \.localId) { label in
                 Button { cellEdit = .labels(task.localId) } label: {
                     CriaChip(text: label.title, systemImage: "tag", tint: Color(hexString: label.hexColor) ?? Color(.info))
+                        .touchExpanded(vertical: 9)
                 }
                 .accessibilityHint("Edits the labels")
             }
@@ -232,7 +234,7 @@ struct InlineTaskCard: View {
     /// Star, priority, reminder, labels and people in place (repeat is in the Deadline sheet); everything else in All
     /// details.
     private var fieldBar: some View {
-        HStack(spacing: Self.fieldSpacing) {
+        HStack(spacing: 4) {
             fieldButton(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star") {
                 save(TaskPatch(isFavorite: !task.isFavorite))
             }
@@ -241,14 +243,17 @@ struct InlineTaskCard: View {
                     Button(TableCells.priorityNames[level]) { save(TaskPatch(priority: level)) }
                 }
             } label: {
-                Image(systemName: task.priority > 0 ? "flag.fill" : "flag")
-                    .frame(width: Self.iconTarget, height: max(Self.iconTarget, Theme.touchTarget))
-                    .contentShape(Rectangle())
+                // In the priority's colour once set.
+                Image(systemName: TaskSymbol.priority)
+                    .foregroundStyle(ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground))
+                    .frame(width: Self.iconTarget, height: Self.iconTarget)
+                    .touchExpanded(horizontal: 2, vertical: 4)
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
             .accessibilityLabel("Priority")
+            .accessibilityValue(TableCells.priorityName(task.priority) ?? "None")
             InlineReminderMenu(services: services, task: task, size: Self.iconTarget) { failure = $0 }
             fieldButton("Labels", systemImage: "tag") { cellEdit = .labels(task.localId) }
             fieldButton("Assignees", systemImage: "person.crop.circle.badge.plus") { cellEdit = .assignees(task.localId) }
@@ -269,18 +274,16 @@ struct InlineTaskCard: View {
 
     #if os(macOS)
     private static let iconTarget: CGFloat = 26
-    private static let fieldSpacing: CGFloat = 4
     #else
-    /// 40 wide with no gap, not 44: six icons and All details have to fit the narrowest iPhone. They are 44 tall.
-    private static let iconTarget: CGFloat = 40
-    private static let fieldSpacing: CGFloat = 0
+    /// The tap area is 40 wide and 44 tall: six icons and All details have to fit the narrowest iPhone.
+    private static let iconTarget: CGFloat = 36
     #endif
 
     private func fieldButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .frame(width: Self.iconTarget, height: max(Self.iconTarget, Theme.touchTarget))
-                .contentShape(Rectangle())
+                .frame(width: Self.iconTarget, height: Self.iconTarget)
+                .touchExpanded(horizontal: 2, vertical: 4)
         }
         .buttonStyle(.plain)
         .macPointer()
@@ -335,6 +338,12 @@ struct InlineTaskCard: View {
 /// Chips that wrap onto a new line instead of truncating.
 private struct FlowChips: Layout {
     var spacing: CGFloat = 6
+    /// Between wrapped lines: wider on touch, where each chip's tap area reaches past the chip.
+    #if os(iOS)
+    var lineSpacing: CGFloat = 14
+    #else
+    var lineSpacing: CGFloat = 6
+    #endif
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
@@ -369,7 +378,7 @@ private struct FlowChips: Layout {
             let size = subviews[index].sizeThatFits(.unspecified)
             var row = rows[rows.count - 1]
             if !row.indices.isEmpty, row.width + spacing + size.width > width {
-                rows.append(Row(minY: row.maxY + spacing))
+                rows.append(Row(minY: row.maxY + lineSpacing))
                 row = rows[rows.count - 1]
             }
             row.width += (row.indices.isEmpty ? 0 : spacing) + size.width

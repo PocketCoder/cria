@@ -46,7 +46,6 @@ struct ShellView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 SyncBanner(services: services, conflicts: conflictPrompt)
             }
-            .overlay(alignment: .bottom) { UndoToast(center: undoCenter) }
             .environment(navigation)
             .environment(undoCenter)
             .environment(inbox)
@@ -116,8 +115,10 @@ struct ShellView: View {
                     stack(.search)
                 }
             }
+            // iPad: the tabs can open as a sidebar. An iPhone keeps its tab bar.
+            .tabViewStyle(.sidebarAdaptable)
             .modifier(KeepTabBarVisible())
-            .modifier(IPadSidebar())
+            .modifier(TimerAccessory(services: services) { navigation.state.push(.task($0)) })
         } else {
             TabView(selection: navigation.selection) {
                 ForEach(shown + [.search], id: \.self) { tab in
@@ -201,11 +202,18 @@ struct ShellView: View {
                     RouteDestination(route: route, services: services)
                 }
         }
+        // Inside the tab, so its safe area (the tab bar and its accessory) is below the toast. Only the tab in front
+        // shows it, or each loaded tab would play its haptic.
+        .overlay(alignment: .bottom) {
+            if navigation.state.selected == tab { UndoToast(center: undoCenter) }
+        }
         // The running timer, always in view just above the tab bar.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            RunningTimerBar(services: services) { navigation.state.push(.task($0), on: tab) }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 6)
+            if !TimerAccessory.isSupported {
+                RunningTimerBar(services: services) { navigation.state.push(.task($0), on: tab) }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
+            }
         }
     }
 }
@@ -221,12 +229,22 @@ private struct KeepTabBarVisible: ViewModifier {
     }
 }
 
-/// On the iPad the tab bar can open into a sidebar, for the wide screen. The iPhone keeps the plain bar.
-@available(iOS 18, *)
-private struct IPadSidebar: ViewModifier {
+/// iOS 26.1: the running timer in the tab bar's own glass accessory. It needs `isEnabled`, which iOS 26.0 lacks: an
+/// accessory with nothing in it would leave an empty capsule there, so 26.0 and earlier keep the card.
+private struct TimerAccessory: ViewModifier {
+    let services: AppServices
+    let onOpen: (String) -> Void
+
+    static var isSupported: Bool {
+        if #available(iOS 26.1, *) { return true }
+        return false
+    }
+
     func body(content: Content) -> some View {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            content.tabViewStyle(.sidebarAdaptable)
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: TimeTracker.shared.running != nil) {
+                RunningTimerBar(services: services, drawsCard: false, onOpen: onOpen)
+            }
         } else {
             content
         }
@@ -277,15 +295,13 @@ struct RouteDestination: View {
     var body: some View {
         switch route {
         case .project(let localId):
-            let title = (try? services.store.project(localId: localId))?.title ?? "Project"
-            ProjectScreen(services: services, projectLocalId: localId, title: title)
+            ProjectScreen(services: services, projectLocalId: localId, title: "Project")
         case .favorites:
             TaskListView(services: services, source: .favorites, title: "Favourites")
         case .unread:
             TaskListView(services: services, source: .unread, title: "Unread")
         case .label(let localId):
-            let title = (try? services.store.labels())?.first { $0.localId == localId }?.title ?? "Label"
-            TaskListView(services: services, source: .label(localId), title: title)
+            LabelTasksScreen(services: services, labelLocalId: localId)
         case .task(let localId):
             TaskDetailView(services: services, taskLocalId: localId)
         case .inbox:

@@ -153,11 +153,7 @@ struct KanbanBoardView: View {
         } message: {
             Text("This column has reached its limit.")
         }
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
         .alert("New column", isPresented: $addingBucket) {
             TextField("Title", text: $newBucketTitle)
             Button("Add") { addBucket() }

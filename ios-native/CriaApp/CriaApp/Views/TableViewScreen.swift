@@ -31,6 +31,7 @@ struct TableViewScreen: View {
     /// Each subtask's parent title and each parent's subtask progress, for the title cell.
     @State var nesting: LiveValue<TaskListSnapshot>
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(FirstSyncGate.self) private var firstSync: FirstSyncGate?
 
     init(services: AppServices, projectLocalId: String, viewLocalId: String? = nil, header: ProjectHeader) {
         self.services = services
@@ -135,13 +136,17 @@ struct TableViewScreen: View {
         // j/k and the toolbar's inspector button walk the table's rows.
         .publishesTaskOrder(rows.map(\.task.localId))
         .overlay {
-            if live.value.isEmpty {
-                ContentUnavailableView {
-                    Label("No tasks yet", systemImage: "tablecells")
-                } description: {
-                    Text("Tap + to add the first one.")
+            if live.hasLoaded && live.value.isEmpty {
+                if let firstSync, !firstSync.isReady {
+                    FirstSyncNotice(gate: firstSync, services: services).padding()
+                } else {
+                    ContentUnavailableView {
+                        Label("No tasks yet", systemImage: "tablecells")
+                    } description: {
+                        Text("Tap + to add the first one.")
+                    }
+                    .allowsHitTesting(false)
                 }
-                .allowsHitTesting(false)
             }
         }
         .toolbar {
@@ -159,11 +164,7 @@ struct TableViewScreen: View {
         }
         .errorHaptic(editFailure)
         .sensoryFeedback(.impact(weight: .light), trigger: reorders)
-        .alert("Could not save", isPresented: Binding(get: { editFailure != nil }, set: { if !$0 { editFailure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(editFailure ?? "")
-        }
+        .failureAlert(message: $editFailure)
         .quickAdd(services: services, contextProjectId: projectLocalId)
         .task { await live.run() }
         .task { await assigneeFeed.run() }

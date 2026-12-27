@@ -20,6 +20,12 @@ struct TaskRowView: View {
 
     private var task: TaskRecord { item.task }
 
+    /// The row shows done at once and saves a moment later (`TaskRowLink.toggle`), so the ring always plays.
+    private func ringTapped() -> Bool {
+        onToggle()
+        return true
+    }
+
     /// The Mac's smaller ring is centred on the title's line, whatever the text size. iOS keeps the top alignment its
     /// 44pt target and the title's top inset were laid out for.
     private static var ringAlignment: VerticalAlignment {
@@ -35,7 +41,7 @@ struct TaskRowView: View {
         macBody
         #else
         HStack(alignment: Self.ringAlignment, spacing: Theme.checkGap) {
-            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: onToggle)
+            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: ringTapped)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     #if os(macOS)
@@ -136,7 +142,7 @@ struct TaskRowView: View {
         return parts.joined(separator: ", ")
     }
 
-    /// Design system v2: the start date is the task's "When", shown (marigold, with a star) while it is today or
+    /// Design system v2: the start date is the task's "When", shown (marigold, with a calendar) while it is today or
     /// ahead; once it has passed the task is simply under way and the chip would be noise.
     private var whenDate: String? {
         guard !task.done, let start = task.startDate, !DueDates.isOverdue(start, now: Date()) else { return nil }
@@ -184,7 +190,10 @@ struct TaskRowView: View {
             layout {
                 if let progress = tree.progress { subtaskChip(progress) }
                 if let when {
-                    CriaChip(text: DueDates.label(when, now: Date(), display: dateDisplay), systemImage: "star", tint: Color(.warningText))
+                    CriaChip(
+                        text: DueDates.label(when, now: Date(), display: dateDisplay),
+                        systemImage: TaskSymbol.when, tint: Color(.warningText)
+                    )
                 }
                 if let due {
                     // Design system v2: the due date is the deadline, flagged, and coral once it is today or past.
@@ -249,7 +258,7 @@ extension TaskRowView {
             // A subtask's ring is a little smaller than its parent's.
             PriorityCheck(
                 priority: task.priority, isDone: task.done || completing, size: tree.depth > 0 ? 16 : Theme.checkSize,
-                action: onToggle
+                action: ringTapped
             )
                 // The ring's 24pt target overhangs the 18pt title line; it must not add to the row's height.
                 .padding(.vertical, -3)
@@ -320,7 +329,10 @@ extension TaskRowView {
         HStack(spacing: 10) {
             if let progress = tree.progress { MacSignal.subtasks(done: progress.done, total: progress.total) }
             if let start = whenDate {
-                MacSignal(systemImage: "star", text: DueDates.label(start, now: Date(), display: dateDisplay), tint: Color(.warningText))
+                MacSignal(
+                    systemImage: TaskSymbol.when, text: DueDates.label(start, now: Date(), display: dateDisplay),
+                    tint: Color(.warningText)
+                )
             }
             if let due = task.dueDate {
                 MacSignal(systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay), tint: macDueTint(due))
@@ -382,12 +394,3 @@ extension TaskRowView {
     }
 }
 #endif
-
-extension VerticalAlignment {
-    private enum RowTitleMid: AlignmentID {
-        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
-    }
-
-    /// The middle of a task row's title line, which the Mac's ring is centred on.
-    static let rowTitleMid = VerticalAlignment(RowTitleMid.self)
-}

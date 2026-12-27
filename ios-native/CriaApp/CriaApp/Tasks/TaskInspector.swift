@@ -86,7 +86,7 @@ struct TaskInspectorFieldBox: View {
             }
             .padding(.leading, indent)
         case .priority:
-            InspectorFieldRow(title: "Priority", systemImage: "flag") { priorityMenu }
+            InspectorFieldRow(title: "Priority", systemImage: TaskSymbol.priority) { priorityMenu }
         case .labels:
             InspectorFieldRow(title: "Labels", systemImage: "tag") {
                 InspectorLabelsValue(services: services, taskLocalId: task.localId, labels: labels, onEditLabels: onEditLabels)

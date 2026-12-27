@@ -52,12 +52,7 @@ struct SyncBanner: View {
         }
         .font(Theme.caption)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal)
-        // Zero high when there is nothing to say, so the shell's top inset adds no space.
-        .padding(.vertical, hasContent ? 6 : 0)
-        .background {
-            if hasContent { Rectangle().fill(.bar).ignoresSafeArea(edges: .top) }
-        }
+        .modifier(BannerSurface(hasContent: hasContent))
         .motion(.easeInOut(duration: 0.2), value: layoutKey)
         .task { await followStatus() }
         .task {
@@ -184,6 +179,40 @@ struct SyncBanner: View {
 
     private static func count(_ value: Int, _ noun: String) -> String {
         "\(value) \(noun)\(value == 1 ? "" : "s")"
+    }
+}
+
+/// What the strip sits on: a floating glass card on iOS 26, beside the glass toolbars; the bar material elsewhere.
+/// Zero high when there is nothing to say, so the shell's top inset adds no space.
+private struct BannerSurface: ViewModifier {
+    let hasContent: Bool
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            content
+                .padding(.horizontal, 14)
+                .padding(.vertical, hasContent ? 10 : 0)
+                .background {
+                    if hasContent { Color.clear.glassEffect(.regular, in: .rect(cornerRadius: Theme.cardRadius)) }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, hasContent ? 4 : 0)
+        } else {
+            bar(content)
+        }
+        #else
+        bar(content)
+        #endif
+    }
+
+    private func bar(_ content: Content) -> some View {
+        content
+            .padding(.horizontal)
+            .padding(.vertical, hasContent ? 6 : 0)
+            .background {
+                if hasContent { Rectangle().fill(.bar).ignoresSafeArea(edges: .top) }
+            }
     }
 }
 

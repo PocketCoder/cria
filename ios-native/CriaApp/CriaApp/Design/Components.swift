@@ -96,7 +96,8 @@ struct PriorityCheck: View {
     let priority: Int
     let isDone: Bool
     var size: CGFloat = Theme.checkSize
-    let action: () -> Void
+    /// Returns false when the change was refused, so the haptic, sound and pop do not claim it worked.
+    let action: () -> Bool
     @State private var burst = 0
     /// Every completion, burst or not, so the haptic plays under Reduce Motion too.
     @State private var completions = 0
@@ -106,6 +107,12 @@ struct PriorityCheck: View {
     @Environment(\.preferences) private var preferences
 
     private var color: Color { ThemeToken.priority(priority).map { Color($0) } ?? Color(.mutedForeground) }
+
+    /// The tick on a filled ring: dark on the priority colours, where white fell under 3:1 (1.9 on High in dark mode).
+    static func tick(_ priority: Int) -> Color {
+        ThemeToken.priority(priority) == nil ? Color(.primaryForeground) : Color(.priorityForeground)
+    }
+
     private var ring: CGFloat { size * min(max(typeScale, 1), 1.6) }
 
     var body: some View {
@@ -118,12 +125,10 @@ struct PriorityCheck: View {
 
     private var iosBody: some View {
         Button {
-            if !isDone {
-                completions += 1
-                if !reduceMotion { burst += 1 }
-                if playsSound { CompletionSound.play(preferences.custom.completionTone) }
-            }
-            action()
+            guard action(), !isDone else { return }
+            completions += 1
+            if !reduceMotion { burst += 1 }
+            if playsSound { CompletionSound.play(preferences.custom.completionTone) }
         } label: {
             ZStack {
                 Circle().fill(isDone ? color : color.opacity(priority > 0 ? 0.16 : 0))
@@ -131,7 +136,7 @@ struct PriorityCheck: View {
                 if isDone {
                     Image(systemName: "checkmark")
                         .font(.system(size: ring * 0.5, weight: .heavy))
-                        .foregroundStyle(priority > 0 ? Color(.priorityForeground) : Color(.background))
+                        .foregroundStyle(Self.tick(priority))
                         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale.combined(with: .opacity))
                 }
             }
@@ -346,9 +351,11 @@ extension View {
 
     /// FAB pinned bottom-trailing, above the tab bar. For list screens only (not Search or task detail). The extra
     /// bottom margin lets the last row scroll clear of the button.
-    func criaFab(menu: [FabMenuItem] = [], _ action: @escaping () -> Void) -> some View {
-        contentMargins(.bottom, CriaFab.clearance, for: .scrollContent)
-            .overlay(alignment: .bottomTrailing) { CriaFab(action: action, menuItems: menu) }
+    func criaFab(menu: [FabMenuItem] = [], isHidden: Bool = false, _ action: @escaping () -> Void) -> some View {
+        contentMargins(.bottom, isHidden ? 0 : CriaFab.clearance, for: .scrollContent)
+            .overlay(alignment: .bottomTrailing) {
+                if !isHidden { CriaFab(action: action, menuItems: menu).transition(.opacity) }
+            }
     }
 
     /// Prominent button: Liquid Glass on iOS 26, filled primary capsule before.

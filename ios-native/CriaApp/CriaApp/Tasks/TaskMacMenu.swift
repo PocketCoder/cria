@@ -58,7 +58,7 @@ struct TaskMacMenuItems: View {
                 }
             }
         }
-        Menu("Priority", systemImage: "flag") {
+        Menu("Priority", systemImage: TaskSymbol.priority) {
             // Do now first, None last, each with its colour.
             ForEach(TableCells.priorityNames.indices.reversed(), id: \.self) { level in
                 Toggle(isOn: Binding(get: { task.priority == level }, set: { if $0 { write(TaskPatch(priority: level)) } })) {

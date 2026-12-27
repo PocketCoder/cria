@@ -96,7 +96,7 @@ extension TaskDetailView {
             ForEach(TableCells.priorityNames.indices, id: \.self) { Text(TableCells.priorityNames[$0]).tag($0) }
         } label: {
             Label { Text("Priority") } icon: {
-                Image(systemName: "flag")
+                Image(systemName: TaskSymbol.priority)
                     .foregroundStyle(ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground))
             }
         }

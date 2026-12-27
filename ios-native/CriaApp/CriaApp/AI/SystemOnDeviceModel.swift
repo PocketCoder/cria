@@ -32,6 +32,7 @@ struct SystemOnDeviceModel: OnDeviceModel {
             } catch is CancellationError {
                 throw AIModelError(message: "cancelled")
             } catch {
+                // The screen shows a plain sentence, so the detail is kept here. Private: it can quote the task's text.
                 Self.log.error("generate failed: \(String(describing: error), privacy: .private)")
                 throw AIModelError(message: String(describing: error))
             }

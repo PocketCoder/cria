@@ -4,17 +4,15 @@ import SwiftUI
 /// The subtasks that sit in the same column as their parent, drawn inside the parent's card: a "2/3 subtasks"
 /// disclosure that opens into small rows. Each row has a completion ring and opens the task on tap.
 struct KanbanSubtaskList: View {
-    let services: AppServices
     let subtasks: [KanbanSubtaskRow]
     @Binding var isExpanded: Bool
     /// The "2/3 subtasks" disclosure. Off on the Mac, whose card opens the list from its own subtask count.
     var showsHeader = true
+    /// Ticks or unticks a subtask; false when the change was refused. The card shows why.
+    let onToggle: (TaskRecord) -> Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(UndoCenter.self) private var undo: UndoCenter?
     /// The Mac's detail column opens tasks through this; without it (iOS) the row pushes the task route.
     @Environment(\.taskOpener) private var openTask
-
-    @State private var failure: String?
 
     private var doneCount: Int { subtasks.filter { $0.task.done }.count }
 
@@ -35,7 +33,6 @@ struct KanbanSubtaskList: View {
         .padding(.leading, 12)
         #endif
         .padding(.bottom, isExpanded ? 6 : 0)
-        .saveFailureAlert($failure)
     }
 
     private var header: some View {
@@ -63,19 +60,11 @@ struct KanbanSubtaskList: View {
         .accessibilityHint(isExpanded ? "Hides the subtasks" : "Shows the subtasks")
     }
 
-    private func toggle(_ task: TaskRecord) {
-        do {
-            try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
-        } catch {
-            failure = ErrorMessage.text(for: error)
-        }
-    }
-
     private func subtaskRow(_ row: KanbanSubtaskRow) -> some View {
         let task = row.task
         return HStack(spacing: 0) {
             PriorityCheck(priority: task.priority, isDone: task.done, size: 16) {
-                toggle(task)
+                onToggle(task)
             }
             openLink(task.localId) {
                 VStack(alignment: .leading, spacing: 2) {

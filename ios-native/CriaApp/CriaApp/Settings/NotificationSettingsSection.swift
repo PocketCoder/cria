@@ -12,7 +12,7 @@ struct NotificationSettingsSection: View {
     let model: SettingsModel
     /// Closes the Settings sheet (used when a notification opens a task).
     let onClose: () -> Void
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     /// Nil until read, so the switch does not flick off and on as the screen opens.
     @State private var status: UNAuthorizationStatus?
     @Environment(\.scenePhase) private var scenePhase

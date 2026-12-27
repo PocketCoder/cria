@@ -90,7 +90,7 @@ final class TaskUndoTests: XCTestCase {
         let moved = try store.updateTaskUndoable(localId: task, patch: move)
         XCTAssertEqual(moved.message, "Task moved")
         let cleared = try store.updateTaskUndoable(localId: task, patch: TaskPatch(dueDate: ""))
-        XCTAssertEqual(cleared.message, "Due date cleared")
+        XCTAssertEqual(cleared.message, "Deadline cleared")
 
         try store.undo(cleared)
         XCTAssertEqual(try store.task(localId: task)?.dueDate, "2026-05-30T00:00:00Z")

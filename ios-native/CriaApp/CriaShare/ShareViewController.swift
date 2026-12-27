@@ -62,12 +62,13 @@ final class ShareViewController: UIViewController {
     private func finish(_ message: String, success: Bool) {
         label.text = message
         UIAccessibility.post(notification: .announcement, argument: message)
-        // A failure stays long enough to read.
-        DispatchQueue.main.asyncAfter(deadline: .now() + (success ? 0.6 : 4)) {
+        Task {
+            // Long enough to read the message.
+            try? await Task.sleep(for: .seconds(success ? 0.6 : 4))
             if success {
-                self.extensionContext?.completeRequest(returningItems: nil)
+                extensionContext?.completeRequest(returningItems: nil)
             } else {
-                self.extensionContext?.cancelRequest(withError: NSError(domain: "io.cria.share", code: 1))
+                extensionContext?.cancelRequest(withError: NSError(domain: "io.cria.share", code: 1))
             }
         }
     }
@@ -79,7 +80,7 @@ final class ShareViewController: UIViewController {
 
     private static func load(_ provider: NSItemProvider, type: UTType) async -> Loaded {
         await withCheckedContinuation { continuation in
-            provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { item, _ in
+            provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { @Sendable item, _ in
                 continuation.resume(returning: Loaded(url: item as? URL, text: item as? String))
             }
         }

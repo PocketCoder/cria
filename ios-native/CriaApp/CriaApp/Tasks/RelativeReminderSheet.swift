@@ -92,7 +92,7 @@ struct RelativeReminderSheet: View {
         .presentationDetents([.medium, .large])
     }
 
-    /// "2 hours before the due date: 11 Oct 2026 15:00", or what to fix.
+    /// "2 hours before deadline: 11 Oct 2026 15:00", or what to fix.
     private var caption: String {
         guard let task, let chosen = anchor ?? anchors.first else { return "" }
         let words = ReminderText.relative(period: period, anchor: chosen.rawValue)

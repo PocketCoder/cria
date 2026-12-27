@@ -31,8 +31,8 @@ final class TaskSelection {
 }
 
 extension View {
-    /// Adds multi-select to a task list screen: the shared selection for its rows, and the bulk action bar above the
-    /// tab bar while it is active.
+    /// Adds multi-select to a task list screen: the shared selection for its rows, and the bulk actions while it is active: the
+    /// system bottom toolbar in place of the tab bar on iOS, a bar under the list on the Mac.
     func taskSelection(_ selection: TaskSelection, services: AppServices) -> some View {
         modifier(TaskSelectionHost(selection: selection, services: services))
     }
@@ -56,23 +56,22 @@ private struct TaskSelectionHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(selection)
+            #if os(macOS)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if selection.isActive {
-                    SelectionBar(
-                        count: selection.count,
-                        onComplete: { perform({ $0.bulkComplete($1) }, onAllSaved: { completions += 1 }) },
-                        onSchedule: { scheduling = true },
-                        onDefer: { preset in perform { $0.bulkDefer($1, preset: preset) } },
-                        onMove: { moving = true },
-                        onPriority: { priority in perform { $0.bulkSetPriority($1, priority: priority) } },
-                        onDelete: delete
-                    )
-                    .slideTransition()
+                    SelectionBar(count: selection.count, actions: actions)
+                        .slideTransition()
                 }
             }
-            .animation(.snappy, value: selection.isActive)
+            #else
+            .toolbar(selection.isActive ? .hidden : .automatic, for: .tabBar)
+            .toolbar {
+                if selection.isActive { SelectionToolbar(count: selection.count, actions: actions) }
+            }
+            #endif
+            .motion(.snappy, value: selection.isActive)
             .sheet(isPresented: $scheduling) {
-                DateSheet(title: "Schedule", iso: nil) { iso, _ in perform { $0.bulkSchedule($1, dueDate: iso) } }
+                DateSheet(title: "Deadline", iso: nil) { iso, _ in perform { $0.bulkSchedule($1, dueDate: iso) } }
             }
             .sheet(isPresented: $moving) {
                 BulkMoveSheet(services: services) { projectId in perform { $0.bulkMove($1, toProject: projectId) } }
@@ -94,6 +93,17 @@ private struct TaskSelectionHost: ViewModifier {
             } message: {
                 Text(selection.failure ?? "")
             }
+    }
+
+    private var actions: SelectionActions {
+        SelectionActions(
+            onComplete: { perform({ $0.bulkComplete($1) }, onAllSaved: { completions += 1 }) },
+            onDeadline: { scheduling = true },
+            onDefer: { preset in perform { $0.bulkDefer($1, preset: preset) } },
+            onMove: { moving = true },
+            onPriority: { priority in perform { $0.bulkSetPriority($1, priority: priority) } },
+            onDelete: { delete() }
+        )
     }
 
     /// Ends the selection and runs the bulk action off the main thread (one write per task, which a sync holding the

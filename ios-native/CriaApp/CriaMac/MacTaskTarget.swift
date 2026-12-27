@@ -26,17 +26,25 @@ extension MacActions {
         case .done: return update(id, TaskPatch(done: !task.done), services)
         case .favourite: return update(id, TaskPatch(isFavorite: !task.isFavorite), services)
         case .delete:
-            if let undo {
-                try? undo.deleteTask(localId: id, title: task.title)
-            } else {
-                try? services.store.deleteTask(localId: id)
+            attempt {
+                if let undo {
+                    try undo.deleteTask(localId: id, title: task.title)
+                } else {
+                    try services.store.deleteTask(localId: id)
+                }
             }
             return true
         case .copyLink:
             guard let url = services.taskWebURL(task) else { return false }
             return copy(url.absoluteString)
         case .subscribe:
-            Task { try? await services.setTaskSubscribed(localId: id, subscribed: !task.isSubscribed) }
+            Task {
+                do {
+                    try await services.setTaskSubscribed(localId: id, subscribed: !task.isSubscribed)
+                } catch {
+                    failure = "Could not change the subscription. It needs a connection and a synced task."
+                }
+            }
             return true
         // The Due, Priority, Labels and Move pickers belong to the open task's detail.
         case .due, .priority, .labels, .move: return false
@@ -57,16 +65,26 @@ extension MacActions {
 
     /// Task > Duplicate: copies the target and opens the copy.
     func duplicateTarget() {
-        guard let id = commandTarget, let copy = try? services?.store.duplicateTask(localId: id) else { return }
-        openTask(copy.localId)
+        guard let id = commandTarget, let services else { return }
+        attempt { openTask(try services.store.duplicateTask(localId: id).localId) }
     }
 
     private func post(_ raw: String, to id: String) {
         NotificationCenter.default.post(name: .criaTaskCommand, object: raw, userInfo: ["task": id])
     }
 
+    /// True even when the change was refused: the key was meant for this task, and the alert says what went wrong.
     private func update(_ id: String, _ patch: TaskPatch, _ services: AppServices) -> Bool {
-        (try? undo.updateTask(services, localId: id, patch: patch)) != nil
+        attempt { try undo.updateTask(services, localId: id, patch: patch) }
+        return true
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do {
+            try work()
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
     }
 
     private func copy(_ text: String) -> Bool {

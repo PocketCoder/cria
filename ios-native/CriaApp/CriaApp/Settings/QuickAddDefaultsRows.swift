@@ -19,7 +19,7 @@ struct QuickAddDefaultsRows: View {
 
     var body: some View {
         Group {
-            Toggle(isOn: dueTimeOn) { rowLabel("Default due time", symbol: "clock.badge", token: .coral500) }
+            Toggle(isOn: dueTimeOn) { rowLabel("Default deadline time", symbol: "clock.badge", token: .coral500) }
             if defaults.dueTime != nil {
                 DatePicker(selection: dueTimeDate, displayedComponents: .hourAndMinute) { Text("Time") }
             }

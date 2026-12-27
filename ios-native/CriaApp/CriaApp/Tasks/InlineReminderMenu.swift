@@ -37,8 +37,8 @@ struct InlineReminderMenu: View {
             Button("Custom…") { choosingTime = true }
         } label: {
             Image(systemName: reminders.value.isEmpty ? "bell" : "bell.fill")
-                .frame(width: size, height: max(size, Theme.touchTarget))
-                .contentShape(Rectangle())
+                .frame(width: size, height: size)
+                .touchExpanded(horizontal: 2, vertical: 4)
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)

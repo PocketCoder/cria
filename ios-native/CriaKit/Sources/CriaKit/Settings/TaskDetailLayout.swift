@@ -11,7 +11,7 @@ public enum TaskDetailSection: String, CaseIterable, Sendable, Identifiable {
     public var title: String {
         switch self {
         case .details: "Project, priority and progress"
-        case .when: "Due date and reminders"
+        case .when: "Deadline and reminders"
         case .subtasks: "Subtasks and relations"
         case .labels: "Labels"
         case .assignees: "Assignees"

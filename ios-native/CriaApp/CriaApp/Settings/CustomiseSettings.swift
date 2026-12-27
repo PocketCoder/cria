@@ -4,7 +4,7 @@ import SwiftUI
 /// Settings > Customise: screens that arrange Cria itself. These are Cria's own settings, kept in
 /// `frontend_settings.cria`, so they follow the account to other Cria installs but not to Vikunja-web.
 struct CustomiseSettingsSection: View {
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
 
     var body: some View {
         Section {
@@ -39,7 +39,7 @@ struct CustomiseSettingsSection: View {
         }
         Section {
             Toggle(isOn: $prefs.value.custom.kanbanSortByDue) {
-                SettingsLabel("Sort board cards by due date", symbol: "calendar.badge.clock", token: .coral500)
+                SettingsLabel("Sort board cards by deadline", symbol: "calendar.badge.clock", token: .coral500)
             }
             Toggle(isOn: $prefs.value.custom.syncProjectViews) {
                 SettingsLabel("Sync project views", symbol: "arrow.triangle.2.circlepath", token: .sky500)
@@ -59,7 +59,7 @@ struct CustomiseSettingsSection: View {
 /// The order of the task screen's sections, by drag. The title and description always come first and Delete last.
 /// Read by `TaskDetailView`.
 struct TaskLayoutSettingsView: View {
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
 
     var body: some View {
         List {
