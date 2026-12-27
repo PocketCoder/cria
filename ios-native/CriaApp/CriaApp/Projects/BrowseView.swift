@@ -123,11 +123,7 @@ struct BrowseView: View {
         .task { await aiStatus.refresh() }
         .sensoryFeedback(.warning, trigger: deletions)
         .errorHaptic(failure)
-        .alert(failureTitle, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(failureTitle, message: $failure)
         .sheet(isPresented: $showRamble) { RambleSheet(services: services) }
         .sheet(isPresented: $showPhoto) { ShoppingPhotoSheet(services: services) }
         .sheet(item: $sharing) { target in

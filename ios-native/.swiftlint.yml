@@ -3,7 +3,10 @@ included:
   - CriaKit/Sources
   - CriaKit/Tests
   - CriaApp/CriaApp
+  - CriaApp/CriaAppTests
   - CriaApp/CriaMac
+  - CriaApp/CriaShare
+  - CriaApp/CriaWidgets
 excluded:
   - CriaApp/CriaApp.xcodeproj
   - CriaKit/.build

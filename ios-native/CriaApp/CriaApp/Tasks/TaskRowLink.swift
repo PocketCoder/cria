@@ -75,11 +75,7 @@ struct TaskRowLink: View {
         ))
         #endif
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
     }
 
     private var openableRow: some View {
@@ -102,7 +98,7 @@ struct TaskRowLink: View {
         }
         .accessibilityActions {
             // Swipe actions reach VoiceOver on their own; these are the context-menu-only ones.
-            Button("Due tomorrow") { dueTomorrow() }
+            Button("Deadline tomorrow") { dueTomorrow() }
             ForEach(DeferPreset.allCases, id: \.self) { preset in
                 Button("Defer: \(preset.title)") { deferTask(preset) }
             }
@@ -131,7 +127,7 @@ struct TaskRowLink: View {
                     toggle()
                 }
             } else {
-                openButton { id in withAnimation(.snappy(duration: 0.25)) { inline.toggle(id) } }
+                openButton { id in withMotion(.snappy(duration: 0.25)) { inline.toggle(id) } }
                     #if os(macOS)
                     .simultaneousGesture(TapGesture(count: 2).onEnded { startRename() })
                     #endif
@@ -194,8 +190,8 @@ struct TaskRowLink: View {
         Button(item.task.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") { toggleWithHaptic() }
         Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
         Button("Add subtask\u{2026}", systemImage: "plus.square.on.square") { quickRequest = .subtask }
-        Button("Due tomorrow", systemImage: "sunrise") { dueTomorrow() }
-        Button("Schedule…", systemImage: "calendar") { scheduling = true }
+        Button("Deadline tomorrow", systemImage: "sunrise") { dueTomorrow() }
+        Button("Deadline…", systemImage: "flag") { scheduling = true }
         Menu("Defer", systemImage: "clock.arrow.circlepath") {
             ForEach(DeferPreset.allCases, id: \.self) { preset in
                 Button(preset.title) { deferTask(preset) }
@@ -229,7 +225,7 @@ struct TaskRowLink: View {
             Button(item.task.done ? "Mark not done" : "Complete", systemImage: "checkmark") { toggleWithHaptic() }
                 .tint(Color(.meadow500))
         case .schedule:
-            Button("Schedule", systemImage: "calendar") { scheduling = true }
+            Button("Deadline", systemImage: "flag") { scheduling = true }
                 .tint(Color(.sky500))
         case .star:
             Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }

@@ -51,17 +51,19 @@ final class ShareViewController: UIViewController {
             CrossProcessSignal.post()
             finish("Added to Cria.", success: true)
         } catch {
-            finish("Could not save: \(error.localizedDescription)", success: false)
+            finish("Could not save: \(ErrorMessage.text(for: error))", success: false)
         }
     }
 
     private func finish(_ message: String, success: Bool) {
         label.text = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + (success ? 0.6 : 1.8)) {
+        Task {
+            // Long enough to read the message.
+            try? await Task.sleep(for: .seconds(success ? 0.6 : 1.8))
             if success {
-                self.extensionContext?.completeRequest(returningItems: nil)
+                extensionContext?.completeRequest(returningItems: nil)
             } else {
-                self.extensionContext?.cancelRequest(withError: NSError(domain: "io.cria.share", code: 1))
+                extensionContext?.cancelRequest(withError: NSError(domain: "io.cria.share", code: 1))
             }
         }
     }
@@ -73,7 +75,7 @@ final class ShareViewController: UIViewController {
 
     private static func load(_ provider: NSItemProvider, type: UTType) async -> Loaded {
         await withCheckedContinuation { continuation in
-            provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { item, _ in
+            provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { @Sendable item, _ in
                 continuation.resume(returning: Loaded(url: item as? URL, text: item as? String))
             }
         }

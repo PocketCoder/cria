@@ -157,11 +157,7 @@ struct TaskQuickPrompts: ViewModifier {
                     attempt { try undo.updateTask(services, localId: target.localId, patch: TaskPatch(dueDate: iso)) }
                 }
             }
-            .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { clear { $0.isFailure } } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert(message: Binding(get: { failure }, set: { if $0 == nil { clear { $0.isFailure } } }))
     }
 
     private var failure: String? {

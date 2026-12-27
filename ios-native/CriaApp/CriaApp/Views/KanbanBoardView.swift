@@ -69,7 +69,7 @@ struct KanbanBoardView: View {
     private var collapsedIds: Set<String> { KanbanCollapse.decode(collapsedText) }
 
     private func toggleCollapsed(_ bucketLocalId: String) {
-        withAnimation(.snappy(duration: 0.25)) {
+        withMotion(.snappy(duration: 0.25)) {
             collapsedText = KanbanCollapse.toggled(collapsedText, bucketLocalId: bucketLocalId)
         }
     }
@@ -147,11 +147,7 @@ struct KanbanBoardView: View {
         } message: {
             Text("This column has reached its limit.")
         }
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
         .alert("New column", isPresented: $addingBucket) {
             TextField("Title", text: $newBucketTitle)
             Button("Add") { addBucket() }
@@ -309,7 +305,7 @@ extension KanbanBoardView {
         let ids = columns.map(\.bucket.localId)
         let current = shownColumn.flatMap { ids.firstIndex(of: $0) } ?? 0
         guard ids.indices.contains(current + step) else { return }
-        withAnimation(.snappy(duration: 0.3)) { shownColumn = ids[current + step] }
+        withMotion(.snappy(duration: 0.3)) { shownColumn = ids[current + step] }
     }
 
     /// The cards a column draws: its own order, or soonest due first when that setting is on.

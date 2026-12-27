@@ -23,7 +23,8 @@ struct GanttBar: View {
     /// Told when the bar's row is lifted to reorder and let go, so the chart stops scrolling meanwhile.
     var onLiftRow: (Bool) -> Void = { _ in }
     let onOpen: () -> Void
-    let onCommit: (Int, Int) -> Void
+    /// Saves new start and end days; false when the change was refused.
+    let onCommit: (Int, Int) -> Bool
     /// When a gesture last moved the bar. A tap within `tapSuppression` of it is the lift of that drag, not a tap.
     /// A time stamp rather than a flag, so a gesture that is cancelled (no `onEnded`) cannot block taps for good.
     @State private var lastDragAt: Date?
@@ -88,7 +89,7 @@ struct GanttBar: View {
         .modifier(actions)
         .ganttKeyNudge { direction, edge in
             if let next = GanttGeometry.nudge(place.resolved, direction: direction, edge: edge) {
-                onCommit(next.start, next.end)
+                _ = onCommit(next.start, next.end)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -240,7 +241,7 @@ struct GanttBar: View {
     }
 
     private func shift(_ days: Int) {
-        onCommit(place.resolved.start + days, place.resolved.end + days)
+        _ = onCommit(place.resolved.start + days, place.resolved.end + days)
     }
 
     /// The resize handle, shown only when the bar is wide enough that it does not cover the whole bar.
@@ -272,8 +273,7 @@ struct GanttBar: View {
         lastDragAt = Date()
         let days = GanttGeometry.apply(finished)
         if days.start != finished.originalStart || days.end != finished.originalEnd {
-            commits += 1
-            onCommit(days.start, days.end)
+            if onCommit(days.start, days.end) { commits += 1 }
         }
     }
 }

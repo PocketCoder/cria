@@ -77,7 +77,7 @@ struct ProjectRowView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color(.mutedForeground))
                 .rotationEffect(.degrees(row.isExpanded ? 180 : 0))
-                .animation(.spring(duration: 0.24, bounce: 0.25), value: row.isExpanded)
+                .motion(.spring(duration: 0.24, bounce: 0.25), value: row.isExpanded)
                 .frame(width: 32, height: 44)
                 .contentShape(Rectangle())
         }

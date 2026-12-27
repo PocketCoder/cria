@@ -28,6 +28,9 @@ struct GanttScreen: View {
     @State private var reorders = 0
     /// The undated tasks being given dates in the "No dates" mode; nil shows the timeline.
     @State private var triage: [GanttNode]?
+    @State private var failure: String?
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
+    @Environment(FirstSyncGate.self) private var firstSync: FirstSyncGate?
 
     init(services: AppServices, projectLocalId: String, projectColour: String? = nil) {
         self.services = services
@@ -83,11 +86,18 @@ struct GanttScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if shown.nodes.isEmpty {
+            if !live.hasLoaded {
+                // Fills the pane while the first read runs, so the header is already pinned at the top.
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if shown.nodes.isEmpty, let firstSync, !firstSync.isReady {
+                FirstSyncNotice(gate: firstSync, services: services)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if shown.nodes.isEmpty {
                 ContentUnavailableView {
                     Label("No tasks yet", systemImage: "chart.bar.doc.horizontal")
                 } description: {
-                    Text("Tasks with a start and end date or a due date show on the timeline.")
+                    Text("Tasks with a start and end date or a deadline show on the timeline.")
                 }
                 // The Mac sizes ContentUnavailableView to its content, which left the header and this card floating
                 // mid-window. Fill the pane so the header stays pinned at the top.
@@ -101,10 +111,11 @@ struct GanttScreen: View {
                     services: services, data: shown, nodes: drawn.nodes, rows: drawn.rows, range: range,
                     dayWidth: dayWidth, weekZoom: zoom.isWeekly, todayRequests: todayRequests,
                     projectColour: projectColour, reordering: reordering,
-                    onReorder: { id, rows in reorder(id, by: rows) }
+                    onReorder: { id, rows in reorder(id, by: rows) },
+                    onSetDates: setDates, onMoveDeadline: moveDeadline
                 )
                 if !datelessNodes.isEmpty {
-                    GanttTray(services: services, nodes: datelessNodes, today: today) { triage = datelessNodes }
+                    GanttTray(nodes: datelessNodes, today: today, onSetDates: setDates) { triage = datelessNodes }
                 }
             }
         }
@@ -126,6 +137,8 @@ struct GanttScreen: View {
             GanttFilterSheet(filters: Binding(get: { filters }, set: { filtersText = $0.stored }), automatic: automaticRange)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: reorders)
+        .errorHaptic(failure)
+        .failureAlert(message: $failure)
         .task { await live.run() }
     }
 
@@ -150,6 +163,29 @@ struct GanttScreen: View {
         .padding(.vertical, 8)
     }
 
+    /// Saves a task's dates with an undo toast. False when the change was refused, and the alert says why.
+    private func setDates(_ taskLocalId: String, start: Int, end: Int) -> Bool {
+        do {
+            try undo.setGanttDates(services, taskLocalId: taskLocalId, start: start, end: end)
+            return true
+        } catch {
+            failure = ErrorMessage.text(for: error)
+            return false
+        }
+    }
+
+    /// Moves a dragged diamond: the task's deadline shifts and it gets no start or end.
+    private func moveDeadline(_ node: GanttNode, by days: Int) -> Bool {
+        guard let due = node.dueDate, let moved = DueDates.shifted(due, days: days) else { return false }
+        do {
+            try undo.updateTask(services, localId: node.taskLocalId, patch: TaskPatch(dueDate: moved))
+            return true
+        } catch {
+            failure = ErrorMessage.text(for: error)
+            return false
+        }
+    }
+
     /// Drops a row `rows` places up or down among its siblings (a subtask stays under its parent) and writes the
     /// positions the way the list view does.
     private func reorder(_ movedId: String, by rows: Int) {
@@ -166,6 +202,7 @@ struct GanttScreen: View {
             reorders += 1
         } catch {
             optimistic = OptimisticOrder()
+            failure = ErrorMessage.text(for: error)
         }
     }
 }

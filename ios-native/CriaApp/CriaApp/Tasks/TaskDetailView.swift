@@ -195,7 +195,7 @@ struct TaskDetailView: View {
             form(task).formStyle(.grouped)
                 .onChange(of: sheets.jumpToComment) { _, target in
                     guard let target else { return }
-                    withAnimation { proxy.scrollTo(CommentAnchor.id(target), anchor: .top) }
+                    withMotion { proxy.scrollTo(CommentAnchor.id(target), anchor: .top) }
                     sheets.jumpToComment = nil
                 }
         }
@@ -277,7 +277,7 @@ extension TaskDetailView {
         // Centred on the check's 44pt tap area, which keeps its size but no longer pads the row below the title.
         HStack(alignment: .center, spacing: 8) {
             PriorityCheck(priority: task.priority, isDone: task.done, size: TaskInspectorStyle.ringSize) {
-                _ = apply(TaskPatch(done: !task.done))
+                apply(TaskPatch(done: !task.done))
             }
                 .padding(.vertical, -6)
             TextField("", text: $title, prompt: Text("Title"), axis: .vertical)

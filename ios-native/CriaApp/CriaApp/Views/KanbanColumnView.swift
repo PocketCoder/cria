@@ -86,7 +86,7 @@ struct KanbanColumnView: View {
                             .strokeBorder(Color(.primary).opacity(Self.dropOpacity), lineWidth: Self.dropWidth)
                     }
                 }
-                .animation(.easeOut(duration: 0.12), value: overColumn)
+                .motion(.easeOut(duration: 0.12), value: overColumn)
                 .modifier(KanbanDropTarget(enabled: !readOnly, onTargetChange: { overColumn = $0 }, action: { taskId in
                     overColumn = false
                     onDrop(taskId, nil)
@@ -115,8 +115,8 @@ struct KanbanColumnView: View {
             }
             .padding(Self.padding)
             .background(columnFill, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
-            .animation(.easeOut(duration: 0.12), value: overColumn)
-            .animation(.easeOut(duration: 0.12), value: overCards)
+            .motion(.easeOut(duration: 0.12), value: overColumn)
+            .motion(.easeOut(duration: 0.12), value: overCards)
             .padding(.bottom, 12)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -129,11 +129,7 @@ struct KanbanColumnView: View {
             return true
         }))
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
         #if os(macOS)
         .confirmationDialog(
             "Delete \"\(column.bucket.title)\"?", isPresented: $confirmingDelete, titleVisibility: .visible

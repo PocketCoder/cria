@@ -39,11 +39,7 @@ struct ArchivedProjectsView: View {
         .navigationTitle("Archived projects")
         .task { await live.run() }
         .errorHaptic(failure)
-        .alert("Could not unarchive", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert("Could not unarchive", message: $failure)
     }
 
     @ViewBuilder private func row(_ project: ProjectRecord) -> some View {
@@ -103,10 +99,6 @@ struct ArchivedProjectBanner: View {
         .padding(.vertical, 10)
         .background(.bar)
         .errorHaptic(failure)
-        .alert("Could not unarchive", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert("Could not unarchive", message: $failure)
     }
 }

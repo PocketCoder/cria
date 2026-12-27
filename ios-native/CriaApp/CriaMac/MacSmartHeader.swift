@@ -25,7 +25,16 @@ struct MacSmartHeader: View {
     }
 
     /// A week back, the current day, a week on: glass capsules, as the toolbar's buttons.
-    private var weekButtons: some View {
+    @ViewBuilder private var weekButtons: some View {
+        if #available(macOS 26, *) {
+            // One container, so the three capsules are sampled together. Less than their gap, so they stay apart.
+            GlassEffectContainer(spacing: 4) { weekButtonRow }
+        } else {
+            weekButtonRow
+        }
+    }
+
+    private var weekButtonRow: some View {
         HStack(spacing: 6) {
             MacGlassCapsuleButton(systemImage: "chevron.left", help: "Previous week") { shiftWeek(by: -7) }
             MacGlassCapsuleButton(title: "Today", help: "Go to today") {

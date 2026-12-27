@@ -146,11 +146,7 @@ struct TaskListView: View {
         .displayOptions(display, services: services)
         .taskSelection(selection, services: services)
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
         .task { await live.run() }
     }
 

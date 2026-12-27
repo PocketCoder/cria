@@ -4,12 +4,12 @@ import SwiftUI
 /// Tasks with no dates. Tapping one opens it to set dates; dragging one onto the chart schedules it from the day it
 /// lands on.
 struct GanttTray: View {
-    let services: AppServices
     let nodes: [GanttNode]
     let today: Int
+    /// Saves a task's start and end day; false when the change was refused.
+    let onSetDates: (String, Int, Int) -> Bool
     /// Opens the "No dates" mode.
     let onTriage: () -> Void
-    @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     var body: some View {
         #if os(macOS)
@@ -91,8 +91,6 @@ struct GanttTray: View {
 
     /// Gives a dateless task a default span starting today.
     private func schedule(_ node: GanttNode) {
-        _ = try? undo.setGanttDates(
-            services, taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
-        )
+        _ = onSetDates(node.taskLocalId, today, today + GanttMetrics.defaultSpanDays - 1)
     }
 }

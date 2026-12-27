@@ -19,6 +19,7 @@ cd ios-native/CriaApp && xcodegen generate     # regenerate CriaApp.xcodeproj fr
 cd ios-native/CriaKit && swift test            # CriaKit unit tests
 cd ios-native && swiftlint lint --strict       # what CI runs
 scripts/bump.sh <patch|minor|major|X.Y.Z>      # bump VERSION
+scripts/screenshots.sh <ios|mac>               # marketing screenshots, into screenshots/ (needs a Mac)
 ```
 
 App builds need Xcode on a Mac (see `ios-native/README.md`). **Always** run `swift test` and `swiftlint lint --strict`
@@ -40,8 +41,8 @@ Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMA
 ## Native Swift iOS app (`ios-native/`)
 
 `CriaKit/` is a Swift package with all logic (data, API, sync, parsers) and `swift test` coverage; `CriaApp/` is the
-SwiftUI app, generated with XcodeGen. CI ([ci.yml](.github/workflows/ci.yml)) runs `swiftlint lint --strict`,
-`swift test` and a simulator build; pushes to `dev` build an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
+SwiftUI app, generated with XcodeGen, with a small unit-test target of its own (`CriaAppTests/`). CI ([ci.yml](.github/workflows/ci.yml)) runs `swiftlint lint --strict`,
+`swift test`, a simulator build and the app tests; pushes to `dev` build an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
 job attaches it to the rolling `nightly` release (which also holds the Mac build) and writes the SideStore source
 (`sidestore.json`). Tagged releases attach the `.ipa` and the Mac app (release.yml `build-ios`, `build-mac`).
 
@@ -60,6 +61,10 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
   Newsreader reading face (`ReadingType`, fonts in `CriaApp/Fonts/`, OFL). Due chips turn red only when
   `DueDates.isDeadlinePressing` (today or overdue). A list row opens in place as `InlineTaskCard` through the
   shell's `\.inlineTaskState`; set it to nil where rows must open the task directly (the Mac inspector does).
+- **Symbols, glass and motion:** When is `TaskSymbol.when` (calendar), Priority is `TaskSymbol.priority`
+  (exclamation mark), the star is only a favourite and the flag only a deadline; the due date is called "Deadline" in
+  the interface. Toasts use `floatingGlass()`. Anything that slides, grows or scrolls animates with `withMotion` or
+  `.motion(_:value:)`, which honour Reduce Motion. `touchExpanded` widens a small control's tap area on iOS.
 - **Linux:** the app cannot be compiled on Linux. `CriaKit` can with a Swift toolchain if the Keychain (`Security`),
   Darwin notifications, `FoundationNetworking` imports and a few CoreFoundation calls are stubbed in a scratch copy;
   macOS CI is the gate.
@@ -102,7 +107,7 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
   `Cria (Nightly)` DMG and zip, with the update zip signed for Sparkle) and the single `publish` job then writes the
   rolling `nightly` release, `nightly-appcast.xml` (Sparkle) and `sidestore.json`.
   A Mac-only change does not rebuild the `.ipa`, and the other way round. Shared setup lives in
-  `.github/actions/apple-setup`. Tag releases are `release.yml`; `schema-drift.yml` and `pr-label.yml` are separate.
+  `.github/actions/apple-setup`. Tag releases are `release.yml`, with `screenshots.yml` for milestone tags; `schema-drift.yml` and `pr-label.yml` are separate.
 
 ## Sync rules
 
@@ -201,6 +206,14 @@ no personal info); otherwise they fall back to ad-hoc.
    for a tag without a `-` suffix, writes `appcast.xml` and `update.json` on gh-pages.
    **Push tags standalone** (`git push origin vX.Y.Z` only): GitHub can drop the tag event when branch and tag refs
    are pushed together.
+
+A milestone tag (`vX.N.0`, not a patch or a prerelease) also runs `.github/workflows/screenshots.yml`, as does a push to
+`dev` that changes the capture code. It attaches marketing screenshots of the iPhone and Mac apps to its own run, apart
+from the release so it can never block one. `scripts/screenshots.sh <ios|mac>` lists the scenes. A Debug build started
+with `-MarketingCapture <scene>` (`CriaApp/Marketing/MarketingCapture.swift`) runs on `DemoServer` (`CriaKit/Demo/`),
+which answers the app's requests from invented data. The SideStore source (`ci.yml`) lists whatever is in
+`screenshots/ios`; refresh that folder by committing a run's artifacts. Keep all of it inside `#if DEBUG`, and add new
+demo content there when a screen needs it.
 
 Versioning is plain `0.x.y`; minor per milestone, patch for fixes.
 

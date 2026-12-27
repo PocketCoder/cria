@@ -12,7 +12,7 @@ struct MacOverlays: ViewModifier {
         content
             .overlay(alignment: .top) { palette }
             .overlay(alignment: .top) { shortcuts }
-            .animation(.easeOut(duration: 0.26), value: actions.showingShortcuts)
+            .motion(.easeOut(duration: 0.26), value: actions.showingShortcuts)
             .animation(.easeOut(duration: 0.15), value: actions.showingPalette)
             .onChange(of: actions.showingRamble) { _, show in
                 guard show else { return }
@@ -24,6 +24,7 @@ struct MacOverlays: ViewModifier {
                 actions.showingPhoto = false
                 QuickAddPanel.shared.show(services: services, contextProjectId: nil, initialLine: "", screen: .photo)
             }
+            .failureAlert(message: $actions.failure)
     }
 
     @ViewBuilder private var palette: some View {

@@ -69,6 +69,10 @@ Boards, chart and table (December 2026):
 - Press and hold on a card, a Gantt bar or a list row (a right-click on the Mac): complete, add subtask, deadline,
   priority, move, duplicate, copy link and delete.
 
+Liquid Glass review (December 2026), not yet seen on a device or a Mac: glass toasts, sync banner and formatting bar;
+the running timer in the tab bar's accessory (iOS 26.1, a card before); bulk actions in the system bottom toolbar on
+iOS; the iPad sidebar for tabs. Check first: the formatting bar's legibility over a form, and where the Undo toast sits.
+
 ## Release / platform
 
 - Mac stable release: the channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`). Still open: notarisation and a parity audit on a real Mac. Moving Tauri users across is not planned (there are none).
