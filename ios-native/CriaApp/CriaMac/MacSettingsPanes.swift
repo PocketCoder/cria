@@ -174,9 +174,10 @@ struct MacNotificationsPane: View {
     let services: AppServices
     let model: SettingsModel
     @ObservedObject var prefs: PreferencesModel
-    @State private var status = UNAuthorizationStatus.notDetermined
+    /// Nil until read, so the switch does not flick off and on as the pane opens.
+    @State private var status: UNAuthorizationStatus?
 
-    private var notificationsOn: Bool { prefs.value.notificationsEnabled && status != .denied }
+    private var notificationsOn: Bool { prefs.value.notificationsEnabled && status?.allowsDelivery != false }
 
     var body: some View {
         Section("Reminders") {
@@ -205,8 +206,7 @@ struct MacNotificationsPane: View {
             return
         }
         Task {
-            let center = UNUserNotificationCenter.current()
-            let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            let granted = await NotificationPermission.ask()
             await refreshStatus()
             prefs.value.notificationsEnabled = granted
         }

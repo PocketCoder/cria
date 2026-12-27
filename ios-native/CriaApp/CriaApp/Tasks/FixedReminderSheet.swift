@@ -65,6 +65,7 @@ struct FixedReminderSheet: View {
             try services.store.replaceReminder(
                 taskLocalId: taskLocalId, old: old, with: ReminderInput(triggerAt: DueDates.timedISO(date))
             )
+            Task { await NotificationPermission.askForReminder() }
             dismiss()
         } catch {
             failure = ErrorMessage.text(for: error)

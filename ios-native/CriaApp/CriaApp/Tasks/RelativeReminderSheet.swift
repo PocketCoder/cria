@@ -110,6 +110,7 @@ struct RelativeReminderSheet: View {
             } else {
                 try services.store.addReminder(taskLocalId: taskLocalId, input)
             }
+            Task { await NotificationPermission.askForReminder() }
             dismiss()
         } catch {
             failure = ErrorMessage.text(for: error)

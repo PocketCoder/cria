@@ -73,16 +73,22 @@ extension QuickAddSheet {
         guard let item = buildItem() else { return }
         do {
             try services.store.persistQuickAddBatch([item], parse: parseSubtask)
+            askAboutReminders([item])
             if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeSheet() }
         } catch {
             errorMessage = ErrorMessage.text(for: error)
         }
     }
 
+    private func askAboutReminders(_ items: [QuickAddBatchItem]) {
+        guard items.contains(where: { !$0.reminders.isEmpty }) else { return }
+        Task { await NotificationPermission.askForReminder() }
+    }
+
     /// Adds the typed task to the list and clears the form for the next one.
     func queueCurrent() {
         guard canSubmit, let item = buildItem() else { return }
-        withAnimation(.snappy) { queue.append(QueuedQuickAdd(item: item)) }
+        withMotion(.snappy) { queue.append(QueuedQuickAdd(item: item)) }
         startNext(added: nil)
     }
 
@@ -96,6 +102,7 @@ extension QuickAddSheet {
         guard !queue.isEmpty else { return }
         do {
             let created = try services.store.persistQuickAddBatch(queue.map(\.item), parse: parseSubtask)
+            askAboutReminders(queue.map(\.item))
             queue = []
             if addAnother { startNext(added: "Added \(created.count) task\(created.count == 1 ? "" : "s")") } else { closeSheet() }
         } catch {
@@ -146,9 +153,9 @@ extension QuickAddSheet {
                 Text(title).font(Theme.rowSubtitle).lineLimit(1)
                 Spacer(minLength: 4)
                 Button {
-                    withAnimation(.snappy) { _ = subtasks.remove(at: index) }
+                    withMotion(.snappy) { _ = subtasks.remove(at: index) }
                 } label: {
-                    Image(systemName: "xmark").frame(width: 28, height: 28)
+                    Image(systemName: "xmark").frame(width: 28, height: 28).criaHitTarget(drawn: 28, keepsLayout: true)
                 }
                 .buttonStyle(.borderless)
                 .macPointer()
@@ -193,7 +200,7 @@ extension QuickAddSheet {
             focusTitle()
             return
         }
-        withAnimation(.snappy) { subtasks.append(title) }
+        withMotion(.snappy) { subtasks.append(title) }
         subtaskLine = ""
         // Return ends editing; take the focus back for the next subtask.
         Task { @MainActor in focused = .subtask }
@@ -215,7 +222,7 @@ struct QuickAddQueueList: View {
             HStack {
                 Text("\(queue.count) to add").font(Theme.caption).foregroundStyle(Color(.mutedForeground))
                 Spacer()
-                Button("Clear", role: .destructive) { withAnimation(.snappy) { queue = [] } }
+                Button("Clear", role: .destructive) { withMotion(.snappy) { queue = [] } }
                     .font(Theme.caption)
                     .buttonStyle(.borderless)
                     .macPointer()
@@ -259,9 +266,9 @@ struct QuickAddQueueList: View {
             }
             Spacer(minLength: 4)
             Button {
-                withAnimation(.snappy) { _ = queue.remove(at: index) }
+                withMotion(.snappy) { _ = queue.remove(at: index) }
             } label: {
-                Image(systemName: "xmark").frame(width: 28, height: 28)
+                Image(systemName: "xmark").frame(width: 28, height: 28).criaHitTarget(drawn: 28, keepsLayout: true)
             }
             .macPointer()
             .accessibilityLabel("Remove \(entry.item.input.title)")

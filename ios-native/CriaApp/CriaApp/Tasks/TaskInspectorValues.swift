@@ -154,6 +154,10 @@ struct InspectorRemindersValue: View {
 
     private func add(_ input: ReminderInput) {
         state.attempt { try services.store.addReminder(taskLocalId: task.localId, input) }
+        Task {
+            await NotificationPermission.askForReminder()
+            await readSystemDenied()
+        }
     }
 
     /// "On time · 17:30", "1 hour before · 16:30", or a fixed reminder's date and time.

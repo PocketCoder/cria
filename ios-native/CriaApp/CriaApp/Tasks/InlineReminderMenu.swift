@@ -37,7 +37,7 @@ struct InlineReminderMenu: View {
             Button("Custom…") { choosingTime = true }
         } label: {
             Image(systemName: reminders.value.isEmpty ? "bell" : "bell.fill")
-                .frame(width: size, height: size)
+                .frame(width: size, height: max(size, Theme.touchTarget))
                 .contentShape(Rectangle())
         }
         .menuStyle(.button)
@@ -69,6 +69,7 @@ struct InlineReminderMenu: View {
     private func add(_ input: ReminderInput) {
         do {
             try services.store.addReminder(taskLocalId: task.localId, input)
+            Task { await NotificationPermission.askForReminder() }
         } catch {
             onFailure(ErrorMessage.text(for: error))
         }
