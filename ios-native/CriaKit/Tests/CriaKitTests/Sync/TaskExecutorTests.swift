@@ -60,6 +60,7 @@ final class TaskExecutorTests: XCTestCase {
         try runSQL(store, """
             INSERT INTO task_reminders (task_local_id, reminder_at, notified) VALUES (?, '2026-06-10T09:00:00Z', 0)
             """, [local])
+        server.json("GET /tasks/9", taskJSON(id: 9, title: "Old"))
         server.json("POST /tasks/9", #"{"id": 9, "project_id": 1, "title": "Renamed", "updated": "2026-06-11T10:00:00Z"}"#)
         try store.updateTask(localId: local, patch: TaskPatch(title: "Renamed"))
         await drain(store, api)

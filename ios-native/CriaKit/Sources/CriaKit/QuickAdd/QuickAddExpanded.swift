@@ -2,7 +2,7 @@ import Foundation
 
 // The expanded quick-add syntax (Settings > Quick add > "Expanded quick-add syntax", off by default, kept in
 // `frontend_settings.cria.expandedQuickAdd`). Todoist-style extras that Vikunja-web's Quick Add Magic does not read,
-// parsed only when `parseQuickAdd(expanded: true)` and the magic itself is on:
+// parsed only when `QuickAddOptions.expanded` and the magic itself is on:
 //
 // - `p1` to `p4` priorities. Todoist's p1 is its most urgent and p4 its plainest; Vikunja's scale is 1 Low, 2 Medium,
 //   3 High, 4 Urgent, 5 Do now. So p1 is 4 (Urgent), p2 is 3 (High), p3 is 2 (Medium) and p4 is 1 (Low). "Do now" stays

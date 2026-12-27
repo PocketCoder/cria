@@ -59,12 +59,13 @@ struct QuickAddSheet: View {
     @State var allLabelTitles: [String] = []
 
     var mode: QuickAddMagicMode { QuickAddMagicMode(rawValue: modeRaw) ?? .default }
-    var parsed: QuickAddResult {
-        parseQuickAddTask(
-            line, mode: mode, detectDates: preferences.custom.detectDates, defaultDueTime: defaultDueTime,
-            expanded: preferences.custom.expandedQuickAdd
+    var parseOptions: QuickAddOptions {
+        let custom = preferences.custom
+        return QuickAddOptions(
+            mode: mode, detectDates: custom.detectDates, defaultDueTime: defaultDueTime, expanded: custom.expandedQuickAdd
         )
     }
+    var parsed: QuickAddResult { parseQuickAddTask(line, options: parseOptions) }
     /// The account's default due time (Vikunja-web's `default_due_time`), kept in UserDefaults by Settings.
     private var defaultDueTime: DefaultDueTime? { QuickAddDefaults.current().dueTime }
     /// The typed `+project`, unless a project was picked over it.
@@ -259,10 +260,9 @@ struct QuickAddSheet: View {
 
     /// Keeps the pickers in step with what the typed line parses to, except fields set by hand.
     private func lineChanged(from old: String, to new: String) {
-        let detect = preferences.custom.detectDates
-        let expanded = preferences.custom.expandedQuickAdd
-        let before = parseQuickAddTask(old, mode: mode, detectDates: detect, defaultDueTime: defaultDueTime, expanded: expanded)
-        let after = parseQuickAddTask(new, mode: mode, detectDates: detect, defaultDueTime: defaultDueTime, expanded: expanded)
+        let options = parseOptions
+        let before = parseQuickAddTask(old, options: options)
+        let after = parseQuickAddTask(new, options: options)
         if !picked.contains(.priority) {
             priority = followParsed(priority, before: before.priority, after: after.priority, empty: 0)
         }

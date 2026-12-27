@@ -154,6 +154,7 @@ public actor SyncCoordinator {
         } catch {
             status.update { $0.errors.append(.init(step: "Reconcile", message: ErrorMessage.text(for: error))) }
         }
+        reportIssues(step: "Reconcile")
     }
 
     /// Settings' "Full sync": forgets every watermark, then pulls everything and reconciles. Local edits still
@@ -187,6 +188,13 @@ public actor SyncCoordinator {
         store.bus.notify(.tasks)
     }
 
+    /// Adds what the step had to leave out to the errors the banner shows.
+    private func reportIssues(step: String) {
+        let messages = puller.issues.takeMessages()
+        guard !messages.isEmpty else { return }
+        status.update { $0.errors += messages.map { .init(step: step, message: $0) } }
+    }
+
     private func runCycle(track: Bool, fullReconcile: Bool = false, checkDeletions: Bool = false) async {
         if !fullReconcile { status.update { $0.errors = [] } }
         func step(_ name: String, _ work: () async throws -> Void) async {
@@ -196,7 +204,10 @@ public actor SyncCoordinator {
             } catch {
                 status.update { $0.errors.append(.init(step: name, message: ErrorMessage.text(for: error))) }
             }
+            reportIssues(step: name)
         }
+        // Gaps noted by a screen's own pull since the last cycle: that pull is over, and this one looks again.
+        _ = puller.issues.takeMessages()
         await step("Pushing local changes…") { await drainer.drain() }
         await step("Fetching projects…") {
             try await puller.pullProjects()

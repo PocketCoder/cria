@@ -83,6 +83,7 @@ final class LabelEditingTests: XCTestCase {
         let server = StubServer()
         let api = server.api()
         let label = try syncedLabel(store)
+        server.json("GET /labels/4", try XCTUnwrap(try fetchStrings(store, "SELECT last_synced FROM labels").first))
         server.json("POST /labels/4", #"{"id": 4, "title": "Later", "hex_color": "3b82f6", "updated": "2026-10-12T10:00:00Z"}"#)
         try store.updateLabel(localId: label, title: "Later", hexColor: "#3b82f6")
         await drain(store, api)

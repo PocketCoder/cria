@@ -16,11 +16,11 @@ public struct TaskExecutor: OutboxExecutor {
         guard var task = try store.pushTask(localId: localId) else { return }  // permanently gone
         let prefix = await api.currentVersion().basePath
         task.record = try store.withResolvedDescription(task.record, base: await api.serverBase() ?? "", apiPrefix: prefix)
-        switch op.op {
-        case "create": try await create(op, task, api, store)
-        case "update": try await update(op, task, api, store)
-        case "delete": try await delete(task, api, store)
-        default: return
+        switch try op.operation() {
+        case .create: try await create(op, task, api, store)
+        case .update: try await update(op, task, api, store)
+        case .delete: try await delete(task, api, store)
+        case .upload, .add, .remove: throw op.unsupported
         }
     }
 
@@ -64,13 +64,9 @@ public struct TaskExecutor: OutboxExecutor {
         }
         let projectServerId = try store.pushProjectServerId(localId: task.record.projectLocalId)
         let reminders = try store.pushReminders(taskLocalId: localId)
-        if let lastSynced = task.lastSynced, let current = try? await api.send(.get, "/tasks/\(serverId)"), current.isSuccess {
-            let diverged = try store.checkDivergence(
-                lastSynced: lastSynced, serverPayload: current.data, fields: taskConflictFields, entityType: "task", localId: localId
-            )
-            if diverged { return }
-        }
-        // A failed GET skips the check: the push itself may fail and retry.
+        if try await store.serverCopyDiverged(
+            api, path: "/tasks/\(serverId)", lastSynced: task.lastSynced, fields: taskConflictFields, for: op
+        ) { return }
         var body = taskToBody(task.record, projectServerId: projectServerId.flatMap { $0 > 0 ? $0 : nil }, reminders: reminders)
         // Vikunja's task update resets the cover image when the body leaves it out: send the stored choice (0 clears
         // it), or for a row with none stored yet whatever the server last held, so an edit keeps a cover set in
@@ -109,11 +105,7 @@ public struct TaskExecutor: OutboxExecutor {
     }
 }
 
-struct PushTask {
-    var record: TaskRecord
-    let deleted: Bool
-    let lastSynced: String?
-}
+typealias PushTask = PushItem<TaskRecord>
 
 extension CriaStore {
     /// The task row as the executor needs it, including soft-deleted rows.

@@ -15,7 +15,7 @@ func utcDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: I
 func magic(
     _ text: String, now: Date = june24, mode: QuickAddMagicMode = .vikunja, defaultTime: DefaultDueTime? = nil
 ) -> QuickAddResult {
-    parseQuickAdd(text, now: now, mode: mode, calendar: utcCalendar, defaultDueTime: defaultTime)
+    parseQuickAdd(text, options: QuickAddOptions(now: now, mode: mode, calendar: utcCalendar, defaultDueTime: defaultTime))
 }
 
 /// "2021-6-24" for an all-day value, "2021-6-24 13:5" for a timed one; nil for none.
