@@ -14,6 +14,8 @@ struct KanbanSubtaskList: View {
     /// The Mac's detail column opens tasks through this; without it (iOS) the row pushes the task route.
     @Environment(\.taskOpener) private var openTask
 
+    @State private var failure: String?
+
     private var doneCount: Int { subtasks.filter { $0.task.done }.count }
 
     var body: some View {
@@ -33,6 +35,7 @@ struct KanbanSubtaskList: View {
         .padding(.leading, 12)
         #endif
         .padding(.bottom, isExpanded ? 6 : 0)
+        .saveFailureAlert($failure)
     }
 
     private var header: some View {
@@ -50,7 +53,7 @@ struct KanbanSubtaskList: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Color(.mutedForeground))
-            .frame(minHeight: 36)
+            .frame(minHeight: max(36, Theme.touchTarget))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -60,11 +63,19 @@ struct KanbanSubtaskList: View {
         .accessibilityHint(isExpanded ? "Hides the subtasks" : "Shows the subtasks")
     }
 
+    private func toggle(_ task: TaskRecord) {
+        do {
+            try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
+    }
+
     private func subtaskRow(_ row: KanbanSubtaskRow) -> some View {
         let task = row.task
         return HStack(spacing: 0) {
             PriorityCheck(priority: task.priority, isDone: task.done, size: 16) {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+                toggle(task)
             }
             openLink(task.localId) {
                 VStack(alignment: .leading, spacing: 2) {

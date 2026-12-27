@@ -35,6 +35,8 @@ struct KanbanCardView: View {
     /// same-column ones when the Mac card's count is opened.
     var subtaskPointers: [KanbanSubtaskPointer] = []
     var isExpanded: Binding<Bool> = .constant(false)
+    @State private var failure: String?
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
     #if os(macOS)
     /// Design v2 board: cards take the card radius.
@@ -98,6 +100,7 @@ struct KanbanCardView: View {
             RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(Color(.border), lineWidth: 1)
         }
         #endif
+        .saveFailureAlert($failure)
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .contextMenu {
             if !moveTargets.isEmpty {
@@ -114,6 +117,14 @@ struct KanbanCardView: View {
         }
     }
 
+    private func toggleDone() {
+        do {
+            try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
+    }
+
     @ViewBuilder private func openLink<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         if let openTask {
             Button { openTask(task.localId) } label: { content() }
@@ -127,7 +138,7 @@ struct KanbanCardView: View {
     private var header: some View {
         HStack(alignment: Self.headerAlignment, spacing: Theme.checkGap) {
             PriorityCheck(priority: task.priority, isDone: task.done, size: Self.ringSize) {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+                toggleDone()
             }
             // The 44pt touch target makes the margin on iOS; the Mac's smaller target needs it set.
             .padding(.leading, Theme.cardRingInset)
@@ -179,7 +190,7 @@ struct KanbanCardView: View {
         // Dragging is not available to VoiceOver, so each column is also an action on the card.
         .accessibilityActions {
             Button(task.done ? "Mark not done" : "Mark done") {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+                toggleDone()
             }
             ForEach(moveTargets, id: \.bucket.localId) { target in
                 Button("Move to \(target.bucket.title)") { onMove(target) }
@@ -211,7 +222,6 @@ struct KanbanCardView: View {
         return parts.joined(separator: ", ")
     }
 
-    /// Priority shows as a chip from High up; lower ones are already the ring's colour.
     /// A done card's title is struck through on iOS; the Mac greys it with the filled ring alone, which reads calmer
     /// in a column of done cards.
     #if os(macOS)
@@ -222,7 +232,7 @@ struct KanbanCardView: View {
     private static let strikesDone = true
     #endif
 
-    private var showsPriority: Bool { task.priority >= 3 && !task.done }
+    private var showsPriority: Bool { PriorityChip.shows(task, differentiates: differentiates) }
     private var showsDue: Bool { task.dueDate != nil && !task.done }
     private var showsWhen: Bool { task.startDate != nil && !task.done }
     private var hasChips: Bool { showsWhen || showsDue || showsPriority || !labels.isEmpty || !assignees.isEmpty }
@@ -244,12 +254,7 @@ struct KanbanCardView: View {
                 tint: DueDates.isDeadlinePressing(due, now: Date()) ? Color(.destructive) : Color(.mutedForeground)
             )
         }
-        if showsPriority, let name = TableCells.priorityName(task.priority) {
-            CriaChip(
-                text: name, systemImage: "flag.fill",
-                tint: ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground)
-            )
-        }
+        if showsPriority { PriorityChip(priority: task.priority) }
         ForEach(labels.prefix(2), id: \.localId) { label in
             CriaChip(
                 text: label.title, systemImage: "tag",
@@ -300,7 +305,7 @@ extension KanbanCardView {
             .macPointer()
             // Command-click toggles done instead of opening the card (a plain click still opens it).
             .highPriorityGesture(TapGesture().modifiers(.command).onEnded {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+                toggleDone()
             })
             let notes = hasNotes
             if macHasSignals(hasNotes: notes) {
@@ -330,7 +335,7 @@ extension KanbanCardView {
                 } else {
                     // Opens the subtasks: same-column ones with ticks, then pointers to the cards elsewhere.
                     Button {
-                        withAnimation(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
+                        withMotion(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
                     } label: {
                         HStack(spacing: 3) {
                             MacSignal.subtasks(done: progress.done, total: progress.total)

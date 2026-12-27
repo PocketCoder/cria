@@ -22,6 +22,7 @@ struct GanttScreen: View {
     /// The parent whose children `optimistic` orders; nil for the top-level rows.
     @State private var optimisticParent: String?
     @State private var reorders = 0
+    @State private var failure: String?
     /// The undated tasks being given dates in the "No dates" mode; nil shows the timeline.
     @State private var triage: [GanttNode]?
 
@@ -90,7 +91,7 @@ struct GanttScreen: View {
                     onReorder: { id, rows in reorder(id, by: rows) }
                 )
                 if !datelessNodes.isEmpty {
-                    GanttTray(services: services, nodes: datelessNodes, today: today) { triage = datelessNodes }
+                    GanttTray(services: services, nodes: datelessNodes, today: today, failure: $failure) { triage = datelessNodes }
                 }
             }
         }
@@ -116,6 +117,7 @@ struct GanttScreen: View {
             GanttFilterSheet(filters: Binding(get: { filters }, set: { filtersText = $0.stored }), automatic: automaticRange)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: reorders)
+        .saveFailureAlert($failure)
         .task { await live.run() }
     }
 
@@ -131,6 +133,7 @@ struct GanttScreen: View {
             reorders += 1
         } catch {
             optimistic = OptimisticOrder()
+            failure = ErrorMessage.text(for: error)
         }
     }
 }
@@ -141,6 +144,7 @@ struct GanttTray: View {
     let services: AppServices
     let nodes: [GanttNode]
     let today: Int
+    @Binding var failure: String?
     /// Opens the "No dates" mode.
     let onTriage: () -> Void
     @Environment(UndoCenter.self) private var undo: UndoCenter?
@@ -225,8 +229,12 @@ struct GanttTray: View {
 
     /// Gives a dateless task a default span starting today.
     private func schedule(_ node: GanttNode) {
-        _ = try? undo.setGanttDates(
-            services, taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
-        )
+        do {
+            try undo.setGanttDates(
+                services, taskLocalId: node.taskLocalId, start: today, end: today + GanttMetrics.defaultSpanDays - 1
+            )
+        } catch {
+            failure = ErrorMessage.text(for: error)
+        }
     }
 }
