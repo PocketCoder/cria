@@ -387,12 +387,7 @@ extension KanbanCardView {
                     tint: ThemeToken.priority(task.priority).map { Color($0) } ?? MacTheme.label2
                 )
             }
-            if commentCount > 0 {
-                MacSignal(
-                    systemImage: "bubble.left", text: "\(commentCount)",
-                    spoken: commentCount == 1 ? "1 comment" : "\(commentCount) comments"
-                )
-            }
+            if commentCount > 0 { MacSignal.comments(commentCount) }
             if hasNotes { MacSignal(systemImage: "text.alignleft", spoken: "Has notes") }
             ForEach(labels.prefix(2), id: \.localId) { label in MacLabelTag(label: label) }
             if labels.count > 2 { MacSignal(systemImage: "tag", text: "+\(labels.count - 2)") }
