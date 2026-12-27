@@ -1,53 +1,48 @@
 name: Screenshots
-# TEMPORARY probe of what the runner offers; replaced by the real workflow on this branch.
+
+# Marketing screenshots for a milestone release: a tag of the form vX.N.0 only, never a patch or a prerelease.
+# Kept apart from release.yml so a failed picture can never hold up a release. The PNGs are the run's artifacts:
+# screenshots-ios (6.9-inch iPhone) and screenshots-mac. The scenes and their order are in scripts/screenshots.sh.
+
 on:
   push:
-    branches: [claude/gallant-maxwell-6j43jy]
+    tags:
+      - 'v[0-9]+.[0-9]+.0'
+    branches: [claude/gallant-maxwell-6j43jy] # TEMPORARY, to try it out
+
 permissions:
   contents: read
+
 jobs:
-  probe:
+  capture:
+    name: Capture (${{ matrix.platform }})
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, mac]
     steps:
-      - run: |
-          sw_vers; ls -d /Applications/Xcode*.app
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version
-          xcrun simctl list devices available; xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -i max
-          system_profiler SPDisplaysDataType
-          mkdir -p out
-          screencapture -x out/full.png; echo "exit $?"; sips -g pixelWidth -g pixelHeight out/full.png
-          cat > virt.m <<'M'
-          #import <Cocoa/Cocoa.h>
-          @interface CGVirtualDisplayDescriptor : NSObject
-          @property(retain) dispatch_queue_t queue; @property(retain) NSString *name;
-          @property unsigned int maxPixelsWide, maxPixelsHigh, productID, vendorID, serialNum; @property CGSize sizeInMillimeters;
-          @property(copy) void (^terminationHandler)(id, id);
-          @end
-          @interface CGVirtualDisplayMode : NSObject
-          - (instancetype)initWithWidth:(unsigned)w height:(unsigned)h refreshRate:(double)r;
-          @end
-          @interface CGVirtualDisplaySettings : NSObject
-          @property(retain) NSArray *modes; @property unsigned int hiDPI;
-          @end
-          @interface CGVirtualDisplay : NSObject
-          - (instancetype)initWithDescriptor:(CGVirtualDisplayDescriptor*)d; - (BOOL)applySettings:(CGVirtualDisplaySettings*)s; @property(readonly) unsigned int displayID;
-          @end
-          int main() { @autoreleasepool {
-            [NSApplication sharedApplication];
-            CFArrayRef m = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), (__bridge CFDictionaryRef)@{(__bridge NSString*)kCGDisplayShowDuplicateLowResolutionModes:@YES});
-            for (id x in (__bridge NSArray*)m) { CGDisplayModeRef d=(__bridge CGDisplayModeRef)x; printf("mode %zux%zu px %zux%zu\n",CGDisplayModeGetWidth(d),CGDisplayModeGetHeight(d),CGDisplayModeGetPixelWidth(d),CGDisplayModeGetPixelHeight(d)); }
-            CGVirtualDisplayDescriptor *desc=[CGVirtualDisplayDescriptor new];
-            desc.queue=dispatch_get_main_queue(); desc.name=@"Capture"; desc.maxPixelsWide=2880; desc.maxPixelsHigh=1800; desc.sizeInMillimeters=CGSizeMake(330,206); desc.productID=0x1234; desc.vendorID=0x3456; desc.serialNum=1;
-            CGVirtualDisplay *disp=[[CGVirtualDisplay alloc] initWithDescriptor:desc];
-            CGVirtualDisplaySettings *s=[CGVirtualDisplaySettings new]; s.hiDPI=1; s.modes=@[[[CGVirtualDisplayMode alloc] initWithWidth:1440 height:900 refreshRate:60]];
-            BOOL ok=[disp applySettings:s]; printf("virtual id %u ok %d\n",disp.displayID,ok);
-            [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:4]];
-            for (NSScreen *sc in [NSScreen screens]) printf("screen %s scale %f\n", NSStringFromRect(sc.frame).UTF8String, sc.backingScaleFactor);
-            fflush(stdout);
-            system("screencapture -x out/a.png out/b.png; sips -g pixelWidth -g pixelHeight out/*.png");
-          } }
-          M
-          clang -fobjc-arc -framework Cocoa virt.m -o virt && ./virt || echo "virtual display failed"
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/apple-setup
+      - name: Take the screenshots
+        run: scripts/screenshots.sh ${{ matrix.platform }} out
+      # Also after a failure: the scenes taken before it help to see what went wrong.
       - uses: actions/upload-artifact@v7
-        with: {name: probe, path: out}
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots-${{ matrix.platform }}
+          path: out/${{ matrix.platform }}
+          if-no-files-found: error
+          retention-days: 90
+
+  temp-lint:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/apple-setup
+        with: {swiftlint: 'true', generate: 'false'}
+      - run: cd ios-native && swiftlint lint --strict --quiet
+      - if: ${{ !cancelled() }}
+        run: cd ios-native/CriaKit && swift test 2>&1 | grep -vE "passed|started" | tail -60; exit ${PIPESTATUS[0]}

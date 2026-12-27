@@ -19,3 +19,6 @@ PROJECT-VIEWS-REMAINING.md
 
 # Agent worktrees (temporary checkouts)
 .claude/worktrees/
+
+# Marketing screenshots (scripts/screenshots.sh)
+/marketing/
