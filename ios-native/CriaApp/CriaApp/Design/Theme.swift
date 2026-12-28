@@ -127,8 +127,6 @@ enum Theme {
     static let checkTarget: CGFloat = 24
     /// Space between a task row's ring and its title; the 44pt touch target already leaves a margin on iOS.
     static let checkGap: CGFloat = 8
-    /// A task row's title inset from the top of the row.
-    static let rowTitleTop: CGFloat = 7
     /// Round icon buttons (quick add's several-tasks): pointer-sized.
     static let roundButton: CGFloat = 30
     /// Where a Kanban card's ring sits: in from the card's edge, and down so it centres on the title's first line.
@@ -140,7 +138,10 @@ enum Theme {
     static let touchTarget: CGFloat = 44
     static let checkTarget: CGFloat = 44
     static let checkGap: CGFloat = 0
-    static let rowTitleTop: CGFloat = 10
+    /// A subtask's ring, a little smaller than its parent's; the tap area stays the full 44pt.
+    static let subtaskCheckSize: CGFloat = 20
+    /// Either side of a task row on the canvas. The ring's target adds 10 more, so the ring lines up with the headings.
+    static let rowMargin: CGFloat = 6
     static let cardRingInset: CGFloat = 0
     static let cardRingTop: CGFloat = 0
     #endif

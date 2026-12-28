@@ -26,49 +26,24 @@ struct TaskRowView: View {
         return true
     }
 
-    /// The Mac's smaller ring is centred on the title's line, whatever the text size. iOS keeps the top alignment its
-    /// 44pt target and the title's top inset were laid out for.
-    private static var ringAlignment: VerticalAlignment {
-        #if os(macOS)
-        .rowTitleMid
-        #else
-        .top
-        #endif
-    }
-
     var body: some View {
         #if os(macOS)
         macBody
         #else
-        HStack(alignment: Self.ringAlignment, spacing: Theme.checkGap) {
-            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: ringTapped)
+        // The ring is centred on the title's line, whatever the text size.
+        HStack(alignment: .rowTitleMid, spacing: Theme.checkGap) {
+            PriorityCheck(
+                priority: task.priority, isDone: task.done || completing,
+                size: tree.depth > 0 ? Theme.subtaskCheckSize : Theme.checkSize, action: ringTapped
+            )
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
-                    #if os(macOS)
-                    if let rename {
-                        RowTitleField(rename: rename)
-                    } else {
-                        titleText
-                    }
-                    #else
                     titleText
-                    #endif
                     if task.isFavorite {
                         Image(systemName: "star.fill").font(.footnote).foregroundStyle(Color(.warning))
                     }
                 }
                 .alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
-                .padding(.top, Theme.rowTitleTop)
-                #if os(macOS)
-                // The description's first words, as the desktop app's rows show them.
-                if let summary = item.summary, !task.done {
-                    Text(summary)
-                        .font(Theme.caption)
-                        .foregroundStyle(Color(.mutedForeground))
-                        .lineLimit(1)
-                        .padding(.top, 2)
-                }
-                #endif
                 if let parent = tree.parentTitle {
                     Text("Subtask of ‘\(parent)’")
                         .font(Theme.caption)
@@ -76,22 +51,20 @@ struct TaskRowView: View {
                         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                         .padding(.top, 2)
                 }
-                metadata
-                    .padding(.top, 6)
-                    .padding(.bottom, 12)
+                metadata.padding(.top, 3)
             }
+            // Room above and below larger text; at ordinary sizes the ring's 44pt target is taller than the title.
+            .padding(.top, 6)
+            .padding(.bottom, 8)
             Spacer(minLength: 0)
-            if task.isUnread { UnreadDot().padding(.top, Theme.rowTitleTop + 6) }
+            if task.isUnread { UnreadDot().alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] } }
         }
+        .padding(.trailing, 10)
         .padding(.leading, CGFloat(tree.depth) * TaskListNesting.indent)
         // Fades once the ring's pop has played.
         .opacity(completing && !task.done ? 0.45 : 1)
         .animation(.easeOut(duration: 0.3).delay(0.35), value: completing)
-        .background(alignment: .leading) { guides }
-        #if os(macOS)
-        // The row's full height from the first layout, chips included.
-        .fixedSize(horizontal: false, vertical: true)
-        #endif
+        .background(alignment: .topLeading) { guides }
         .contentShape(Rectangle())
         // One VoiceOver element. The ring and the collapse chevron are not separate stops: TaskRowLink exposes them
         // as actions (the swipe actions and its own accessibility actions).
@@ -162,20 +135,28 @@ struct TaskRowView: View {
         return parts
     }
 
-    /// One thin line per level, under each ancestor's ring.
+    /// One unbroken line from a parent's ring to its last subtask's: through this row, down to its ring, or from under it.
     @ViewBuilder private var guides: some View {
-        if tree.depth > 0 {
-            ZStack(alignment: .leading) {
-                ForEach(0..<tree.depth, id: \.self) { level in
-                    Rectangle()
-                        .fill(Color(.mutedForeground).opacity(0.25))
-                        .frame(width: 1.5)
-                        .offset(x: CGFloat(level) * TaskListNesting.indent + Theme.checkTarget / 2 - 1)
-                }
-            }
-            .accessibilityHidden(true)
+        #if os(iOS)
+        let lines = tree.guides
+        let middle = Theme.checkTarget / 2
+        ZStack(alignment: .topLeading) {
+            ForEach(lines.through, id: \.self) { level in guide(level) }
+            if lines.endsAtRow { guide(tree.depth - 1).frame(height: middle) }
+            if lines.startsBelow { guide(tree.depth).padding(.top, middle + Theme.checkSize / 2 + 4) }
         }
+        .accessibilityHidden(true)
+        #endif
     }
+
+    #if os(iOS)
+    private func guide(_ level: Int) -> some View {
+        Rectangle()
+            .fill(Color(.mutedForeground).opacity(0.4))
+            .frame(width: 1.5)
+            .offset(x: CGFloat(level) * TaskListNesting.indent + Theme.checkTarget / 2 - 0.75)
+    }
+    #endif
 
     @ViewBuilder private var metadata: some View {
         let showsPriority = PriorityChip.shows(task, differentiates: differentiates)

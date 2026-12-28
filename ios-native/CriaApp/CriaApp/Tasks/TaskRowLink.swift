@@ -14,8 +14,7 @@ struct TaskRowLink: View {
     var tree = TaskRowTree()
     /// Optional so a row shown inside a sheet (no shell environment) still deletes, without the Undo toast.
     @Environment(UndoCenter.self) private var undo: UndoCenter?
-    /// Nil on screens that do not offer multi-select (Search).
-    @Environment(TaskSelection.self) private var selection: TaskSelection?
+    @Environment(TaskSelection.self) private var selection: TaskSelection? // Nil where multi-select is not offered.
     @Environment(\.preferences) private var preferences
     /// Set by the Mac shell: opens the task in the floating inspector (All details) instead of pushing it.
     @Environment(\.taskOpener) private var openTask
@@ -58,6 +57,7 @@ struct TaskRowLink: View {
         }
         .sensoryFeedback(.success, trigger: completions)
         .criaTaskListRow()
+        .modifier(TaskRowInsets(isOpenCard: selection?.isActive != true && inline?.id == item.task.localId))
         #if os(macOS)
         // Undo (the toast or ⌘Z) reopened a task this screen kept struck through: let the row show it open again.
         .onChange(of: item.task.done) { _, done in

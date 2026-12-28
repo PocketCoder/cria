@@ -18,6 +18,7 @@ struct TaskListView: View {
     @State private var failure: String?
     /// Parents whose subtasks are hidden, for this screen only.
     @State private var collapsed: Set<String> = []
+    @Environment(\.inlineTaskState) private var inline
     /// The label being edited from the toolbar, and its new title once saved (the route passes the old one).
     @State private var labelEditor: LabelEditTarget?
     @State private var renamedTitle: String?
@@ -37,6 +38,13 @@ struct TaskListView: View {
                 try TaskListNesting.snapshot(reading, items: reading.taskItems(source, includeDone: true))
             }
         })
+    }
+
+    /// A section's rows, without the subtasks an open card is showing itself.
+    private func rows(_ items: [TaskListItem]) -> [NestedTaskItem] {
+        TaskListNesting.underOpenCard(
+            TaskListNesting.rows(items, children: live.value.children, collapsed: collapsed), inline
+        )
     }
 
     private var sections: [DisplaySection] {
@@ -65,7 +73,7 @@ struct TaskListView: View {
             #endif
             ForEach(shown) { section in
                 Section {
-                    let rows = TaskListNesting.rows(section.items, children: live.value.children, collapsed: collapsed)
+                    let rows = self.rows(section.items)
                     let edges = TaskGroupEdges(rows)
                     ForEach(rows) { row in
                         TaskRowLink(
@@ -110,7 +118,7 @@ struct TaskListView: View {
         #if os(macOS)
         .environment(\.recentlyCompleted, recent)
         #endif
-        .publishesTaskOrder(shown.flatMap { TaskListNesting.rows($0.items, children: live.value.children, collapsed: collapsed).map(\.id) })
+        .publishesTaskOrder(shown.flatMap { rows($0.items).map(\.id) })
         .criaTaskList()
         .overlay {
             if live.value.loaded && live.value.items.isEmpty {

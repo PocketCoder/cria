@@ -32,6 +32,8 @@ struct TaskRowTree {
     var parentTitle: String?
     /// The row's place in the Mac's card around an expanded parent and its subtasks.
     var groupRole = TaskGroupRole.none
+    /// The lines joining the row to its parent and subtasks (iOS; the Mac draws a card).
+    var guides = SubtaskGuides()
     /// The list has a parent somewhere, so every row keeps a gutter for the disclosure arrow and the rings line up.
     var reservesDisclosure = false
 }
@@ -41,15 +43,17 @@ enum TaskGroupRole: Equatable {
     case none, head, middle, end
 }
 
-/// Each row's place in a parent-and-subtasks card, worked out once per list.
+/// Each row's place in a parent-and-subtasks card, and its joining lines, worked out once per list.
 struct TaskGroupEdges: Equatable {
     var roles: [String: TaskGroupRole] = [:]
+    var guides: [String: SubtaskGuides] = [:]
     /// Any row with children in the list, collapsed or not.
     var hasParents = false
 
     init() {}
 
     init(_ rows: [NestedTaskItem]) {
+        for (row, lines) in zip(rows, SubtaskGuides.lines(depths: rows.map(\.depth))) { guides[row.id] = lines }
         for (index, row) in rows.enumerated() {
             if row.hasChildren { hasParents = true }
             let nextDepth = index + 1 < rows.count ? rows[index + 1].depth : 0
@@ -65,8 +69,8 @@ struct TaskGroupEdges: Equatable {
 }
 
 enum TaskListNesting {
-    /// Indent per level of nesting, in points.
-    static let indent: CGFloat = 20
+    /// Indent per level of nesting on iOS: a subtask's ring starts where its parent's title does.
+    static let indent: CGFloat = 32
     /// The Mac's indent: the ring's 24pt target and the 7pt gap, so a subtask's ring sits under its parent's title.
     static let macIndent: CGFloat = 31
 
@@ -98,6 +102,16 @@ enum TaskListNesting {
     /// A section's rows nested under their parents, with the descendants of collapsed parents left out.
     static func rows(_ items: [TaskListItem], children: [String: [String]], collapsed: Set<String>) -> [NestedTaskItem] {
         visible(TaskTree.nest(items, children: children), collapsed: collapsed)
+    }
+
+    /// On iOS the open card shows its own subtasks, so the list leaves their rows out while it is open.
+    @MainActor static func underOpenCard(_ rows: [NestedTaskItem], _ inline: InlineTaskState?) -> [NestedTaskItem] {
+        #if os(iOS)
+        guard let open = inline?.id else { return rows }
+        return visible(rows, collapsed: [open])
+        #else
+        return rows
+        #endif
     }
 
     /// Drops the descendants of collapsed parents.
@@ -155,6 +169,7 @@ enum TaskListNesting {
             // Under its parent the caption would repeat what the indent already says.
             parentTitle: row.depth == 0 ? parentTitles[id] : nil,
             groupRole: edges.role(id),
+            guides: edges.guides[id] ?? SubtaskGuides(),
             reservesDisclosure: edges.hasParents
         )
     }

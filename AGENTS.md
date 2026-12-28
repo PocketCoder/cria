@@ -59,7 +59,8 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
 - **Empty states** must not claim "nothing here" before data has arrived: `CriaStore.hasPulledTasks()` says whether a
   task pull has ever stored anything on this device.
 - **Design v2:** radii come from `Theme.controlRadius` (8) and `Theme.cardRadius` (14 Mac, 22 iOS), never literals;
-  no text below 12pt (icon glyphs aside); task lists use `criaTaskList()` and `CriaSectionHeading`. Notes use the
+  no text below 12pt (icon glyphs aside); task lists use `criaTaskList()` and `CriaSectionHeading`. iOS task rows
+  set their own insets (`TaskRowInsets`): left to the system, a plain list adds about 15pt above and below each row. Notes use the
   Newsreader reading face (`ReadingType`, fonts in `CriaApp/Fonts/`, OFL). Due chips turn red only when
   `DueDates.isDeadlinePressing` (today or overdue). A list row opens in place as `InlineTaskCard` through the
   shell's `\.inlineTaskState`; set it to nil where rows must open the task directly (the Mac inspector does).
