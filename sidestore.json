@@ -10,16 +10,34 @@
       "subtitle": "Native iOS client for Vikunja",
       "localizedDescription": "Automated build of the native iOS app from the latest dev push. Prerelease.",
       "iconURL": "https://raw.githubusercontent.com/PocketCoder/cria/dev/ios-native/CriaApp/CriaApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
-      "screenshots": [],
-      "screenshotURLs": [],
+      "screenshots": [
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/01-today.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/02-quick-add.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/03-board.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/04-task.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/05-upcoming.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/06-timeline.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/07-browse.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/08-today-dark.png"
+      ],
+      "screenshotURLs": [
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/01-today.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/02-quick-add.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/03-board.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/04-task.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/05-upcoming.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/06-timeline.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/07-browse.png",
+        "https://raw.githubusercontent.com/PocketCoder/cria/dev/screenshots/ios/08-today-dark.png"
+      ],
       "versions": [
         {
-          "version": "0.16.609",
-          "buildVersion": "609",
-          "date": "2026-12-28T10:11:15Z",
-          "size": 15611253,
+          "version": "0.16.611",
+          "buildVersion": "611",
+          "date": "2026-12-28T11:43:29Z",
+          "size": 15612064,
           "downloadURL": "https://github.com/PocketCoder/cria/releases/download/nightly/Cria-iOS-Nightly-unsigned.ipa",
-          "localizedDescription": "dev @ ff50bb5"
+          "localizedDescription": "dev @ d5bde4a"
         }
       ]
     }
