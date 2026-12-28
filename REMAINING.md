@@ -65,7 +65,9 @@ Boards, chart and table (December 2026):
   card drags to another column over its tab, at the screen's edge (the board turns), or straight onto the column in view.
 - Table: no card behind the grid, hairlines, the list's own cell styles, When and Deadline columns, and an accent
   outline on the editable cell under the pointer.
-- Quick add on iPhone: a "New task" header naming the project, and a plainer syntax hint.
+- Quick add on iPhone: drawn as the open task card (ring, name, notes, subtasks). Only set fields show as chips; the rest
+  are icons in the bar, with one round button that is Ramble on an empty card and send after that. Opened from Today it
+  starts with today as the deadline. Not yet seen on a device: check the room between the chips and the bar.
 - Press and hold on a card, a Gantt bar or a list row (a right-click on the Mac): complete, add subtask, deadline,
   priority, move, duplicate, copy link and delete.
 

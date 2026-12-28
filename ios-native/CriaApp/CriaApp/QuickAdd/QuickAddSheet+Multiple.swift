@@ -124,10 +124,11 @@ extension QuickAddSheet {
         skipNextFollow = true
         line = ""
         priority = 0
-        dueISO = ""
+        dueISO = startingDueISO
         whenISO = ""
         labelTitles = []
-        reminders = []
+        // Set here too: the deadline may not change, and then nothing else brings the default ones back.
+        reminders = startingDueISO.isEmpty ? [] : QuickAddDefaults.current().reminders
         picked.subtract([.due, .priority])
         errorMessage = nil
         note = ""
@@ -138,6 +139,7 @@ extension QuickAddSheet {
         focusTitle()
     }
 
+    #if os(macOS)
     var multipleToggle: some View {
         Button { multiple.toggle() } label: {
             Image(systemName: "list.bullet")
@@ -187,11 +189,7 @@ extension QuickAddSheet {
                 addingSubtask = true
                 focused = .subtask
             } label: {
-                #if os(macOS)
                 Label("Add subtask", systemImage: "plus").font(.system(size: 13, weight: .medium))
-                #else
-                Label("Add subtask", systemImage: "plus").font(Theme.caption)
-                #endif
             }
             .buttonStyle(.borderless)
             .macPointer()
@@ -199,6 +197,7 @@ extension QuickAddSheet {
             .macHoverable()
         }
     }
+    #endif
 
     /// Return in the subtask field: keeps the title and stays in the field for the next; an empty Return goes back
     /// to the task name.

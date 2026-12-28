@@ -192,7 +192,7 @@ struct SmartViewScreen: View {
             )
         }
         .refreshable { await services.refresh() }
-        .quickAdd(services: services)
+        .quickAdd(services: services, dueToday: view == .today)
         .displayOptions(display, services: services)
         .taskSelection(selection, services: services)
         #if os(macOS)

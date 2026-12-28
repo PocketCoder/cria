@@ -129,7 +129,7 @@ enum Theme {
     static let checkGap: CGFloat = 8
     /// A task row's title inset from the top of the row.
     static let rowTitleTop: CGFloat = 7
-    /// Round icon buttons (quick add's send, Ramble and several-tasks): pointer-sized on the Mac.
+    /// Round icon buttons (quick add's several-tasks): pointer-sized.
     static let roundButton: CGFloat = 30
     /// Where a Kanban card's ring sits: in from the card's edge, and down so it centres on the title's first line.
     static let cardRingInset: CGFloat = 10
@@ -141,7 +141,6 @@ enum Theme {
     static let checkTarget: CGFloat = 44
     static let checkGap: CGFloat = 0
     static let rowTitleTop: CGFloat = 10
-    static let roundButton: CGFloat = 40
     static let cardRingInset: CGFloat = 0
     static let cardRingTop: CGFloat = 0
     #endif

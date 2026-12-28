@@ -12,50 +12,55 @@ enum QuickAddPickerSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// The When chip (design v2): the day to start, a marigold calendar, as on the open task card. Sets the start date.
+/// The When chip (design v2), once set: the day to start, a marigold calendar, as on the open task card.
 struct QuickAddWhenChip: View {
     let whenISO: String
-    var showsLabel = true
     let onTap: () -> Void
     @Environment(\.dateDisplay) private var dateDisplay
 
     var body: some View {
         Button(action: onTap) {
             CriaChip(
-                text: whenISO.isEmpty ? (showsLabel ? "When" : "") : DueDates.label(whenISO, now: Date(), display: dateDisplay),
-                systemImage: TaskSymbol.when, tint: whenISO.isEmpty ? Color(.mutedForeground) : Color(.warningText)
+                text: DueDates.label(whenISO, now: Date(), display: dateDisplay), systemImage: TaskSymbol.when,
+                tint: Color(.warningText)
             )
+            .touchExpanded(vertical: 6)
         }
         .buttonStyle(.plain)
-        .macPointer()
-        .accessibilityLabel(whenISO.isEmpty ? "Set when" : "When, \(DueDates.label(whenISO, now: Date()))")
+        .accessibilityLabel("When, \(DueDates.label(whenISO, now: Date()))")
     }
 }
 
-/// The due date chip. Tapping opens the date sheet (type a date, presets, calendar, time).
+/// The Deadline chip, once set: a flag, red once it is today or past. Tapping opens the date sheet.
 struct QuickAddDateChip: View {
     let dueISO: String
-    /// Off: an empty chip shows only its icon.
-    var showsLabel = true
     let onTap: () -> Void
     @Environment(\.dateDisplay) private var dateDisplay
 
     var body: some View {
         Button(action: onTap) {
-            // Design v2: the due date is the Deadline (a flag), quiet until set and red once it is today or past.
             CriaChip(
-                text: dueISO.isEmpty ? (showsLabel ? "Deadline" : "") : DueDates.label(dueISO, now: Date(), display: dateDisplay),
-                systemImage: "flag", tint: tint
+                text: DueDates.label(dueISO, now: Date(), display: dateDisplay), systemImage: "flag",
+                tint: DueDates.isDeadlinePressing(dueISO, now: Date()) ? Color(.destructive) : Color(.foreground)
             )
+            .touchExpanded(vertical: 6)
         }
         .buttonStyle(.plain)
-        .macPointer()
-        .accessibilityLabel(dueISO.isEmpty ? "Set deadline" : "Deadline, \(DueDates.label(dueISO, now: Date()))")
+        .accessibilityLabel("Deadline, \(DueDates.label(dueISO, now: Date()))")
     }
+}
 
-    private var tint: Color {
-        if dueISO.isEmpty { return Color(.mutedForeground) }
-        return DueDates.isDeadlinePressing(dueISO, now: Date()) ? Color(.destructive) : Color(.foreground)
+/// An icon in the bar under the iPhone card. 40 wide and 44 tall, as on the open task card, so that every field fits
+/// the narrowest iPhone.
+struct QuickAddBarIcon: View {
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.body)
+            .foregroundStyle(Color(.mutedForeground))
+            .frame(width: 40, height: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -63,8 +68,8 @@ struct QuickAddDateChip: View {
 struct QuickAddReminderMenu: View {
     @Binding var reminders: [QuickAddReminder]
     let hasDueDate: Bool
-    /// Off: with no reminder the chip shows only its icon.
-    var showsLabel = true
+    /// The iPhone card's bar: a bare icon in place of the chip.
+    var asIcon = false
     let onCustom: () -> Void
     /// The chip's colour with no reminder set (the Mac panel greys unset chips); nil keeps coral.
     var unsetTint: Color?
@@ -98,8 +103,13 @@ struct QuickAddReminderMenu: View {
                 Button("Remove reminders", systemImage: "bell.slash", role: .destructive) { reminders = [] }
             }
         } label: {
-            CriaChip(text: chipText, systemImage: reminders.isEmpty ? "bell" : "bell.fill",
-                     tint: reminders.isEmpty ? (unsetTint ?? Color(.mutedForeground)) : (setTint ?? Color(.primary)))
+            if asIcon {
+                QuickAddBarIcon(systemImage: "bell")
+            } else {
+                CriaChip(text: chipText, systemImage: reminders.isEmpty ? "bell" : "bell.fill",
+                         tint: reminders.isEmpty ? (unsetTint ?? Color(.mutedForeground)) : (setTint ?? Color(.primary)))
+                    .touchExpanded(vertical: 6)
+            }
         }
         .macChipMenu()
         .accessibilityLabel("Reminders")
@@ -117,7 +127,7 @@ struct QuickAddReminderMenu: View {
 
     private var chipText: String {
         guard reminders.count == 1, let only = reminders.first else {
-            return reminders.isEmpty ? (showsLabel ? emptyTitle : "") : "\(reminders.count) reminders"
+            return reminders.isEmpty ? emptyTitle : "\(reminders.count) reminders"
         }
         switch only {
         case .beforeDue(let seconds):

@@ -239,4 +239,13 @@ final class QuickAddSubmitTests: XCTestCase {
             "2026-05-28T00:00:00Z"
         )
     }
+
+    /// Quick add opened from Today starts on a day: a typed date replaces it, and deleting that date brings it back.
+    func testStartingDayReturnsWhenTheTypedDateGoes() {
+        let today = "2026-12-28T00:00:00Z"
+        let typed = "2026-12-31T00:00:00Z"
+        XCTAssertEqual(followParsed(today, before: nil, after: typed, empty: today), typed)
+        XCTAssertEqual(followParsed(typed, before: typed, after: nil, empty: today), today)
+        XCTAssertEqual(followParsed("", before: nil, after: nil, empty: today), "", "a cleared deadline stays cleared")
+    }
 }

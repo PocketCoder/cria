@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Chips that wrap onto a new line instead of truncating.
+/// Chips that wrap onto a new line instead of truncating. Only one wider than a whole line is shortened.
 struct FlowChips: Layout {
     var spacing: CGFloat = 6
     /// Between wrapped lines: wider on touch, where each chip's tap area reaches past the chip.
@@ -22,11 +22,16 @@ struct FlowChips: Layout {
         for row in rows {
             var cursor = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = fitted(subviews[index], width: bounds.width)
                 subviews[index].place(at: CGPoint(x: cursor, y: bounds.minY + row.minY), proposal: ProposedViewSize(size))
                 cursor += size.width + spacing
             }
         }
+    }
+
+    private func fitted(_ subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = subview.sizeThatFits(.unspecified)
+        return ideal.width > width ? subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) : ideal
     }
 
     private struct Row {
@@ -40,7 +45,7 @@ struct FlowChips: Layout {
     private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
         var rows: [Row] = [Row()]
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = fitted(subviews[index], width: width)
             var row = rows[rows.count - 1]
             if !row.indices.isEmpty, row.width + spacing + size.width > width {
                 rows.append(Row(minY: row.maxY + lineSpacing))
