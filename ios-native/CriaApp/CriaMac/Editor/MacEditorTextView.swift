@@ -296,11 +296,12 @@ final class MacEditorTextView: NSTextView, EditorSurface {
     private static let border = NSColor(Color(.border))
 
     /// Made once rather than on every draw.
-    private static let checkedBox = checkbox("checkmark.square.fill")
-    private static let emptyBox = checkbox("square")
+    /// The palette names the tick, then the square: one colour for both would hide the tick.
+    private static let checkedBox = checkbox("checkmark.square.fill", colours: [.primaryForeground, .primary])
+    private static let emptyBox = checkbox("square", colours: [.primary])
 
-    private static func checkbox(_ name: String) -> NSImage? {
-        let configuration = NSImage.SymbolConfiguration(paletteColors: [NSColor(Color(.primary))])
+    private static func checkbox(_ name: String, colours: [ThemeToken]) -> NSImage? {
+        let configuration = NSImage.SymbolConfiguration(paletteColors: colours.map { NSColor(Color($0)) })
         return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
     }
 
