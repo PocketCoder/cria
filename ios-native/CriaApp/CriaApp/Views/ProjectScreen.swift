@@ -10,6 +10,7 @@ import UIKit
 struct ProjectScreen: View {
     let services: AppServices
     let projectLocalId: String
+    /// Shown only while the project's own title cannot be read.
     let title: String
     @State private var live: LiveValue<ProjectScreenData>
     @State private var selectedId: String?
@@ -104,6 +105,12 @@ struct ProjectScreen: View {
 
     var body: some View {
         content
+            // The sync keeps the board on screen fresh every minute; the others wait for the slower full refresh.
+            .task(id: projectLocalId) { await services.coordinator.setOpenProject(projectLocalId) }
+            .onDisappear {
+                let coordinator = services.coordinator, closed = projectLocalId
+                Task { await coordinator.closeProject(closed) }
+            }
             .navigationTitle(live.value.project?.title ?? title)
             #if os(macOS)
             // `MacProjectHeader` shows the title in the content, as Today and Upcoming do.

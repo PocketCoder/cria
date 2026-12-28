@@ -40,7 +40,7 @@ struct MacSettingsSheetLink<Label: View, Destination: View>: View {
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(MacTheme.label3)
                 }
                 .contentShape(Rectangle())
             }

@@ -2,12 +2,13 @@ import CriaKit
 import SwiftUI
 
 #if os(macOS)
-/// The Mac panel's chips row: Project, Date, Priority, Labels and Reminder, 30pt high. Each opens a menu, and a chip
+/// The Mac panel's chips row: Project, When, Deadline, Priority, Labels and Reminder, 30pt high. Each opens a menu, and a chip
 /// is grey until it has a value, then turns the accent: one colour for "set", not one per chip.
 extension QuickAddSheet {
     var panelChips: some View {
         HStack(spacing: 6) {
             panelProjectMenu
+            panelWhenMenu
             panelDateMenu
             panelPriorityMenu
             panelLabelsMenu
@@ -40,25 +41,49 @@ extension QuickAddSheet {
         .accessibilityLabel("Project")
     }
 
+    /// When (design v2): the start date, a marigold calendar once set.
+    private var panelWhenMenu: some View {
+        Menu {
+            Button("Today") { whenISO = presetISO(for: Date()) }
+            Button("Tomorrow") { whenISO = presetISO(for: dayFromToday(1)) }
+            Button("Next Week") { whenISO = presetISO(for: dayFromToday(7)) }
+            Divider()
+            Button("Choose When…") { pickerSheet = .when }
+            if !whenISO.isEmpty {
+                Button("No When", role: .destructive) { whenISO = "" }
+            }
+        } label: {
+            CriaChip(
+                text: whenISO.isEmpty ? "When" : DueDates.label(whenISO, now: Date(), display: dateDisplay),
+                systemImage: TaskSymbol.when, tint: whenISO.isEmpty ? Self.unsetTint : Color(.warningText)
+            )
+        }
+        .macChipMenu()
+        .frame(height: 30)
+        .accessibilityLabel("When")
+    }
+
     private var panelDateMenu: some View {
         Menu {
             Button("Today") { setDue(presetISO(for: Date())) }
             Button("Tomorrow") { setDue(presetISO(for: dayFromToday(1))) }
             Button("Next Week") { setDue(presetISO(for: dayFromToday(7))) }
             Divider()
-            Button("Choose Date…") { pickerSheet = .date }
+            Button("Choose Deadline…") { pickerSheet = .date }
             if !dueISO.isEmpty {
-                Button("No Date", role: .destructive) { setDue("") }
+                Button("No Deadline", role: .destructive) { setDue("") }
             }
         } label: {
             CriaChip(
-                text: dueISO.isEmpty ? "Date" : DueDates.label(dueISO, now: Date(), display: dateDisplay),
-                systemImage: "calendar", tint: dueISO.isEmpty ? Self.unsetTint : Color(.primary)
+                text: dueISO.isEmpty ? "Deadline" : DueDates.label(dueISO, now: Date(), display: dateDisplay),
+                systemImage: "flag",
+                tint: dueISO.isEmpty ? Self.unsetTint
+                    : DueDates.isDeadlinePressing(dueISO, now: Date()) ? Color(.destructive) : Color(.foreground)
             )
         }
         .macChipMenu()
         .frame(height: 30)
-        .accessibilityLabel("Date")
+        .accessibilityLabel("Deadline")
     }
 
     /// The day as a due date, with the account's default due time when it has one (as Vikunja-web's shortcuts do).
@@ -79,7 +104,7 @@ extension QuickAddSheet {
             .pickerStyle(.inline)
         } label: {
             CriaChip(
-                text: priority == 0 ? "Priority" : "P\(priority)", systemImage: "flag",
+                text: priority == 0 ? "Priority" : "P\(priority)", systemImage: TaskSymbol.priority,
                 tint: priority == 0 ? Self.unsetTint : Color(.primary)
             )
         }
@@ -90,20 +115,26 @@ extension QuickAddSheet {
 
     private var panelLabelsMenu: some View {
         Menu {
-            ForEach(allLabelTitles, id: \.self) { title in
+            ForEach(allLabels.map(\.title), id: \.self) { title in
                 Toggle(title, isOn: labelBinding(title))
             }
-            if !allLabelTitles.isEmpty { Divider() }
+            if !allLabels.isEmpty { Divider() }
             Button("More Labels…") { pickerSheet = .labels }
         } label: {
             CriaChip(
                 text: labelTitles.isEmpty ? "Labels" : labelTitles.joined(separator: ", "), systemImage: "tag",
-                tint: labelTitles.isEmpty ? Self.unsetTint : Color(.primary)
+                tint: labelsChipTint
             )
         }
         .macChipMenu()
         .frame(height: 30)
         .accessibilityLabel("Labels")
+    }
+
+    /// One label shows in its own colour; several share the chip, so it takes the accent.
+    private var labelsChipTint: Color {
+        guard let first = labelTitles.first else { return Self.unsetTint }
+        return labelTitles.count == 1 ? labelTint(first) : Color(.primary)
     }
 
     private func labelBinding(_ title: String) -> Binding<Bool> {

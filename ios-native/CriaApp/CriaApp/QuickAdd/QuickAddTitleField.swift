@@ -10,6 +10,8 @@ struct QuickAddTitleField: UIViewRepresentable {
     @Binding var text: String
     let tokens: [QuickAddToken]
     let overridden: Set<QuickAddField>
+    /// The colour of the label with a given title.
+    let labelTint: @MainActor (String) -> Color
     var returnKey: UIReturnKeyType = .done
     /// Raised by the sheet to put the caret here (after a picker closes, or for the next task).
     let focusRequest: Int
@@ -40,7 +42,7 @@ struct QuickAddTitleField: UIViewRepresentable {
         placeholder.text = "Task name"
         placeholder.font = Self.font
         placeholder.adjustsFontForContentSizeCategory = true
-        placeholder.textColor = .placeholderText
+        placeholder.textColor = UIColor(Color(.mutedForeground))
         placeholder.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(placeholder)
         NSLayoutConstraint.activate([
@@ -66,10 +68,11 @@ struct QuickAddTitleField: UIViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         let width = proposal.width ?? uiView.bounds.width
         let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: width, height: max(fitted.height, Self.font.lineHeight + 4))
+        return CGSize(width: width, height: max(fitted.height, Self.lineHeight))
     }
 
-    /// The text with each token's pill or strikethrough, keeping the caret where it was.
+    /// The text with each token's pill or strikethrough, keeping the caret where it was. Text put into an empty field (a
+    /// draft, or a link's title) leaves the caret after it, ready to carry on typing.
     private func restyle(_ view: UITextView) {
         let styled = NSMutableAttributedString(string: text, attributes: [.font: Self.font, .foregroundColor: UIColor.label])
         let length = styled.length
@@ -79,19 +82,27 @@ struct QuickAddTitleField: UIViewRepresentable {
                 styled.addAttributes([
                     .foregroundColor: UIColor.secondaryLabel, .strikethroughStyle: NSUnderlineStyle.single.rawValue
                 ], range: range)
-            } else if let tint = QuickAddPreview.tint(for: token.kind) {
+            } else if let tint = tint(for: token.kind) {
                 let colour = UIColor(tint)
                 styled.addAttributes([.foregroundColor: colour, .criaPill: colour.withAlphaComponent(0.16)], range: range)
             }
         }
         guard !view.attributedText.isEqual(to: styled) else { return }
-        let selection = view.selectedRange
+        let caret = view.text.isEmpty ? length : min(view.selectedRange.location, length)
         view.attributedText = styled
         view.typingAttributes = [.font: Self.font, .foregroundColor: UIColor.label]
-        view.selectedRange = NSRange(location: min(selection.location, length), length: 0)
+        view.selectedRange = NSRange(location: caret, length: 0)
+    }
+
+    private func tint(for kind: QuickAddTokenKind) -> Color? {
+        if case .label(let title) = kind { return labelTint(title) }
+        return QuickAddPreview.tint(for: kind)
     }
 
     static let sideInset: CGFloat = 4
+
+    /// One line with the text view's insets: what the ring beside it centres on.
+    static var lineHeight: CGFloat { font.lineHeight + 4 }
 
     static var font: UIFont {
         let base = UIFont.preferredFont(forTextStyle: .title3)
@@ -144,7 +155,7 @@ private final class PillLayoutManager: NSLayoutManager {
             enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: none, in: container) { rect, _ in
                 let pill = rect.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -3, dy: 1)
                 fill.setFill()
-                UIBezierPath(roundedRect: pill, cornerRadius: 7).fill()
+                UIBezierPath(roundedRect: pill, cornerRadius: Theme.controlRadius - 2).fill()
             }
         }
     }

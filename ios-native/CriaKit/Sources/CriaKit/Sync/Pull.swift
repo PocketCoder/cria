@@ -7,6 +7,7 @@ public final class Puller: Sendable {
     let api: ApiClient
     let store: CriaStore
     let flights = SingleFlight()
+    let issues = SyncIssues()
     /// Overlap subtracted from the task watermark (15 hours). Vikunja before the "resolve absolute date filters in
     /// UTC" fix (#3181) read `updated > '<UTC time>'` as a wall-clock time in the server's own timezone, while the
     /// column holds UTC: on a server east of UTC (Europe/London in summer) every task changed within the offset of
@@ -26,19 +27,15 @@ public final class Puller: Sendable {
         try await flights.run("pullProjects") { [self] in
             // Archived projects are left out by default; they are listed under Archived projects, so ask for them.
             let started = isoNow()
-            let raws = try await api.fetchAllPages("/projects", query: ["is_archived": "true"])
-            var collected: [(payload: ProjectResponse, raw: String)] = []
-            for data in raws {
-                guard let payload = try? JSONDecoder().decode(ProjectResponse.self, from: data) else { continue }
-                if payload.id == -1 { continue }  // the Favorites pseudo-project
-                collected.append((payload, String(bytes: data, encoding: .utf8) ?? ""))
-            }
+            let raws = try await api.fetchAllPages("/projects", query: ["is_archived": "true"], complete: true)
+            let rows: [(payload: ProjectResponse, rawJSON: String)] = readableRows(raws, as: .project)
+            let collected = rows.filter { $0.payload.id != -1 }  // the Favorites pseudo-project
             for item in collected {
-                try store.upsertProjectFromServer(item.payload, rawJSON: item.raw)
+                try store.upsertProjectFromServer(item.payload, rawJSON: item.rawJSON)
             }
             // Second pass links children whose parent arrived later in the list.
             for item in collected where (item.payload.parentProjectId ?? 0) > 0 {
-                try store.upsertProjectFromServer(item.payload, rawJSON: item.raw)
+                try store.upsertProjectFromServer(item.payload, rawJSON: item.rawJSON)
             }
             // The full list every cycle, so a project deleted elsewhere goes here too (not when the list was cut short).
             if raws.count < defaultPerPage * maxPages {
@@ -61,14 +58,14 @@ public final class Puller: Sendable {
             var keep = Set(serverIds.map { -$0 - 1 })
             for serverId in serverIds {
                 let filterId = -serverId - 1
-                guard let response = try? await api.send(.get, "/filters/\(filterId)") else { continue }
+                guard let response = await attempt(.savedFilter, { try await api.send(.get, "/filters/\(filterId)") }) else { continue }
                 if response.status == 404 {
                     try store.deleteProjectRow(serverId: serverId)
                     keep.remove(filterId)
                     continue
                 }
-                guard response.isSuccess,
-                      let payload = try? JSONDecoder().decode(SavedFilterResponse.self, from: response.data) else { continue }
+                guard await attempt(.savedFilter, { try response.requireSuccess() }) != nil,
+                      let payload: SavedFilterResponse = readable(response.data, as: .savedFilter) else { continue }
                 try store.upsertSavedFilterFromServer(payload)
             }
             try store.pruneSavedFilters(keeping: Array(keep))
@@ -92,33 +89,43 @@ public final class Puller: Sendable {
         try await flights.run("pullTasksForProject:\(projectServerId)") { [self] in
             let delta = try tasksDeltaFilter()
             let filter = delta.map { "project_id = \(projectServerId) && \($0)" } ?? "project_id = \(projectServerId)"
-            return try await pullTaskPages(filter: filter, stamp: false)
+            return try await pullTaskPages(filter: filter, movesWatermark: false)
         }
     }
 
     @discardableResult
     public func pullAllTasks() async throws -> Int {
         try await flights.run("pullAllTasks") { [self] in
-            try await pullTaskPages(filter: try tasksDeltaFilter(), stamp: true)
+            try await pullTaskPages(filter: try tasksDeltaFilter(), movesWatermark: true)
         }
     }
 
-    private func pullTaskPages(filter: String?, stamp: Bool) async throws -> Int {
+    private func pullTaskPages(filter: String?, movesWatermark: Bool) async throws -> Int {
         let query = filter.map { ["filter": $0] } ?? [:]
-        let raws = try await api.fetchAllPages("/tasks", query: query)
-        return try await storeTaskPages(raws, stamp: stamp)
+        let list = try await fetchTaskList(query: query)
+        return try await storeTaskPages(
+            list.raws, TaskPageOptions(movesWatermark: movesWatermark, unreadKnown: list.unreadKnown)
+        )
     }
 
-    /// Stores listed tasks with their relations; with `stamp`, moves the task watermark when nothing was skipped
-    /// (or regardless, without `holdForSkipped`: a full list fetches a skipped task again anyway).
+    /// How a listing of tasks is stored.
+    struct TaskPageOptions {
+        /// Move the task watermark afterwards, unless a task was skipped (it would then never be fetched again).
+        var movesWatermark = false
+        /// The whole task list, not a delta: a relation missing from it is gone on the server, and a skipped task does
+        /// not hold the watermark, because the next full list fetches it again anyway.
+        var isFullList = false
+        /// The server was asked for, and sent, each task's unread state.
+        var unreadKnown = false
+    }
+
+    /// Stores listed tasks with their relations.
     @discardableResult
-    func storeTaskPages(
-        _ raws: [Data], stamp: Bool, clearMissingRelations: Bool = false, holdForSkipped: Bool = true
-    ) async throws -> Int {
+    func storeTaskPages(_ raws: [Data], _ options: TaskPageOptions = TaskPageOptions()) async throws -> Int {
         var decoded: [(task: TaskResponse, raw: Data)] = []
         for data in raws {
-            guard let task = try? JSONDecoder().decode(TaskResponse.self, from: data) else { continue }
-            decoded.append((task, data))
+            guard let task: TaskResponse = readable(data, as: .task) else { continue }
+            decoded.append((options.unreadKnown ? task.markingUnreadKnown() : task, data))
         }
         // One transaction per page of tasks instead of about seven per task: far fewer commits and fsyncs on a large
         // account. A task that fails still stops the step, as before; its page rolls back and is retried next cycle.
@@ -129,7 +136,7 @@ public final class Puller: Sendable {
                 var missing = 0
                 for item in batch {
                     let stored = try self.upsertTaskWithRelations(
-                        item.task, raw: item.raw, clearMissingRelations: clearMissingRelations, in: connection
+                        item.task, raw: item.raw, clearMissingRelations: options.isFullList, in: connection
                     )
                     // Only a missing project counts: a row kept hidden by a queued project delete is not a task
                     // the next cycle could fetch, and counting it would hold the watermark back for as long.
@@ -141,7 +148,7 @@ public final class Puller: Sendable {
         // A task whose project is not stored yet (a projects step that failed this cycle, or a project made
         // elsewhere moments ago) was skipped. Stamping now would put it behind the delta window for good, so it
         // never arrived; leaving the watermark makes the next cycle fetch it again once its project is here.
-        if stamp, skipped == 0 || !holdForSkipped, let mark = Self.watermark(for: decoded.map(\.task)) {
+        if options.movesWatermark, skipped == 0 || options.isFullList, let mark = Self.watermark(for: decoded.map(\.task)) {
             try store.stampSync(.tasks, at: mark)
         }
         return decoded.count
@@ -221,14 +228,22 @@ public final class Puller: Sendable {
         try await flights.run("pullAllViews") { [self] in
             var total = 0
             for project in try store.syncedProjects() {
-                do {
-                    total += try await pullViews(projectServerId: project.serverId, projectLocalId: project.localId)
-                } catch {
-                    continue  // one project failing must not block the rest
-                }
+                total += await attempt(.projectViews) {
+                    try await pullViews(projectServerId: project.serverId, projectLocalId: project.localId)
+                } ?? 0
             }
             try store.stampSync(.views)
             return total
+        }
+    }
+
+    /// The periodic tick's share of `pullAllViews` and `pullAllBuckets`: the project on screen, and any project whose
+    /// views have never arrived.
+    func pullViews(openProject: String?) async throws {
+        var wanted = try store.projectsWithoutViews()
+        if let openProject, !wanted.contains(openProject) { wanted.append(openProject) }
+        for localId in wanted {
+            _ = try? await pullViewsAndBuckets(projectLocalId: localId)  // one failing must not block the rest
         }
     }
 
@@ -239,7 +254,9 @@ public final class Puller: Sendable {
             guard let serverId = try store.projectServerId(localId: projectLocalId) else { return 0 }
             let count = try await pullViews(projectServerId: serverId, projectLocalId: projectLocalId)
             for view in try store.syncedKanbanViews(projectLocalId: projectLocalId) {
-                _ = try? await pullBuckets(projectServerId: serverId, viewServerId: view.viewServerId, viewLocalId: view.viewLocalId)
+                await attempt(.boardColumns) {
+                    try await pullBuckets(projectServerId: serverId, viewServerId: view.viewServerId, viewLocalId: view.viewLocalId)
+                }
             }
             return count
         }
@@ -247,10 +264,7 @@ public final class Puller: Sendable {
 
     func pullViews(projectServerId: Int, projectLocalId: String) async throws -> Int {
         let raws = try await api.fetchAllPages("/projects/\(projectServerId)/views")
-        let items: [(payload: ViewResponse, rawJSON: String)] = raws.compactMap { data in
-            guard let payload = try? JSONDecoder().decode(ViewResponse.self, from: data) else { return nil }
-            return (payload, String(bytes: data, encoding: .utf8) ?? "")
-        }
+        let items: [(payload: ViewResponse, rawJSON: String)] = readableRows(raws, as: .view)
         try store.replaceViewsForProjectFromServer(projectLocalId: projectLocalId, items)
         return items.count
     }
@@ -260,9 +274,11 @@ public final class Puller: Sendable {
         try await flights.run("pullAllBuckets") { [self] in
             var total = 0
             for view in try store.syncedKanbanViews() {
-                total += (try? await pullBuckets(
-                    projectServerId: view.projectServerId, viewServerId: view.viewServerId, viewLocalId: view.viewLocalId
-                )) ?? 0
+                total += await attempt(.boardColumns) {
+                    try await pullBuckets(
+                        projectServerId: view.projectServerId, viewServerId: view.viewServerId, viewLocalId: view.viewLocalId
+                    )
+                } ?? 0
             }
             try store.stampSync(.buckets)
             return total
@@ -271,10 +287,7 @@ public final class Puller: Sendable {
 
     func pullBuckets(projectServerId: Int, viewServerId: Int, viewLocalId: String) async throws -> Int {
         let raws = try await api.fetchAllPages("/projects/\(projectServerId)/views/\(viewServerId)/buckets")
-        let items: [(payload: BucketResponse, rawJSON: String)] = raws.compactMap { data in
-            guard let payload = try? JSONDecoder().decode(BucketResponse.self, from: data) else { return nil }
-            return (payload, String(bytes: data, encoding: .utf8) ?? "")
-        }
+        let items: [(payload: BucketResponse, rawJSON: String)] = readableRows(raws, as: .bucket)
         try store.replaceBucketsForViewFromServer(viewLocalId: viewLocalId, items)
         try await pullBucketAssignments(projectServerId: projectServerId, viewServerId: viewServerId, viewLocalId: viewLocalId)
         return items.count
@@ -315,19 +328,16 @@ extension Puller {
     public func pullLabels() async throws -> Int {
         try await flights.run("pullLabels") { [self] in
             let started = isoNow()
-            let raws = try await api.fetchAllPages("/labels")
-            var ids = Set<Int>()
-            for data in raws {
-                guard let payload = try? JSONDecoder().decode(LabelResponse.self, from: data) else { continue }
-                try store.upsertLabelFromServer(payload, rawJSON: String(bytes: data, encoding: .utf8) ?? "")
-                ids.insert(payload.id)
+            let raws = try await api.fetchAllPages("/labels", complete: true)
+            let labels: [(payload: LabelResponse, rawJSON: String)] = readableRows(raws, as: .label)
+            for label in labels {
+                try store.upsertLabelFromServer(label.payload, rawJSON: label.rawJSON)
             }
             if raws.count < defaultPerPage * maxPages {
                 try store.removeLabelsMissingOnServer(serverIds: Self.ids(in: raws), fetchedSince: started)
             }
-            let count = ids.count
             try store.stampSync(.labels)
-            return count
+            return Set(labels.map(\.payload.id)).count
         }
     }
 }

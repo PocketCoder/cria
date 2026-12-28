@@ -20,14 +20,15 @@ final class DescriptionDraft {
     @ObservationIgnored private var dirty = false
     /// The task is being deleted: nothing may be saved onto it.
     @ObservationIgnored private var closed = false
-    private let onSave: (String) -> Void
+    /// False when the write failed (the host shows why).
+    private let onSave: (String) -> Bool
 
     /// One line while empty, like a placeholder; three as soon as there is text, then it grows with the text.
     nonisolated static func minHeight(empty: Bool) -> CGFloat {
         ceil(PlatformFont.bodyLineHeight * (empty ? 1 : 3)) + 12
     }
 
-    init(onSave: @escaping (String) -> Void) {
+    init(onSave: @escaping (String) -> Bool) {
         self.onSave = onSave
         controller.onChange = { [weak self] in self?.edited() }
         controller.onEndEditing = { [weak self] in self?.save() }
@@ -41,15 +42,26 @@ final class DescriptionDraft {
         if !controller.isEditing { save() }
     }
 
-    func save() {
+    /// False when there is text that could not be saved: it stays in the editor, still unsaved, for the next try.
+    @discardableResult
+    func save() -> Bool {
         // No document means the text view is gone without a capture: leave the stored description alone.
-        guard dirty, !closed, let document = controller.currentDocument() else { return }
+        guard dirty, !closed, let document = controller.currentDocument() else { return true }
+        if document != baseline {
+            let html = document.blocks.isEmpty ? "" : document.html()
+            guard onSave(html) else { return false }
+            baseline = document
+            baselineHTML = html
+        }
         dirty = false
-        guard document != baseline else { return }
-        let html = document.blocks.isEmpty ? "" : document.html()
-        baseline = document
-        baselineHTML = html
-        onSave(html)
+        return true
+    }
+
+    /// Takes over text the full-screen editor could not save, as unsaved changes here.
+    func restore(_ html: String) {
+        controller.load(html)
+        isEmpty = html.isEmpty
+        dirty = true
     }
 
     /// The stored description changed (a pull, another device, the full-screen editor). Show it, unless the user has
@@ -64,10 +76,10 @@ final class DescriptionDraft {
         controller.load(html)
     }
 
-    /// Ends editing and saves, before the full-screen editor opens on the same text.
-    func finishEditing() {
+    /// Ends editing and saves, before the full-screen editor opens on the same text. False when that failed.
+    func finishEditing() -> Bool {
         controller.textView?.unfocus()
-        save()
+        return save()
     }
 
     func close() {
@@ -96,10 +108,10 @@ struct DescriptionField: View {
     @State private var focused = false
     #endif
 
-    /// Down from the top of the editor to its text: the Mac's formatting bar sits above it.
-    private static var placeholderInset: CGFloat {
+    /// Down from the top of the editor to its text: the Mac's formatting bar sits above it while editing.
+    private var placeholderInset: CGFloat {
         #if os(macOS)
-        36
+        focused ? 36 : 6
         #else
         6
         #endif
@@ -116,7 +128,7 @@ struct DescriptionField: View {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(Theme.caption)
                     .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
+                    .criaHitTarget(drawn: 32, keepsLayout: true)
             }
             .buttonStyle(.borderless)
             .macPointer()
@@ -128,13 +140,13 @@ struct DescriptionField: View {
     private var editor: some View {
         EditorHost(
             services: services, taskLocalId: taskLocalId, initialHTML: html, controller: draft.controller,
-            inlineHeight: height, onHeightChange: { measured = $0 }
+            inlineHeight: height, onHeightChange: { measured = $0 }, barOnlyWhileEditing: true
         )
         .overlay(alignment: .topLeading) {
             if draft.isEmpty {
                 Text(Self.placeholder)
                     .foregroundStyle(Color(.mutedForeground))
-                    .padding(.top, Self.placeholderInset)
+                    .padding(.top, placeholderInset)
                     .allowsHitTesting(false)
             }
         }
@@ -149,14 +161,14 @@ struct DescriptionField: View {
         editor
             .padding(.horizontal, 8)
             .padding(.bottom, 6)
-            .background(MacTheme.card, in: RoundedRectangle(cornerRadius: 10))
+            .background(MacTheme.card, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
             .overlay {
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(focused ? Color(.primary) : Color.primary.opacity(0.1), lineWidth: focused ? 1 : 0.5)
+                RoundedRectangle(cornerRadius: Theme.controlRadius)
+                    .strokeBorder(focused ? Color(.primary) : Color(.border), lineWidth: focused ? 1 : 0.5)
             }
             .overlay {
                 if focused {
-                    RoundedRectangle(cornerRadius: 12)
+                    RoundedRectangle(cornerRadius: Theme.controlRadius)
                         .stroke(Color(.llama500).opacity(0.25), lineWidth: 3)
                         .padding(-2)
                         .allowsHitTesting(false)

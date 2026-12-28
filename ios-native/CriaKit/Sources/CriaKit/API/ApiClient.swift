@@ -95,7 +95,10 @@ public final class ApiClient: Sendable {
         }
         guard first.status == 401 else { return first }
         // Refresh only for authenticated password sessions, never for the refresh call itself.
-        if await session.canRefresh(), let fresh = await session.refreshSession(ifTokenIs: token) {
+        if await session.canRefresh() {
+            // Without a new token the 401 stands. A refused refresh was counted by the session; one the server never
+            // answered must not count, or a brief fault would sign the user out.
+            guard case .refreshed(let fresh) = await session.refreshOutcome(ifTokenIs: token) else { return first }
             let retry = try await core.fetchOnce(try build(base, fresh, effective))
             if retry.isSuccess { await session.noteAuthorized() }
             if retry.status == 401 { await session.noteUnauthorized() }

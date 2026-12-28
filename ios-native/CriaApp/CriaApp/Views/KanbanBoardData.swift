@@ -11,6 +11,8 @@ struct KanbanBoardData: Equatable, Sendable {
     var children: [String: [String]] = [:]
     /// Each card's parent title and subtask progress, wherever the parent or subtasks are.
     var subtaskInfo = KanbanSubtaskInfo()
+    /// Each card's assignees, for its avatars.
+    var assignees: [String: [AssigneeRecord]] = [:]
 
     /// Label local ids by task, for `BoardFilter`.
     var labelIds: [String: [String]] { labels.mapValues { $0.map(\.localId) } }

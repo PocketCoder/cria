@@ -8,21 +8,21 @@ public enum SwipeAction: String, CaseIterable, Sendable {
         switch self {
         case .none: return "None"
         case .complete: return "Complete"
-        case .schedule: return "Schedule"
+        case .schedule: return "Deadline"
         case .star: return "Star"
         case .delete: return "Delete"
         }
     }
 }
 
-/// A chip in quick add's row. Ones left out of the row move to its ••• menu.
+/// A field in the bar under quick add's card on iPhone. Ones left out of the bar are in its ••• menu.
 public enum QuickAddAction: String, CaseIterable, Sendable, Identifiable {
     case date, priority, reminders, labels
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .date: return "Date"
+        case .date: return "Deadline"
         case .priority: return "Priority"
         case .reminders: return "Reminders"
         case .labels: return "Labels"
@@ -54,8 +54,7 @@ public struct Customisation: Equatable, Sendable {
     public var showTaskCount = false
     public var swipeRight: SwipeAction = .complete
     public var swipeLeft: SwipeAction = .delete
-    public var quickAddShowsLabels = true
-    public var quickAddActions: [QuickAddAction] = QuickAddAction.allCases
+    public var quickAddActions: [QuickAddAction] = [.date, .priority, .labels]
     /// Quick add reads dates out of the typed title ("tomorrow at 5pm").
     public var detectDates = true
     /// Quick add also reads the expanded syntax (`p1` to `p4`, `every!`, `{deadline}`, `9-10am`, `for 1h`). Off by default.
@@ -71,6 +70,8 @@ public struct Customisation: Equatable, Sendable {
     public var kanbanSortByDue = false
     /// When a day-based reminder ("1 day before") goes off, in minutes after midnight. 540 is 09:00.
     public var dayReminderMinute = 540
+    /// Where Today's This Evening group starts, as an hour (12 to 23); 0 turns the group off.
+    public var eveningHour = 18
     /// Reopen each project on the view last used in it on any of the account's devices. Stays on the device: each one
     /// chooses whether to take part.
     public var syncProjectViews = false
@@ -97,15 +98,16 @@ public struct Customisation: Equatable, Sendable {
             nextWeekWeekday: (1...7).contains(nextWeekDay) ? nextWeekDay : nil,
             weekendWeekday: weekendDay == 1 ? 1 : 7,
             resetsSubtasksOnRepeat: resetSubtasksOnRepeat,
-            dayReminderMinute: dayReminderMinute
+            dayReminderMinute: dayReminderMinute,
+            eveningHour: (12...23).contains(eveningHour) ? eveningHour : nil
         )
     }
 
     /// Keys that follow the account. `syncHomeView` itself stays on the device, and `homeView` only travels while it is on.
     static let syncedKeys = [
-        "tabs", "showTaskCount", "swipeRight", "swipeLeft", "quickAddShowsLabels", "quickAddActions", "detectDates",
+        "tabs", "showTaskCount", "swipeRight", "swipeLeft", "quickAddActions", "detectDates",
         "expandedQuickAdd", "nextWeekDay", "weekendDay", "resetSubtasksOnRepeat", "openLinksInApp", "completionTone", "kanbanSortByDue",
-        "dayReminderMinute", "projectIcons", "listSections"
+        "dayReminderMinute", "eveningHour", "projectIcons", "listSections"
     ]
     static let homeViewKey = "homeView"
 
@@ -129,7 +131,6 @@ public struct Customisation: Equatable, Sendable {
         showTaskCount = flag("showTaskCount", base.showTaskCount)
         swipeRight = text("swipeRight").flatMap(SwipeAction.init(rawValue:)) ?? base.swipeRight
         swipeLeft = text("swipeLeft").flatMap(SwipeAction.init(rawValue:)) ?? base.swipeLeft
-        quickAddShowsLabels = flag("quickAddShowsLabels", base.quickAddShowsLabels)
         if let raw = text("quickAddActions") { quickAddActions = Self.list(raw, QuickAddAction.init(rawValue:)) }
         detectDates = flag("detectDates", base.detectDates)
         expandedQuickAdd = flag("expandedQuickAdd", base.expandedQuickAdd)
@@ -140,6 +141,8 @@ public struct Customisation: Equatable, Sendable {
         completionTone = text("completionTone").flatMap(CompletionTone.init(rawValue:)) ?? base.completionTone
         kanbanSortByDue = flag("kanbanSortByDue", base.kanbanSortByDue)
         dayReminderMinute = number("dayReminderMinute", base.dayReminderMinute, in: 0...1439)
+        let evening = number("eveningHour", base.eveningHour, in: 0...23)
+        eveningHour = evening == 0 || (12...23).contains(evening) ? evening : base.eveningHour
         syncProjectViews = flag("syncProjectViews", base.syncProjectViews)
         if let raw = text("projectIcons") { projectIcons = Self.iconMap(raw) }
         if let raw = text("listSections") { listSections = Self.iconMap(raw) }
@@ -185,7 +188,6 @@ public struct Customisation: Equatable, Sendable {
             "showTaskCount": .bool(showTaskCount),
             "swipeRight": .string(swipeRight.rawValue),
             "swipeLeft": .string(swipeLeft.rawValue),
-            "quickAddShowsLabels": .bool(quickAddShowsLabels),
             "quickAddActions": .string(quickAddActions.map(\.rawValue).joined(separator: ",")),
             "detectDates": .bool(detectDates),
             "expandedQuickAdd": .bool(expandedQuickAdd),
@@ -196,6 +198,7 @@ public struct Customisation: Equatable, Sendable {
             "completionTone": .string(completionTone.rawValue),
             "kanbanSortByDue": .bool(kanbanSortByDue),
             "dayReminderMinute": .number(Double(dayReminderMinute)),
+            "eveningHour": .number(Double(eveningHour)),
             "syncProjectViews": .bool(syncProjectViews),
             "projectIcons": .string(Self.iconText(projectIcons)),
             "listSections": .string(Self.iconText(listSections))
@@ -220,14 +223,20 @@ public struct CriaRules: Equatable, Sendable {
     public var resetsSubtasksOnRepeat: Bool
     /// When a day-based reminder goes off, in minutes after midnight.
     public var dayReminderMinute: Int
+    /// Where This Evening starts (an hour), or nil when Today has no evening group.
+    public var eveningHour: Int?
 
     public static let standard = CriaRules(nextWeekWeekday: nil, weekendWeekday: 7, resetsSubtasksOnRepeat: false)
 
-    public init(nextWeekWeekday: Int?, weekendWeekday: Int, resetsSubtasksOnRepeat: Bool, dayReminderMinute: Int = 540) {
+    public init(
+        nextWeekWeekday: Int?, weekendWeekday: Int, resetsSubtasksOnRepeat: Bool, dayReminderMinute: Int = 540,
+        eveningHour: Int? = DueDates.defaultEveningHour
+    ) {
         self.nextWeekWeekday = nextWeekWeekday
         self.weekendWeekday = weekendWeekday
         self.resetsSubtasksOnRepeat = resetsSubtasksOnRepeat
         self.dayReminderMinute = dayReminderMinute
+        self.eveningHour = eveningHour
     }
 
     private static let lock = NSLock()

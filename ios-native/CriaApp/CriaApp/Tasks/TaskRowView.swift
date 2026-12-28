@@ -6,6 +6,7 @@ import SwiftUI
 struct TaskRowView: View {
     @Environment(\.dateDisplay) private var dateDisplay
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
     /// Comment counts the list read from the server (Mac only); a task with no entry shows none.
     @Environment(\.commentCounts) private var commentCounts
     let item: TaskListItem
@@ -18,6 +19,12 @@ struct TaskRowView: View {
     let onToggle: () -> Void
 
     private var task: TaskRecord { item.task }
+
+    /// The row shows done at once and saves a moment later (`TaskRowLink.toggle`), so the ring always plays.
+    private func ringTapped() -> Bool {
+        onToggle()
+        return true
+    }
 
     /// The Mac's smaller ring is centred on the title's line, whatever the text size. iOS keeps the top alignment its
     /// 44pt target and the title's top inset were laid out for.
@@ -34,7 +41,7 @@ struct TaskRowView: View {
         macBody
         #else
         HStack(alignment: Self.ringAlignment, spacing: Theme.checkGap) {
-            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: onToggle)
+            PriorityCheck(priority: task.priority, isDone: task.done || completing, action: ringTapped)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     #if os(macOS)
@@ -74,9 +81,10 @@ struct TaskRowView: View {
                     .padding(.bottom, 12)
             }
             Spacer(minLength: 0)
+            if task.isUnread { UnreadDot().padding(.top, Theme.rowTitleTop + 6) }
         }
         .padding(.leading, CGFloat(tree.depth) * TaskListNesting.indent)
-        // Fades once the ring's burst has played.
+        // Fades once the ring's pop has played.
         .opacity(completing && !task.done ? 0.45 : 1)
         .animation(.easeOut(duration: 0.3).delay(0.35), value: completing)
         .background(alignment: .leading) { guides }
@@ -95,6 +103,7 @@ struct TaskRowView: View {
     private var titleText: some View {
         Text(task.title)
             .font(Theme.rowTitle)
+            .fontWeight(task.isUnread ? .semibold : nil)
             .strikethrough(task.done || completing)
             .foregroundStyle(task.done || completing ? Color(.mutedForeground) : Color(.foreground))
             .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
@@ -103,11 +112,15 @@ struct TaskRowView: View {
     /// "Buy milk, due tomorrow, high priority, not done", with the subtask, project and label details the chips show.
     private var spokenSummary: String {
         var parts = [task.title]
+        if task.isUnread { parts.append("unread") }
         #if os(macOS)
         if let summary = item.summary, !task.done { parts.append(summary) }
         #endif
         if let parent = tree.parentTitle { parts.append("subtask of \(parent)") }
         if task.isFavorite { parts.append("starred") }
+        if let start = whenDate {
+            parts.append("starts \(DueDates.label(start, now: Date(), display: dateDisplay))")
+        }
         if !task.done, let due = task.dueDate {
             let label = DueDates.label(due, now: Date(), display: dateDisplay)
             parts.append(DueDates.isOverdue(due, now: Date()) ? "overdue, due \(label)" : "due \(label)")
@@ -127,6 +140,13 @@ struct TaskRowView: View {
         if !task.done { parts += signalDetails }
         parts.append(task.done ? "done" : "not done")
         return parts.joined(separator: ", ")
+    }
+
+    /// Design system v2: the start date is the task's "When", shown (marigold, with a calendar) while it is today or
+    /// ahead; once it has passed the task is simply under way and the chip would be noise.
+    private var whenDate: String? {
+        guard !task.done, let start = task.startDate, !DueDates.isOverdue(start, now: Date()) else { return nil }
+        return start
     }
 
     /// The due chip shows the repeat glyph (and the spoken summary says "repeats") for an interval repeat.
@@ -158,23 +178,33 @@ struct TaskRowView: View {
     }
 
     @ViewBuilder private var metadata: some View {
+        let showsPriority = PriorityChip.shows(task, differentiates: differentiates)
         let due = task.done ? nil : task.dueDate
         let others = task.done ? 0 : item.labels.count + (showProject && item.projectTitle != nil ? 1 : 0)
         let signals = !task.done && TaskRowSignals.hasAny(item, repeatShownByDue: dueChipRepeats)
-        if others + (due == nil ? 0 : 1) > 0 || tree.progress != nil || signals {
+        let when = whenDate
+        if others + (due == nil ? 0 : 1) + (when == nil ? 0 : 1) > 0 || showsPriority || tree.progress != nil || signals {
             // Chips stack at accessibility sizes, where a row of them would truncate.
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
             layout {
                 if let progress = tree.progress { subtaskChip(progress) }
-                if let due {
-                    let overdue = DueDates.isOverdue(due, now: Date())
+                if let when {
                     CriaChip(
-                        text: DueDates.label(due, now: Date(), display: dateDisplay),
-                        systemImage: task.repeatAfter > 0 ? "repeat" : "calendar",
-                        tint: overdue ? Color(.destructive) : Color(.mutedForeground)
+                        text: DueDates.label(when, now: Date(), display: dateDisplay),
+                        systemImage: TaskSymbol.when, tint: Color(.warningText)
                     )
                 }
+                if let due {
+                    // Design system v2: the due date is the deadline, flagged, and coral once it is today or past.
+                    let pressing = DueDates.isDeadlinePressing(due, now: Date())
+                    CriaChip(
+                        text: DueDates.label(due, now: Date(), display: dateDisplay),
+                        systemImage: task.repeatAfter > 0 ? "repeat" : "flag",
+                        tint: pressing ? Color(.destructive) : Color(.mutedForeground)
+                    )
+                }
+                if showsPriority { PriorityChip(priority: task.priority) }
                 if showProject && !task.done, let title = item.projectTitle {
                     CriaChip(text: title, tint: Color(.mutedForeground))
                 }
@@ -228,7 +258,7 @@ extension TaskRowView {
             // A subtask's ring is a little smaller than its parent's.
             PriorityCheck(
                 priority: task.priority, isDone: task.done || completing, size: tree.depth > 0 ? 16 : Theme.checkSize,
-                action: onToggle
+                action: ringTapped
             )
                 // The ring's 24pt target overhangs the 18pt title line; it must not add to the row's height.
                 .padding(.vertical, -3)
@@ -238,7 +268,7 @@ extension TaskRowView {
                         RowTitleField(rename: rename)
                     } else {
                         Text(task.title)
-                            .font(.system(size: 13))
+                            .font(.system(size: 13, weight: task.isUnread ? .semibold : .regular))
                             .strikethrough(task.done || completing)
                             .foregroundStyle(task.done || completing ? MacTheme.label3 : Color(.foreground))
                             .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
@@ -252,13 +282,16 @@ extension TaskRowView {
                 // No description excerpt: the meta line's notes glyph says there is one, and the inspector shows it.
                 if let parent = tree.parentTitle {
                     Text("Subtask of ‘\(parent)’")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(MacTheme.label3)
                         .lineLimit(1)
                 }
                 if macHasMeta { macMeta }
             }
             Spacer(minLength: 0)
+            if task.isUnread {
+                UnreadDot().alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
+            }
         }
         .padding(.vertical, 8)
         // No indent or guide lines here: TaskRowLink indents a subtask outside its highlight and draws its group.
@@ -274,7 +307,8 @@ extension TaskRowView {
     }
 
     private var macHasMeta: Bool {
-        tree.progress != nil || macCommentCount > 0 || task.dueDate != nil || TaskRowSignals.percent(task) != nil
+        tree.progress != nil || macCommentCount > 0 || task.dueDate != nil || whenDate != nil
+            || TaskRowSignals.percent(task) != nil
             || task.repeatAfter > 0 || task.repeatMode != 0 || macHasDescription
             || item.hasAttachments || item.checklist.total > 0 || !item.labels.isEmpty
             || (showProject && item.projectTitle != nil)
@@ -290,12 +324,18 @@ extension TaskRowView {
     }
 
     private var macMeta: some View {
-        // The order every Mac row and card uses (`MacSignal`): subtasks, due, repeat, checklist, comments, notes, attachments,
+        // The order every Mac row and card uses (`MacSignal`): subtasks, when, due, repeat, checklist, comments, notes, attachments,
         // labels.
         HStack(spacing: 10) {
             if let progress = tree.progress { MacSignal.subtasks(done: progress.done, total: progress.total) }
+            if let start = whenDate {
+                MacSignal(
+                    systemImage: TaskSymbol.when, text: DueDates.label(start, now: Date(), display: dateDisplay),
+                    tint: Color(.warningText)
+                )
+            }
             if let due = task.dueDate {
-                MacSignal(systemImage: "calendar", text: DueDates.label(due, now: Date(), display: dateDisplay), tint: macDueTint(due))
+                MacSignal(systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay), tint: macDueTint(due))
             }
             if let percent = TaskRowSignals.percent(task) { MacSignal(systemImage: "chart.pie", text: "\(percent)%") }
             if task.repeatAfter > 0 || task.repeatMode != 0 { MacSignal(systemImage: "repeat", spoken: "Repeats") }
@@ -305,12 +345,7 @@ extension TaskRowView {
                     spoken: "Checklist \(item.checklist.checked) of \(item.checklist.total) done"
                 )
             }
-            if macCommentCount > 0 {
-                MacSignal(
-                    systemImage: "bubble.left", text: "\(macCommentCount)",
-                    spoken: macCommentCount == 1 ? "1 comment" : "\(macCommentCount) comments"
-                )
-            }
+            if macCommentCount > 0 { MacSignal.comments(macCommentCount) }
             if macHasDescription { MacSignal(systemImage: "text.alignleft", spoken: "Has notes") }
             if item.hasAttachments { MacSignal(systemImage: "paperclip", spoken: "Has attachments") }
             ForEach(item.labels.prefix(3), id: \.localId) { label in MacLabelTag(label: label) }
@@ -322,7 +357,7 @@ extension TaskRowView {
                 }
             }
         }
-        .font(.system(size: 11))
+        .font(.system(size: 12))
         .foregroundStyle(MacTheme.label2)
         .lineLimit(1)
         .frame(minHeight: 16)
@@ -331,7 +366,7 @@ extension TaskRowView {
     /// Coral when overdue, otherwise the secondary shade, due today included: the accent is kept for state.
     private func macDueTint(_ due: String) -> Color {
         if task.done || completing { return MacTheme.label2 }
-        if DueDates.isOverdue(due, now: Date()) { return MacTheme.coral }
+        if DueDates.isDeadlinePressing(due, now: Date()) { return MacTheme.coral }
         return MacTheme.label2
     }
 
@@ -343,7 +378,7 @@ extension TaskRowView {
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(MacTheme.label3)
                     .rotationEffect(.degrees(collapsed ? 0 : 90))
-                    .animation(.snappy(duration: 0.2), value: collapsed)
+                    .motion(.snappy(duration: 0.2), value: collapsed)
                     .frame(width: 14, height: 18)
                     .contentShape(Rectangle())
             }
@@ -354,12 +389,3 @@ extension TaskRowView {
     }
 }
 #endif
-
-extension VerticalAlignment {
-    private enum RowTitleMid: AlignmentID {
-        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
-    }
-
-    /// The middle of a task row's title line, which the Mac's ring is centred on.
-    static let rowTitleMid = VerticalAlignment(RowTitleMid.self)
-}

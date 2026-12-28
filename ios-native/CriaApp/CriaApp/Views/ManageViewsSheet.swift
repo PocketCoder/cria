@@ -13,6 +13,9 @@ struct ManageViewsSheet: View {
     @State private var renaming: ViewRecord?
     @State private var renameDraft = ""
     @State private var message: String?
+    @State private var messageTitle = "Can't delete"
+    /// The view waiting for a yes: deleting one removes it for everyone in the project.
+    @State private var deleting: ViewRecord?
     @State private var editing: ViewEditTarget?
     /// Counts finished drags, for the drop haptic.
     @State private var reorders = 0
@@ -48,11 +51,16 @@ struct ManageViewsSheet: View {
                 Button("Save") { commitRename() }
                 Button("Cancel", role: .cancel) { renaming = nil }
             }
-            .alert("Can't delete", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(message ?? "")
+            .alert(
+                "Delete this view?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                presenting: deleting
+            ) { view in
+                Button("Delete", role: .destructive) { delete(view) }
+                Button("Cancel", role: .cancel) {}
+            } message: { view in
+                Text("‘\(ViewManagement.label(view.slot))’ goes for everyone in this project. Its tasks stay.")
             }
+            .failureAlert(messageTitle, message: $message)
         }
     }
 
@@ -77,17 +85,18 @@ struct ManageViewsSheet: View {
         .accessibilityActions {
             Button("Edit filter and settings") { editing = ViewEditTarget(view: view) }
             Button("Rename") { beginRename(view) }
-            Button("Delete") { delete(view) }
+            Button("Delete") { askToDelete(view) }
         }
         .swipeActions {
-            Button("Delete", systemImage: "trash", role: .destructive) { delete(view) }
+            // No destructive role: the list would slide the row away before the question is answered.
+            Button("Delete", systemImage: "trash") { askToDelete(view) }.tint(Color(.destructive))
             Button("Rename", systemImage: "pencil") { beginRename(view) }
         }
         // Swipe actions are off while the list is in reorder mode, so the same actions are on a long press.
         .contextMenu {
             Button("Filter and settings", systemImage: "slider.horizontal.3") { editing = ViewEditTarget(view: view) }
             Button("Rename", systemImage: "pencil") { beginRename(view) }
-            Button("Delete", systemImage: "trash", role: .destructive) { delete(view) }
+            Button("Delete", systemImage: "trash", role: .destructive) { askToDelete(view) }
         }
     }
 
@@ -114,26 +123,46 @@ struct ManageViewsSheet: View {
             position: last + Position.baseStep,
             bucketConfigurationMode: newKind == .kanban ? .manual : nil
         )
-        _ = try? services.store.createView(projectLocalId: projectLocalId, input)
-        newTitle = ""
+        // A failed add keeps the typed title.
+        if attempt({ _ = try services.store.createView(projectLocalId: projectLocalId, input) }) { newTitle = "" }
     }
 
     private func commitRename() {
         let title = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         if let view = renaming, !title.isEmpty {
-            _ = try? services.store.updateView(localId: view.localId, ViewUpdate(title: title))
+            _ = attempt { _ = try services.store.updateView(localId: view.localId, ViewUpdate(title: title)) }
         }
         renaming = nil
     }
 
-    private func delete(_ view: ViewRecord) {
+    private func askToDelete(_ view: ViewRecord) {
         switch ViewManagement.deleteBlocker(slots, localId: view.localId) {
-        case .lastView?: message = "A project needs at least one view."
-        case .placeholder?: message = "This default view has not synced yet. Try again after the next sync."
-        case nil:
-            try? services.store.deleteView(localId: view.localId)
-            deletions += 1
-            onDeleted(view.localId)
+        case .lastView?: refuseDelete("A project needs at least one view.")
+        case .placeholder?: refuseDelete("This default view has not synced yet. Try again after the next sync.")
+        case nil: deleting = view
+        }
+    }
+
+    private func delete(_ view: ViewRecord) {
+        guard attempt({ try services.store.deleteView(localId: view.localId) }) else { return }
+        deletions += 1
+        onDeleted(view.localId)
+    }
+
+    private func refuseDelete(_ reason: String) {
+        messageTitle = "Can't delete"
+        message = reason
+    }
+
+    /// Runs a change to the project's views. False, with the alert up, when it could not be saved.
+    private func attempt(_ work: () throws -> Void) -> Bool {
+        do {
+            try work()
+            return true
+        } catch {
+            messageTitle = "Could not save"
+            message = ErrorMessage.text(for: error)
+            return false
         }
     }
 
@@ -143,12 +172,12 @@ struct ManageViewsSheet: View {
         guard views.indices.contains(target), from != target else { return }
         let active = views[from].localId
         guard let reorder = ViewManagement.planReorder(slots, activeId: active, overId: views[target].localId) else { return }
-        switch reorder.plan {
-        case .midpoint(let position):
-            _ = try? services.store.updateView(localId: active, ViewUpdate(position: position))
-        case .reindex:
-            try? services.store.reindexViews(reorder.orderedIds)
+        let saved = attempt {
+            switch reorder.plan {
+            case .midpoint(let position): _ = try services.store.updateView(localId: active, ViewUpdate(position: position))
+            case .reindex: try services.store.reindexViews(reorder.orderedIds)
+            }
         }
-        reorders += 1
+        if saved { reorders += 1 }
     }
 }

@@ -39,6 +39,9 @@ public struct TaskResponse: Decodable, Equatable, Sendable {
     public let comments: [CommentResponse]?
     /// Keyed by relation kind (`subtask`, `related`, ...). See `TaskRelationKind`.
     public let relatedTasks: [String: [RelatedTaskResponse]]?
+    /// `is_unread`, only when the request asked for it (`expand=is_unread`). The server leaves it out for a read
+    /// task, so a pull that asked sets a missing value to false (`markingUnreadKnown()`); nil means not asked.
+    public internal(set) var isUnread: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, done, priority, identifier, labels, assignees
@@ -58,6 +61,7 @@ public struct TaskResponse: Decodable, Equatable, Sendable {
         case repeatMode = "repeat_mode"
         case relatedTasks = "related_tasks"
         case coverImageAttachmentId = "cover_image_attachment_id"
+        case isUnread = "is_unread"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -90,6 +94,14 @@ public struct TaskResponse: Decodable, Equatable, Sendable {
         reminders = try container.lossyArray(TaskReminderResponse.self, forKey: .reminders)
         comments = try container.lossyArray(CommentResponse.self, forKey: .comments)
         relatedTasks = container.lossyRelated(forKey: .relatedTasks)
+        isUnread = (try? container.decodeIfPresent(Bool.self, forKey: .isUnread)) ?? nil
+    }
+
+    /// The same task with a missing `is_unread` read as false: for responses to a request that asked for it.
+    func markingUnreadKnown() -> TaskResponse {
+        var copy = self
+        copy.isUnread = isUnread ?? false
+        return copy
     }
 }
 

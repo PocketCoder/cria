@@ -19,12 +19,19 @@ final class UndoCenter {
 
     /// Seconds the toast stays up (3.2 on the Mac, from its design). The outbox waits longer so Undo never races
     /// the push.
-    #if os(macOS)
-    static let visible: Double = 3.2
-    #else
-    static let visible: Double = 5
+    static var visible: Double {
+        #if os(macOS)
+        3.2
+        #else
+        needsLonger ? 20 : 5
+        #endif
+    }
+    static var window: TimeInterval { visible + 4 }
+
+    #if os(iOS)
+    /// Reaching the toast takes longer with VoiceOver or Switch Control.
+    private static var needsLonger: Bool { UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning }
     #endif
-    static let window: TimeInterval = 7
 
     /// Steps kept for Undo and ⌘Z, newest last.
     static let depth = 10
@@ -42,6 +49,8 @@ final class UndoCenter {
 
     /// Whether there is anything for ⌘Z to take back.
     var canUndo: Bool { !history.isEmpty }
+    /// What the next undo takes back, e.g. "Task completed", for menus that offer it after the toast has gone.
+    var nextMessage: String? { history.last?.message }
 
     func attach(_ services: AppServices) {
         self.services = services
@@ -82,6 +91,10 @@ final class UndoCenter {
         if history.count > Self.depth { history.removeFirst(history.count - Self.depth) }
         dismissTask?.cancel()
         dismissTask = Task { [weak self] in
+            // After the focus change that the action itself causes, which would cut the announcement off.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            PlatformApp.announce("\(next.message). Undo is available.")
             try? await Task.sleep(for: .seconds(Self.visible))
             guard !Task.isCancelled, self?.offer == next else { return }
             self?.offer = nil
@@ -96,12 +109,14 @@ final class UndoCenter {
         do {
             if try services.store.undo(last.step) {
                 restores += 1
+                PlatformApp.announce("Undone")
             } else {
                 failure = "Too late to undo: the delete was already sent."
             }
         } catch {
             failure = ErrorMessage.text(for: error)
         }
+        if let failure { PlatformApp.announce(failure) }
     }
 
     func dismiss() {
@@ -175,7 +190,7 @@ extension Optional where Wrapped == UndoCenter {
     }
 }
 
-/// The toast, shown above the tab bar.
+/// The toast: over the content column on the Mac; on iOS above the tab bar, the running timer and the + button.
 struct UndoToast: View {
     let center: UndoCenter
 
@@ -188,7 +203,7 @@ struct UndoToast: View {
                     Text(offer.message).lineLimit(1)
                     Button("Undo") { center.undo() }.buttonStyle(MacUndoButtonStyle())
                     #else
-                    Image(systemName: offer.isDelete ? "trash" : "arrow.uturn.backward").foregroundStyle(.secondary)
+                    Image(systemName: offer.isDelete ? "trash" : "arrow.uturn.backward").foregroundStyle(Color(.mutedForeground))
                     Text(offer.message).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 8)
                     Button("Undo") { center.undo() }.fontWeight(.semibold)
@@ -223,38 +238,24 @@ private struct ToastChrome: ViewModifier {
             .padding(.trailing, 5)
             .frame(height: 36)
             .fixedSize()
-            .modifier(MacGlassPill())
+            .floatingGlass()
             .padding(.bottom, 20)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .slideTransition()
         #else
         content
             .font(.subheadline)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(.regularMaterial, in: Capsule())
-            .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+            .floatingGlass()
             .padding(.horizontal, 16)
-            .padding(.bottom, 72)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            // Measured from the tab bar (the toast sits inside the tab), so it clears the + button's circle.
+            .padding(.bottom, CriaFab.clearance)
+            .slideTransition()
         #endif
     }
 }
 
 #if os(macOS)
-/// System glass on macOS 26; before it, a material capsule with a hairline and soft shadow.
-private struct MacGlassPill: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
-            content.glassEffect(.regular, in: Capsule())
-        } else {
-            content
-                .background(.regularMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.1), radius: 8, y: 4)
-        }
-    }
-}
-
 /// The toast's Undo: a 26pt capsule, primary at 13% with Semibold primary text.
 private struct MacUndoButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -266,7 +267,7 @@ private struct MacUndoButtonStyle: ButtonStyle {
             .background(Color(.primary).opacity(configuration.isPressed ? 0.22 : 0.13), in: Capsule())
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.timingCurve(0.34, 1.56, 0.64, 1, duration: 0.18), value: configuration.isPressed)
+            .motion(.timingCurve(0.34, 1.56, 0.64, 1, duration: 0.18), value: configuration.isPressed)
     }
 }
 #endif

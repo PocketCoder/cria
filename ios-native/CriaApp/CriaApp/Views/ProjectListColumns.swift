@@ -72,11 +72,7 @@ struct ProjectListAddRow: View {
         }
         .font(.system(size: 13))
         .frame(minHeight: 28)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
     }
 
     private func cancel() {
@@ -90,7 +86,10 @@ struct ProjectListAddRow: View {
         draft = ""
         guard !title.isEmpty else { return }
         do {
-            let task = try services.store.createTask(TaskInput(title: title, projectLocalId: projectLocalId))
+            // Read as quick add reads it, so dates, labels and priority apply.
+            let task = try services.store.createTask(parsed: parseQuickAddLine(title), projectLocalId: projectLocalId)
+            // A typed +project sent it elsewhere, out of this list's columns.
+            guard task.projectLocalId == projectLocalId else { return }
             try services.store.setTaskBucket(
                 taskLocalId: task.localId, viewLocalId: column.viewLocalId, bucketLocalId: column.bucketLocalId
             )

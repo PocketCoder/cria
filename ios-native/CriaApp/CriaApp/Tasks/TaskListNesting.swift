@@ -144,7 +144,7 @@ enum TaskListNesting {
             progress: progress[id],
             isCollapsed: row.hasChildren ? collapsed.wrappedValue.contains(id) : nil,
             onToggleCollapsed: {
-                withAnimation(.snappy) {
+                withMotion(.snappy) {
                     if collapsed.wrappedValue.contains(id) {
                         collapsed.wrappedValue.remove(id)
                     } else {

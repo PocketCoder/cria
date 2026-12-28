@@ -81,6 +81,7 @@ public extension LoginService {
             throw ApiError(status: response.status, code: nil, message: "The server returned no token.", retryable: false)
         }
         let user = UserResponse(id: 0, username: "link-share-\(hash)", email: nil, name: "Shared project", settings: nil)
-        return SignInResult(credentials: Credentials(serverURL: base, token: token, authMethod: .linkShare), user: user)
+        let credentials = Credentials(serverURL: base, token: token, authMethod: .linkShare, account: user.username)
+        return SignInResult(credentials: credentials, user: user)
     }
 }

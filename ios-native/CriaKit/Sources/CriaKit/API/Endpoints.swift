@@ -9,11 +9,14 @@ public struct ServerInfo: Decodable, Equatable, Sendable {
     public let version: String?
     public let frontendURL: String?
     public let backgroundProviders: [String]
+    /// Pro features the server's licence turns on (`enabled_pro_features`), such as `time_tracking`.
+    public let proFeatures: [String]
 
     enum CodingKeys: String, CodingKey {
         case version
         case frontendURL = "frontend_url"
         case backgroundProviders = "enabled_background_providers"
+        case proFeatures = "enabled_pro_features"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -22,6 +25,7 @@ public struct ServerInfo: Decodable, Equatable, Sendable {
         let frontend = try container.decodeIfPresent(String.self, forKey: .frontendURL)
         frontendURL = (frontend?.isEmpty ?? true) ? nil : frontend
         backgroundProviders = try container.decodeIfPresent([String].self, forKey: .backgroundProviders) ?? []
+        proFeatures = (try? container.decodeIfPresent([String].self, forKey: .proFeatures)) ?? []
     }
 }
 

@@ -119,7 +119,7 @@ struct ListWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: WidgetKinds.list, intent: ListWidgetIntent.self, provider: ListProvider()) { entry in
             TaskListWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .containerBackground(WidgetTheme.background, for: .widget)
         }
         .configurationDisplayName("List")
         .description("A project, saved filter, label, Upcoming or Inbox. Tick tasks off, or add a new one.")

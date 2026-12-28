@@ -59,6 +59,16 @@ extension CriaStore {
         }
     }
 
+    /// Synced projects with no synced view stored yet: a project always has views on the server, so they are to come.
+    func projectsWithoutViews() throws -> [String] {
+        try database.writer.read { connection in
+            try String.fetchAll(connection, sql: """
+                SELECT local_id FROM projects p WHERE server_id IS NOT NULL AND deleted = 0
+                   AND NOT EXISTS (SELECT 1 FROM project_views v WHERE v.project_local_id = p.local_id AND v.server_id IS NOT NULL)
+                """)
+        }
+    }
+
     public func projectServerId(localId: String) throws -> Int? {
         try database.writer.read { connection in
             try Int.fetchOne(connection, sql: "SELECT server_id FROM projects WHERE local_id = ? AND deleted = 0", arguments: [localId])

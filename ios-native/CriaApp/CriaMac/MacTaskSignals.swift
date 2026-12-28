@@ -31,6 +31,11 @@ struct MacSignal: View {
         return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// The number of comments, with the speech-bubble glyph.
+    static func comments(_ count: Int) -> MacSignal {
+        MacSignal(systemImage: "bubble.left", text: "\(count)", spoken: count == 1 ? "1 comment" : "\(count) comments")
+    }
+
     /// "1/3" subtasks done, with the indented-list glyph.
     static func subtasks(done: Int, total: Int) -> MacSignal {
         MacSignal(systemImage: "list.bullet.indent", text: "\(done)/\(total)", spoken: "\(done) of \(total) subtasks done")
@@ -46,7 +51,7 @@ struct MacLabelTag: View {
             Image(systemName: "tag").foregroundStyle(MacTheme.projectColour(hex: label.hexColor))
             Text(label.title).foregroundStyle(MacTheme.label2)
         }
-        .font(.system(size: 11, weight: .medium))
+        .font(.system(size: 12, weight: .medium))
         .padding(.horizontal, 7)
         .frame(height: 18)
         .background(MacTheme.fill, in: Capsule())
@@ -70,8 +75,8 @@ struct MacSubtaskSignals: View {
             HStack(spacing: 8) {
                 if showsDue, let due = task.dueDate {
                     MacSignal(
-                        systemImage: "calendar", text: DueDates.label(due, now: Date(), display: dateDisplay),
-                        tint: DueDates.isOverdue(due, now: Date()) ? MacTheme.coral : MacTheme.label2
+                        systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay),
+                        tint: DueDates.isDeadlinePressing(due, now: Date()) ? MacTheme.coral : MacTheme.label2
                     )
                 }
                 if repeats { MacSignal(systemImage: "repeat", spoken: "Repeats") }
@@ -80,7 +85,7 @@ struct MacSubtaskSignals: View {
                 }
                 if MacSignal.hasNotes(task.description) { MacSignal(systemImage: "text.alignleft", spoken: "Has notes") }
             }
-            .font(.system(size: 10))
+            .font(.system(size: 12))
         }
     }
 }

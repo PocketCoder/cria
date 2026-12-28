@@ -1,14 +1,15 @@
 import CriaKit
 import Foundation
+import Observation
 import SwiftUI
 
 /// The device-local preferences behind Settings. Every change is saved and announced, so the root view (colour scheme,
 /// date style, completion sound), the reminder scheduler and the summary scheduler pick it up at once. The display
 /// prefs that follow the account (colour scheme, date and time format, completion sound) are also pushed to the server,
 /// and a change applied from the server while Settings is open shows here at once.
-@MainActor
-final class PreferencesModel: ObservableObject {
-    @Published var value: LocalPreferences {
+@MainActor @Observable
+final class PreferencesModel {
+    var value: LocalPreferences {
         didSet {
             guard value != oldValue, !isApplyingRemote else { return }
             store.save(value)
@@ -21,15 +22,22 @@ final class PreferencesModel: ObservableObject {
         }
     }
 
-    private let store = PreferencesStore()
-    private let services: AppServices?
+    @ObservationIgnored private let store = PreferencesStore()
+    @ObservationIgnored private let services: AppServices?
     /// Set while a server change is copied in, so it is not saved, announced or pushed back.
-    private var isApplyingRemote = false
-    nonisolated(unsafe) private var observer: NSObjectProtocol?
+    @ObservationIgnored private var isApplyingRemote = false
+    @ObservationIgnored nonisolated(unsafe) private var observer: NSObjectProtocol?
 
     init(services: AppServices? = nil) {
         self.services = services
         value = store.load()
+    }
+
+    /// Starts copying in changes applied from the server. Called when Settings appears rather than in `init`, which
+    /// SwiftUI may run many times for a model it then throws away.
+    func followServerChanges() {
+        guard observer == nil else { return }
+        reload(unlessFrom: nil)
         // Same name as `.criaPreferencesChanged`: this model's own posts carry `self` and are skipped.
         observer = NotificationCenter.default.addObserver(
             forName: .criaSyncedPreferencesApplied, object: nil, queue: .main

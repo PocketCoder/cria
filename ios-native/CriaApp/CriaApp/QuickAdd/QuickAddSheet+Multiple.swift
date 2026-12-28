@@ -44,7 +44,8 @@ extension QuickAddSheet {
         let fields = QuickAddFields(
             dueDate: dueISO.isEmpty ? nil : dueISO, priority: priority,
             repeatAfter: result.repeatAfter, repeatMode: result.repeatMode,
-            startDate: typedSpan ? result.startDate : nil, endDate: typedSpan ? result.endDate : nil
+            startDate: whenISO.isEmpty ? (typedSpan ? result.startDate : nil) : whenISO,
+            endDate: typedSpan ? result.endDate : nil
         )
         guard var input = buildQuickAddInput(
             title: result.title, projectTitle: typedProjectTitle, projects: projects,
@@ -63,29 +64,35 @@ extension QuickAddSheet {
 
     /// Reads a typed subtask line the way the task name is read.
     var parseSubtask: (String) -> QuickAddResult {
-        let mode = mode, detect = preferences.custom.detectDates, expanded = preferences.custom.expandedQuickAdd
-        let dueTime = QuickAddDefaults.current().dueTime
-        return { parseQuickAddTask($0, mode: mode, detectDates: detect, defaultDueTime: dueTime, expanded: expanded) }
+        let options = parseOptions
+        return { parseQuickAddTask($0, options: options) }
     }
 
     func submit() {
         guard let item = buildItem() else { return }
         do {
-            try services.store.persistQuickAddBatch([item], parse: parseSubtask)
-            if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeSheet() }
+            try services.store.persistQuickAddItem(item, parse: parseSubtask)
+            askAboutReminders([item])
+            if addAnother { startNext(added: "Added ‘\(item.input.title)’") } else { closeAdded() }
         } catch {
             errorMessage = ErrorMessage.text(for: error)
         }
     }
 
+    private func askAboutReminders(_ items: [QuickAddBatchItem]) {
+        guard items.contains(where: { !$0.reminders.isEmpty }) else { return }
+        Task { await NotificationPermission.askForReminder() }
+    }
+
     /// Adds the typed task to the list and clears the form for the next one.
     func queueCurrent() {
         guard canSubmit, let item = buildItem() else { return }
-        withAnimation(.snappy) { queue.append(QueuedQuickAdd(item: item)) }
+        withMotion(.snappy) { queue.append(QueuedQuickAdd(item: item)) }
         startNext(added: nil)
     }
 
-    /// Queues what is typed, then adds every queued task.
+    /// Queues what is typed, then adds every queued task. Each leaves the queue once it is saved, so after a failure
+    /// only what is left stays and send can be pressed again without making duplicates.
     func submitAll() {
         if canSubmit {
             errorMessage = nil
@@ -93,13 +100,23 @@ extension QuickAddSheet {
             guard errorMessage == nil else { return }
         }
         guard !queue.isEmpty else { return }
+        var count = 0
         do {
-            let created = try services.store.persistQuickAddBatch(queue.map(\.item), parse: parseSubtask)
-            queue = []
-            if addAnother { startNext(added: "Added \(created.count) task\(created.count == 1 ? "" : "s")") } else { closeSheet() }
+            for entry in queue {
+                count += try services.store.persistQuickAddItem(entry.item, parse: parseSubtask).count
+                queue.removeAll { $0.id == entry.id }
+                askAboutReminders([entry.item])
+            }
+            if addAnother { startNext(added: "Added \(count) task\(count == 1 ? "" : "s")") } else { closeAdded() }
         } catch {
-            errorMessage = ErrorMessage.text(for: error)
+            let done = count > 0 ? "Added \(count) task\(count == 1 ? "" : "s"). " : ""
+            errorMessage = done + ErrorMessage.text(for: error)
         }
+    }
+
+    private func closeAdded() {
+        discardDraft()
+        closeSheet()
     }
 
     /// Clears the form for the next task, keeping the project, as desktop's add-and-keep-open does.
@@ -107,9 +124,11 @@ extension QuickAddSheet {
         skipNextFollow = true
         line = ""
         priority = 0
-        dueISO = ""
+        dueISO = startingDueISO
+        whenISO = ""
         labelTitles = []
-        reminders = []
+        // Set here too: the deadline may not change, and then nothing else brings the default ones back.
+        reminders = startingDueISO.isEmpty ? [] : QuickAddDefaults.current().reminders
         picked.subtract([.due, .priority])
         errorMessage = nil
         note = ""
@@ -120,6 +139,7 @@ extension QuickAddSheet {
         focusTitle()
     }
 
+    #if os(macOS)
     var multipleToggle: some View {
         Button { multiple.toggle() } label: {
             Image(systemName: "list.bullet")
@@ -144,9 +164,9 @@ extension QuickAddSheet {
                 Text(title).font(Theme.rowSubtitle).lineLimit(1)
                 Spacer(minLength: 4)
                 Button {
-                    withAnimation(.snappy) { _ = subtasks.remove(at: index) }
+                    withMotion(.snappy) { _ = subtasks.remove(at: index) }
                 } label: {
-                    Image(systemName: "xmark").frame(width: 28, height: 28)
+                    Image(systemName: "xmark").frame(width: 28, height: 28).criaHitTarget(drawn: 28, keepsLayout: true)
                 }
                 .buttonStyle(.borderless)
                 .macPointer()
@@ -169,11 +189,7 @@ extension QuickAddSheet {
                 addingSubtask = true
                 focused = .subtask
             } label: {
-                #if os(macOS)
                 Label("Add subtask", systemImage: "plus").font(.system(size: 13, weight: .medium))
-                #else
-                Label("Add subtask", systemImage: "plus").font(Theme.caption)
-                #endif
             }
             .buttonStyle(.borderless)
             .macPointer()
@@ -181,6 +197,7 @@ extension QuickAddSheet {
             .macHoverable()
         }
     }
+    #endif
 
     /// Return in the subtask field: keeps the title and stays in the field for the next; an empty Return goes back
     /// to the task name.
@@ -191,7 +208,7 @@ extension QuickAddSheet {
             focusTitle()
             return
         }
-        withAnimation(.snappy) { subtasks.append(title) }
+        withMotion(.snappy) { subtasks.append(title) }
         subtaskLine = ""
         // Return ends editing; take the focus back for the next subtask.
         Task { @MainActor in focused = .subtask }
@@ -213,7 +230,7 @@ struct QuickAddQueueList: View {
             HStack {
                 Text("\(queue.count) to add").font(Theme.caption).foregroundStyle(Color(.mutedForeground))
                 Spacer()
-                Button("Clear", role: .destructive) { withAnimation(.snappy) { queue = [] } }
+                Button("Clear", role: .destructive) { withMotion(.snappy) { queue = [] } }
                     .font(Theme.caption)
                     .buttonStyle(.borderless)
                     .macPointer()
@@ -257,9 +274,9 @@ struct QuickAddQueueList: View {
             }
             Spacer(minLength: 4)
             Button {
-                withAnimation(.snappy) { _ = queue.remove(at: index) }
+                withMotion(.snappy) { _ = queue.remove(at: index) }
             } label: {
-                Image(systemName: "xmark").frame(width: 28, height: 28)
+                Image(systemName: "xmark").frame(width: 28, height: 28).criaHitTarget(drawn: 28, keepsLayout: true)
             }
             .macPointer()
             .accessibilityLabel("Remove \(entry.item.input.title)")

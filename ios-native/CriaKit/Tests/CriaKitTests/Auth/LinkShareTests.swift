@@ -42,7 +42,8 @@ final class LinkShareLoginServiceTests: XCTestCase {
         let transport = StubTransport { _, _ in (200, #"{"token": "share-jwt"}"#, [:]) }
         let service = LoginService(core: HTTPCore(transport: transport))
         let result = try await service.signInWithLinkShare(serverURL: "https://vk.example/", hash: "abc", password: "pw")
-        XCTAssertEqual(result.credentials, Credentials(serverURL: "https://vk.example", token: "share-jwt", authMethod: .linkShare))
+        XCTAssertEqual(result.credentials, Credentials(serverURL: "https://vk.example", token: "share-jwt", authMethod: .linkShare,
+                                                       account: "link-share-abc"))
         XCTAssertEqual(result.user.username, "link-share-abc")
         let request = try XCTUnwrap(transport.requests.first)
         XCTAssertEqual(request.url?.absoluteString, "https://vk.example/api/v1/shares/abc/auth")

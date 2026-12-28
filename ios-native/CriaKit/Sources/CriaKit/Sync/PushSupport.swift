@@ -36,10 +36,23 @@ extension Dictionary where Key == String, Value == Any {
     }
 }
 
+/// A row about to be pushed, soft-deleted ones included. `lastSynced` is the conflict baseline, nil when the table has none.
+struct PushItem<Record> {
+    var record: Record
+    let deleted: Bool
+    var lastSynced: String?
+}
+
 /// Reads a cached server id from a create op's payload (see `CriaStore.cacheCreateResponse`).
 func cachedCreateResponse(_ payload: String) -> Int? {
     guard let object = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else { return nil }
     return object["_cachedServerId"] as? Int
+}
+
+/// The server id in an item's raw JSON (see `ApiClient.recoverCreate`).
+func createdServerId(_ raw: Data) throws -> Int {
+    struct Identified: Decodable { let id: Int }
+    return try JSONDecoder().decode(Identified.self, from: raw).id
 }
 
 /// Equality for conflict checks. The server writes the same instant in different forms depending on the request
@@ -87,6 +100,22 @@ extension CriaStore {
                 """, arguments: [entityType, localId, fieldsJSON, lastSynced, remoteText, isoNow()])
         }
         return true
+    }
+
+    /// Reads the server's copy at `path` before an update overwrites it. True when it changed since the last sync: a
+    /// conflict is recorded, and the caller must stop so the user can merge the two in the conflict sheet. Throws when
+    /// the server's copy cannot be read, so the edit stays queued and is checked again rather than sent blind.
+    func serverCopyDiverged(_ api: ApiClient, path: String, lastSynced: String?, fields: [String], for op: OutboxRow) async throws -> Bool {
+        guard let lastSynced else { return false }
+        let current = try await api.send(.get, path)
+        try current.requireSuccess()
+        guard (try? JSONSerialization.jsonObject(with: current.data)) is [String: Any] else {
+            throw ApiError(status: current.status, code: nil, message: "The server's copy could not be read, so this edit is waiting.",
+                           retryable: true)
+        }
+        return try checkDivergence(
+            lastSynced: lastSynced, serverPayload: current.data, fields: fields, entityType: op.entityType, localId: op.entityLocalId
+        )
     }
 
     func hasUnresolvedConflict(entityType: String, localId: String) throws -> Bool {

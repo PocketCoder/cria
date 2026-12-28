@@ -2,6 +2,14 @@ import AVFoundation
 import Foundation
 import Observation
 import Speech
+import SwiftUI
+
+/// Why listening could not start, as a sentence the user can act on.
+private enum SpeechCaptureError: LocalizedError {
+    case noMicrophone
+
+    var errorDescription: String? { "No microphone was found. Connect one, or type instead." }
+}
 
 /// The audio engine and recogniser. Deliberately not main-actor: the audio tap and the recognition callback run on
 /// other queues, and closures made inside a main-actor method would assert there.
@@ -17,16 +25,19 @@ private final class SpeechEngine: @unchecked Sendable {
         try session.setCategory(.record, mode: .measurement, options: .duckOthers)
         try session.setActive(true, options: .notifyOthersOnDeactivation)
         #endif
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        // With no input device the format is empty, and `installTap` would raise an exception Swift cannot catch.
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw SpeechCaptureError.noMicrophone }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
-        // Keep the audio on the device when the language supports it.
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        // Never Apple's servers: `SpeechCapture.start()` refuses a language with no on-device recognition.
+        request.requiresOnDeviceRecognition = true
         self.request = request
-        let input = engine.inputNode
         // A tap left by an earlier failed start would crash `installTap`, so clear the bus first.
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
         }
         engine.prepare()
@@ -65,8 +76,10 @@ final class SpeechCapture {
         case listening
         /// Microphone or speech permission refused.
         case denied
-        /// No recogniser for this language, or the audio session could not start.
-        case unavailable
+        /// This language has no on-device recognition. Apple's servers would do it, but Cria sends no audio off the device.
+        case notOnDevice
+        /// No recogniser for this language, or the audio session could not start. Carries a reason when there is one.
+        case unavailable(String?)
     }
 
     private(set) var state = State.idle
@@ -84,10 +97,16 @@ final class SpeechCapture {
     /// Listening, or finishing the last words. The transcript may still change.
     var isCapturing: Bool { isListening || awaitingFinal }
 
+    /// Only the Settings app can put this right.
+    var needsSettings: Bool { state == .denied }
+
     var problem: String? {
         switch state {
         case .denied: "Allow microphone and speech recognition for Cria in Settings to dictate."
-        case .unavailable: "Speech recognition isn't available right now. You can still type."
+        case .notOnDevice:
+            "This device can't recognise speech in your language on its own, and Cria doesn't send audio anywhere else. "
+                + "You can still type."
+        case .unavailable(let reason): reason ?? "Speech recognition isn't available right now. You can still type."
         default: nil
         }
     }
@@ -107,8 +126,16 @@ final class SpeechCapture {
             state = .denied
             return
         }
-        guard let recognizer = SFSpeechRecognizer(locale: .current) ?? SFSpeechRecognizer(), recognizer.isAvailable else {
-            state = .unavailable
+        guard let recognizer = SFSpeechRecognizer(locale: .current) ?? SFSpeechRecognizer() else {
+            state = .unavailable(nil)
+            return
+        }
+        guard recognizer.supportsOnDeviceRecognition else {
+            state = .notOnDevice
+            return
+        }
+        guard recognizer.isAvailable else {
+            state = .unavailable(nil)
             return
         }
         do {
@@ -119,7 +146,7 @@ final class SpeechCapture {
             state = .listening
         } catch {
             engine.stop()
-            state = .unavailable
+            state = .unavailable((error as? SpeechCaptureError)?.errorDescription)
         }
     }
 
@@ -161,4 +188,50 @@ final class SpeechCapture {
         guard speech else { return false }
         return await AVAudioApplication.requestRecordPermission()
     }
+}
+
+/// Stops listening when the microphone is taken away: a phone call or Siri, the headset being unplugged, or the app
+/// going to the background. The words so far stay, and the mic button starts again.
+struct StopListeningWhenInterrupted: ViewModifier {
+    let speech: SpeechCapture
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { speech.stop() }
+            }
+            .task {
+                for await _ in Self.interruptions() { speech.stop() }
+            }
+        #else
+        content
+        #endif
+    }
+
+    #if os(iOS)
+    /// The audio session posts these on its own queue, so they are read there and handed over as plain signals.
+    private nonisolated static func interruptions() -> AsyncStream<Void> {
+        AsyncStream { continuation in
+            let center = NotificationCenter.default
+            nonisolated(unsafe) let tokens = [
+                center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { note in
+                    let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                    if raw == AVAudioSession.InterruptionType.began.rawValue { continuation.yield() }
+                },
+                center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { note in
+                    let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                    if raw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { continuation.yield() }
+                },
+                center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: nil) { _ in
+                    continuation.yield()
+                }
+            ]
+            continuation.onTermination = { _ in
+                for token in tokens { NotificationCenter.default.removeObserver(token) }
+            }
+        }
+    }
+    #endif
 }

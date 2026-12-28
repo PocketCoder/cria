@@ -35,9 +35,12 @@ final class SmartViewsTests: XCTestCase {
         let store = try makeStore()
         _ = try seed(store)
         let groups = try store.smartGroups(.today, now: now, calendar: calendar)
-        XCTAssertEqual(groups.map(\.key), ["overdue", "today"])
+        XCTAssertEqual(groups.map(\.key), ["overdue", "today", "evening"])
         XCTAssertEqual(titles(groups)["overdue"], ["overdue"])
-        XCTAssertEqual(Set(titles(groups)["today"] ?? []), ["today", "today late"])
+        XCTAssertEqual(titles(groups)["today"], ["today"])
+        // Due at 18:00: This Evening.
+        XCTAssertEqual(titles(groups)["evening"], ["today late"])
+        XCTAssertEqual(groups.last?.label, "This Evening")
     }
 
     func testTodayAlwaysHasATodayGroup() throws {

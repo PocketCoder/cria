@@ -1,7 +1,8 @@
 import CriaKit
 import SwiftUI
 
-/// The "•••" menu holding the quick-add actions the user moved out of the chip row.
+#if !os(macOS)
+/// The "•••" menu: the fields the user left out of the bar, and what is needed less often.
 extension QuickAddSheet {
     var moreMenu: some View {
         Menu {
@@ -11,18 +12,25 @@ extension QuickAddSheet {
                     ForEach(hidden) { hiddenAction($0) }
                 }
             }
+            Toggle("Add several tasks", systemImage: "list.bullet", isOn: $multiple)
             Toggle("Keep open after adding", isOn: $addAnother)
-            if let onPhoto {
-                Button("List from photo", systemImage: "camera") { closeSheet(); onPhoto() }
+            if onPhoto != nil {
+                Button("List from photo", systemImage: "camera") { requestHandOff(.photo) }
+            }
+            // Closing keeps what is typed for next time, so there has to be a way to be rid of it.
+            if hasUnsavedInput {
+                Button("Clear", systemImage: "trash", role: .destructive) {
+                    queue = []
+                    startNext(added: nil)
+                }
             }
             Section("Type to set") {
                 if let hint = syntaxHint { Text(hint) }
                 if preferences.custom.detectDates { Text("remind day before at 9am") }
             }
         } label: {
-            CriaChip(text: "•••", tint: Color(.mutedForeground))
+            QuickAddBarIcon(systemImage: "ellipsis")
         }
-        .macChipMenu()
         .accessibilityLabel("More options")
     }
 
@@ -30,12 +38,12 @@ extension QuickAddSheet {
     private func hiddenAction(_ action: QuickAddAction) -> some View {
         switch action {
         case .date:
-            Button("Date", systemImage: "calendar") { pickerSheet = .date }
+            Button("Deadline", systemImage: "flag") { pickerSheet = .date }
         case .priority:
             Picker(selection: priorityPick) {
-                ForEach(0...5, id: \.self) { Text($0 == 0 ? "No priority" : "Priority \($0)").tag($0) }
+                priorityOptions
             } label: {
-                Label("Priority", systemImage: "flag")
+                Label("Priority", systemImage: TaskSymbol.priority)
             }
             .pickerStyle(.menu)
         case .reminders:
@@ -51,7 +59,8 @@ extension QuickAddSheet {
     /// (Todoist mode reads "#project  @label  +person"). Nil while the magic is off.
     var syntaxHint: String? {
         guard let prefixes = mode.prefixes else { return nil }
-        let symbols = "\(prefixes.project)project  \(prefixes.label)label  \(prefixes.assignee)person  \(prefixes.priority)1–5"
-        return preferences.custom.detectDates ? symbols + "  ·  tomorrow 5pm" : symbols
+        let symbols = "\(prefixes.label)labels, \(prefixes.priority)priority, \(prefixes.project)project, \(prefixes.assignee)people"
+        return preferences.custom.detectDates ? "Dates, " + symbols : symbols.prefix(1).uppercased() + symbols.dropFirst()
     }
 }
+#endif

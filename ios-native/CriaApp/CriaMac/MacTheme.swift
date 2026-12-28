@@ -9,6 +9,9 @@ enum MacTheme {
     static let window = dynamic(light: 0xFDFCFA, dark: 0x0F0F14)
     /// The inspector.
     static let inspector = dynamic(light: 0xF9F8F5, dark: 0x14141A)
+    /// The sidebar (design system v2): a solid Fleece a shade darker than the content column, so its text never sits
+    /// on blurred content. Glass stays for floating chrome.
+    static let sidebar = dynamic(light: 0xF5F3EF, dark: 0x17161D)
     /// Field boxes and project info cards.
     static let cell = dynamic(light: 0xF5F4F0, dark: 0x1A1A20)
     /// Kanban cards.
@@ -25,10 +28,10 @@ enum MacTheme {
             ? NSColor(srgbRed: 0xA3 / 255, green: 0x7F / 255, blue: 0xDE / 255, alpha: 0.22)
             : NSColor(srgbRed: 0x64 / 255, green: 0x3B / 255, blue: 0x9F / 255, alpha: 0.13)
     })
-    /// Overdue dates and destructive items.
-    static let coral = Color(red: 0xA9 / 255, green: 0x15 / 255, blue: 0x18 / 255)
-    /// The favourite star.
-    static let marigold = Color(red: 0xE2 / 255, green: 0xA0 / 255, blue: 0)
+    /// Pressing deadlines and destructive items: the shared token, so the Mac matches iOS in light and dark.
+    static var coral: Color { Color(.destructive) }
+    /// The favourite star and When dates: the shared token, as on iOS.
+    static var marigold: Color { Color(.warningText) }
 
     /// Screen titles: SF Pro 26 semibold, tracking -0.02em. Semibold, never bold: the hierarchy comes from size and
     /// space. (Only Onest Bold is bundled, so the Mac titles use the system face.)

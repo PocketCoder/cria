@@ -25,6 +25,14 @@ public struct OutboxRow: Equatable, Sendable {
         createdAt = row["created_at"]
     }
 
+    /// The typed operation. Throws for one this build does not know.
+    func operation() throws -> OutboxOp {
+        guard let operation = OutboxOp(rawValue: op) else { throw unsupported }
+        return operation
+    }
+
+    var unsupported: OutboxError { .unsupportedOperation(entityType: entityType, operation: op) }
+
     /// The payload as a JSON object, or empty when it is not one.
     public var payloadObject: [String: Any] {
         (try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any]) ?? [:]
@@ -67,6 +75,25 @@ extension CriaStore {
     /// Always the oldest row, regardless of `next_attempt_at`: skipping a backing-off head would break FIFO.
     public func outboxHead() throws -> OutboxRow? {
         try database.writer.read { try Row.fetchOne($0, sql: "SELECT * FROM outbox ORDER BY id ASC LIMIT 1").map(OutboxRow.init(row:)) }
+    }
+
+    /// The op the drain takes next: the oldest one not held for a conflict. An update to an item with an unresolved
+    /// conflict is held, and so is every later op on that item, so its own changes still go out in order. An item the
+    /// user has since deleted is not held: its update stands down and the delete goes out.
+    func nextOutboxRow() throws -> OutboxRow? {
+        try database.writer.read { connection in
+            try Row.fetchOne(connection, sql: """
+                SELECT * FROM outbox WHERE NOT EXISTS (
+                    SELECT 1 FROM outbox held
+                      JOIN conflicts c ON c.entity_type = held.entity_type AND c.entity_local_id = held.entity_local_id
+                     WHERE held.op = 'update' AND held.entity_local_id = outbox.entity_local_id AND held.id <= outbox.id
+                       AND c.resolved_at IS NULL
+                       AND NOT EXISTS (SELECT 1 FROM outbox gone WHERE gone.entity_type = held.entity_type
+                                          AND gone.entity_local_id = held.entity_local_id AND gone.op = 'delete')
+                )
+                 ORDER BY id ASC LIMIT 1
+                """).map(OutboxRow.init(row:))
+        }
     }
 
     public func deadLetters() throws -> [DeadLetterRow] {

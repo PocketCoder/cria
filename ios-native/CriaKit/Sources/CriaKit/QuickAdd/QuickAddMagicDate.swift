@@ -30,6 +30,8 @@ struct QuickAddDateContext {
     let calendar: Calendar
     let defaultDueTime: DefaultDueTime?
     let rules: CriaRules
+    /// The expanded syntax's extra date words (`QuickAddExpandedDates.swift`).
+    var expanded = false
 
     var today: Date { calendar.startOfDay(for: now) }
 
@@ -39,7 +41,7 @@ struct QuickAddDateContext {
 }
 
 /// A date and whether it carries a time (an instant) or stands for the whole day.
-private struct FoundDate {
+struct QuickAddFoundDate {
     var date: Date
     var timed = false
 }
@@ -56,6 +58,9 @@ func applyMagicDate(to work: inout QuickAddWorkingText, context: QuickAddDateCon
 }
 
 private func magicDate(_ work: inout QuickAddWorkingText, _ context: QuickAddDateContext) -> String? {
+    if context.expanded, let extra = expandedKeywordDate(work.current, context) {
+        return finish(&work, found: extra.found, phrases: [extra.range], context: context)
+    }
     if let keyword = keywordDate(work.current, context) {
         return finish(&work, found: keyword.found, phrases: [keyword.range], context: context)
     }
@@ -76,15 +81,15 @@ private func magicDate(_ work: inout QuickAddWorkingText, _ context: QuickAddDat
 
 // MARK: Time and assembly
 
-private struct TimeMatch {
+struct QuickAddTimeMatch {
     let range: NSRange
     let hour: Int
     let minute: Int
 }
 
 /// " at 3pm", " @ 15:00", " at 3:12 am": the first time after "at" or "@" (it needs the space before it).
-private func findTime(_ text: NSString) -> TimeMatch? {
-    guard let match = quickAddFirstMatch(timePattern, in: text) else { return nil }
+private func findTime(_ text: NSString, expanded: Bool) -> QuickAddTimeMatch? {
+    guard let match = quickAddFirstMatch(timePattern, in: text) else { return expanded ? expandedTime(text) : nil }
     let clock = text.substring(with: match.range(at: 2)).lowercased()
     let lead = clock.prefix { $0.isNumber }
     guard var hour = Int(lead) else { return nil }
@@ -98,16 +103,23 @@ private func findTime(_ text: NSString) -> TimeMatch? {
         hour = 0
     }
     guard hour < 24, minute < 60 else { return nil }
-    return TimeMatch(range: match.range, hour: hour, minute: minute)
+    return QuickAddTimeMatch(range: match.range, hour: hour, minute: minute)
 }
 
 /// Cuts the date words, reads a time after them ("at 15:00" sets it on the day) and builds the ISO value.
 private func finish(
-    _ work: inout QuickAddWorkingText, found: FoundDate, phrases: [NSRange], context: QuickAddDateContext
+    _ work: inout QuickAddWorkingText, found: QuickAddFoundDate, phrases: [NSRange], context: QuickAddDateContext
 ) -> String {
+    var phrases = phrases
+    let partOfDay = context.expanded ? phrases.map(NSMaxRange).max().flatMap { expandedPartOfDay(work.current, after: $0) } : nil
+    if let partOfDay { phrases.append(partOfDay.range) }
     work.remove(phrases, as: .text)
     let calendar = context.calendar
-    if let time = findTime(work.current) {
+    if let partOfDay, findTime(work.current, expanded: true) == nil,
+       let set = calendar.date(bySettingHour: partOfDay.hour, minute: 0, second: 0, of: calendar.startOfDay(for: found.date)) {
+        return DueDates.timedISO(set)
+    }
+    if let time = findTime(work.current, expanded: context.expanded) {
         work.remove(time.range, as: .text)
         let day = calendar.startOfDay(for: found.date)
         let set = calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: day) ?? found.date
@@ -118,7 +130,7 @@ private func finish(
 
 /// "buy milk at 3pm": a time with no date means today at that time (even when it has passed, as upstream).
 private func timeOnly(_ work: inout QuickAddWorkingText, _ context: QuickAddDateContext) -> String? {
-    guard let time = findTime(work.current),
+    guard let time = findTime(work.current, expanded: context.expanded),
           let set = context.calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: context.today),
           set != context.now else { return nil }
     work.remove(time.range, as: .text)
@@ -133,7 +145,7 @@ private func phraseRange(_ phrase: String, in text: NSString) -> NSRange? {
     return quickAddFirstMatch(pattern, in: text).map { $0.range(at: 2) }
 }
 
-private func keywordDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: FoundDate, range: NSRange)? {
+private func keywordDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: QuickAddFoundDate, range: NSRange)? {
     let weekday = context.calendar.component(.weekday, from: context.now) - 1
     let laterThisWeek = [5, 6, 0].contains(weekday) ? 0 : 2
     let rules = context.rules
@@ -141,15 +153,15 @@ private func keywordDate(_ text: NSString, _ context: QuickAddDateContext) -> (f
         ? (6 - weekday) % 6 : rules.weekendOffset(from: context.today, calendar: context.calendar)
     let nextWeek = rules.nextWeekOffset(from: context.today, calendar: context.calendar)
     // Upstream's order matters: "later next week" must be tried before "next week".
-    let phrases: [(String, () -> FoundDate?)] = [
-        ("today", { FoundDate(date: context.today) }),
+    let phrases: [(String, () -> QuickAddFoundDate?)] = [
+        ("today", { QuickAddFoundDate(date: context.today) }),
         ("tonight", { tonight(context) }),
-        ("tomorrow", { FoundDate(date: context.day(offset: 1)) }),
-        ("next monday", { FoundDate(date: context.day(offset: weekday == 1 ? 7 : (8 - weekday) % 7)) }),
-        ("this weekend", { FoundDate(date: context.day(offset: weekend)) }),
-        ("later this week", { FoundDate(date: context.day(offset: laterThisWeek)) }),
-        ("later next week", { FoundDate(date: context.day(offset: laterThisWeek + 7)) }),
-        ("next week", { FoundDate(date: context.day(offset: nextWeek)) }),
+        ("tomorrow", { QuickAddFoundDate(date: context.day(offset: 1)) }),
+        ("next monday", { QuickAddFoundDate(date: context.day(offset: weekday == 1 ? 7 : (8 - weekday) % 7)) }),
+        ("this weekend", { QuickAddFoundDate(date: context.day(offset: weekend)) }),
+        ("later this week", { QuickAddFoundDate(date: context.day(offset: laterThisWeek)) }),
+        ("later next week", { QuickAddFoundDate(date: context.day(offset: laterThisWeek + 7)) }),
+        ("next week", { QuickAddFoundDate(date: context.day(offset: nextWeek)) }),
         ("next month", { nextMonth(context) }),
         ("end of month", { endOfMonth(context) })
     ]
@@ -160,45 +172,48 @@ private func keywordDate(_ text: NSString, _ context: QuickAddDateContext) -> (f
 }
 
 /// 21:00 today (with the minutes of the default due time, as upstream's `setHours(21)` keeps them).
-private func tonight(_ context: QuickAddDateContext) -> FoundDate? {
+private func tonight(_ context: QuickAddDateContext) -> QuickAddFoundDate? {
     let minute = context.defaultDueTime?.minute ?? 0
     guard let evening = context.calendar.date(bySettingHour: 21, minute: minute, second: 0, of: context.today) else { return nil }
-    return FoundDate(date: evening, timed: true)
+    return QuickAddFoundDate(date: evening, timed: true)
 }
 
-private func nextMonth(_ context: QuickAddDateContext) -> FoundDate? {
+private func nextMonth(_ context: QuickAddDateContext) -> QuickAddFoundDate? {
     var parts = context.calendar.dateComponents([.year, .month], from: context.now)
     parts.day = 1
     guard let first = context.calendar.date(from: parts),
           let next = context.calendar.date(byAdding: .month, value: 1, to: first) else { return nil }
-    return FoundDate(date: next)
+    return QuickAddFoundDate(date: next)
 }
 
 /// The last day of the current month.
-private func endOfMonth(_ context: QuickAddDateContext) -> FoundDate? {
+private func endOfMonth(_ context: QuickAddDateContext) -> QuickAddFoundDate? {
     guard let next = nextMonth(context)?.date, let last = context.calendar.date(byAdding: .day, value: -1, to: next) else { return nil }
-    return FoundDate(date: last)
+    return QuickAddFoundDate(date: last)
 }
 
 // MARK: Weekdays
 
-/// "friday", "next fri": the next such day, today included. "next" changes nothing, as upstream.
-private func weekdayDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: FoundDate, range: NSRange)? {
+/// "friday", "next fri": the next such day, today included. "next" changes nothing, as upstream, unless the expanded
+/// syntax is on (then it is that day in the following week).
+private func weekdayDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: QuickAddFoundDate, range: NSRange)? {
     guard let match = quickAddFirstMatch(weekdayPattern, in: text) else { return nil }
     let name = text.substring(with: match.range(at: 3)).lowercased()
     let days = ["sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6]
     guard let target = days[String(name.prefix(3))] else { return nil }
     let current = context.calendar.component(.weekday, from: context.now) - 1
+    let isNext = match.range(at: 2).location != NSNotFound
+    let offset = context.expanded && isNext ? nextWeekdayOffset(target + 1, from: current + 1) : (target + 7 - current) % 7
     let start = match.range(at: 2).location != NSNotFound ? match.range(at: 2).location : match.range(at: 3).location
     let range = NSRange(location: start, length: match.range(at: 3).location + match.range(at: 3).length - start)
-    return (FoundDate(date: context.day(offset: (target + 7 - current) % 7)), range)
+    return (QuickAddFoundDate(date: context.day(offset: offset)), range)
 }
 
 // MARK: Day of the month
 
 /// "17th", "2nd march": the next such day of a month (this month if it has not passed). Only with an ordinal and
 /// then the end, "at", "@" or a month, so "2nd floor" stays text.
-private func ordinalDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: FoundDate, ranges: [NSRange])? {
+private func ordinalDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: QuickAddFoundDate, ranges: [NSRange])? {
     guard let match = quickAddFirstMatch(ordinalPattern, in: text),
           let day = Int(text.substring(with: match.range(at: 2))) else { return nil }
     let calendar = context.calendar
@@ -217,7 +232,7 @@ private func ordinalDate(_ text: NSString, _ context: QuickAddDateContext) -> (f
         if let moved = calendar.jsAddMonths(date, target - current) { date = moved }
         ranges.append(month.range(at: 1))
     }
-    return (FoundDate(date: calendar.startOfDay(for: date)), ranges)
+    return (QuickAddFoundDate(date: calendar.startOfDay(for: date)), ranges)
 }
 
 private func monthNumber(_ word: String) -> Int {
@@ -228,7 +243,8 @@ private func monthNumber(_ word: String) -> Int {
 // MARK: In N units
 
 /// "in 3 hours", "in 2 days", "in 1 month": that far from now, keeping the time of day.
-private func relativeDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: FoundDate, range: NSRange)? {
+private func relativeDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: QuickAddFoundDate, range: NSRange)? {
+    if context.expanded, let extra = expandedRelativeDate(text, context) { return extra }
     guard let match = quickAddFirstMatch(inPattern, in: text) else { return nil }
     let words = text.substring(with: match.range(at: 1)).lowercased().split(separator: " ").map(String.init)
     guard words.count == 3, let amount = Int(words[1]), amount <= 100_000 else { return nil }
@@ -241,13 +257,13 @@ private func relativeDate(_ text: NSString, _ context: QuickAddDateContext) -> (
     default: moved = calendar.jsAddMonths(context.now, amount)
     }
     guard let date = moved else { return nil }
-    return (FoundDate(date: date, timed: true), match.range(at: 1))
+    return (QuickAddFoundDate(date: date, timed: true), match.range(at: 1))
 }
 
 // MARK: Calendar dates
 
 /// A numeric date (06/26/2021, 27/01, 2021-06-26, 26.06.2021) or "jan 27" / "27 jan".
-private func calendarDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: FoundDate, range: NSRange)? {
+private func calendarDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: QuickAddFoundDate, range: NSRange)? {
     if let numeric = numericDate(text, context) { return numeric }
     guard let match = quickAddFirstMatch(monthNamePattern, in: text) else { return nil }
     let phrase = match.range(at: 2)
@@ -257,7 +273,7 @@ private func calendarDate(_ text: NSString, _ context: QuickAddDateContext) -> (
     let dayWord = words.first { Int($0) != nil } ?? ""
     guard let day = Int(dayWord),
           let date = rolledForward(month: monthNumber(monthWord), day: day, year: nil, context) else { return nil }
-    return (FoundDate(date: date), phrase)
+    return (QuickAddFoundDate(date: date), phrase)
 }
 
 /// Group numbers of the month, day and year in each pattern. Where the order is ambiguous (06/26, 26.06) the day and
@@ -269,7 +285,7 @@ private let numericPatterns: [(pattern: String, order: (month: Int, day: Int, ye
     (#"(^| )((\d\d?)\.(\d\d?)(\.(\d\d(?:\d\d)?))?)($| )"#, (4, 3, 6), true)
 ]
 
-private func numericDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: FoundDate, range: NSRange)? {
+private func numericDate(_ text: NSString, _ context: QuickAddDateContext) -> (found: QuickAddFoundDate, range: NSRange)? {
     for entry in numericPatterns {
         guard let match = boundaryMatch(entry.pattern, in: text) else { continue }
         func number(_ group: Int) -> Int? {
@@ -282,7 +298,7 @@ private func numericDate(_ text: NSString, _ context: QuickAddDateContext) -> (f
         guard let first = number(entry.order.month), let second = number(entry.order.day) else { continue }
         var date = rolledForward(month: first, day: second, year: year, context)
         if date == nil, entry.swaps { date = rolledForward(month: second, day: first, year: year, context) }
-        if let date { return (FoundDate(date: date), match.range(at: 2)) }
+        if let date { return (QuickAddFoundDate(date: date), match.range(at: 2)) }
     }
     return nil
 }

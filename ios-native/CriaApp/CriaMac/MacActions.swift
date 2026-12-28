@@ -3,7 +3,7 @@ import Observation
 import SwiftUI
 
 enum MacSelection: Hashable {
-    case inbox, today, upcoming, favorites, search
+    case inbox, today, upcoming, favorites, unread, search
     case project(String)
     case savedFilter(Int)
     case label(String)
@@ -53,6 +53,8 @@ final class MacActions {
     var query = ""
     /// Bumped by Go > Search (⌘F); the shell focuses the toolbar field for each new value.
     var searchRequest = 0
+    /// Why a key or Task menu command could not be carried out, for the shell's alert.
+    var failure: String?
 
     init() {
         opener = { [weak self] id in self?.openTask(id) }
@@ -81,6 +83,8 @@ final class MacActions {
         switch destination {
         case .quickAdd(let title):
             addRequest = QuickAddRequest(title: title ?? "")
+        case .stopTimer:
+            Task { await TimeTracker.shared.stop(services) }
         case .open(let tab, let route):
             switch (tab, route) {
             case (_, .task(let id)?):

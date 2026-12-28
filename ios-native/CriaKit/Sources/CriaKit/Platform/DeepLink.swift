@@ -7,6 +7,7 @@ import Foundation
 /// - `cria://label/{local id}`, `cria://filter/{server id}` (a saved filter)
 /// - `cria://today`, `cria://upcoming`, `cria://inbox`, `cria://search`
 /// - `cria://add?title=Buy%20milk` opens quick add with the title filled in
+/// - `cria://timer/stop` stops the running timer (the timer's Live Activity)
 public enum DeepLink: Equatable, Sendable {
     public static let scheme = "cria"
 
@@ -19,6 +20,7 @@ public enum DeepLink: Equatable, Sendable {
     case inbox
     case search
     case add(title: String?)
+    case stopTimer
 
     public init?(url: URL) {
         guard url.scheme?.lowercased() == Self.scheme, let host = url.host?.lowercased() else { return nil }
@@ -32,6 +34,7 @@ public enum DeepLink: Equatable, Sendable {
         case "upcoming": self = .upcoming
         case "inbox": self = .inbox
         case "search": self = .search
+        case "timer": self = identifier == "stop" ? .stopTimer : .today
         case "add":
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
             self = .add(title: items?.first { $0.name == "title" }?.value)
@@ -44,11 +47,13 @@ public enum DeepLink: Equatable, Sendable {
     public static var todayURL: URL? { URL(string: "\(scheme)://today") }
     /// Opens quick add, as the widgets' "Add task" button and the Control Centre control do.
     public static var addURL: URL? { URL(string: "\(scheme)://add") }
+    public static var stopTimerURL: URL? { URL(string: "\(scheme)://timer/stop") }
 
     /// Where the link goes in the shell.
     public enum Destination: Equatable, Sendable {
         case open(tab: AppTab, route: Route?)
         case quickAdd(title: String?)
+        case stopTimer
     }
 
     /// Resolves ids against the local store. A link to something not synced yet falls back to the Today tab.
@@ -59,6 +64,7 @@ public enum DeepLink: Equatable, Sendable {
         case .search: return .open(tab: .search, route: nil)
         case .inbox: return .open(tab: .browse, route: .inbox)
         case .add(let title): return .quickAdd(title: title)
+        case .stopTimer: return .stopTimer
         case .task(let identifier):
             guard let localId = try store.resolveTaskId(identifier) else { return .open(tab: .today, route: nil) }
             return .open(tab: .browse, route: .task(localId))

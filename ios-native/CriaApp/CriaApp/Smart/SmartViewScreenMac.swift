@@ -23,7 +23,10 @@ extension SmartViewScreen {
             guard sections.contains(where: { $0.key == "overdue" }), !sections.contains(where: { $0.key == "today" }) else {
                 return sections
             }
-            return sections + [DisplaySection(key: "today", label: "Today", items: [])]
+            var arranged = sections
+            let afterOverdue = (arranged.firstIndex { $0.key == "overdue" } ?? -1) + 1
+            arranged.insert(DisplaySection(key: "today", label: "Today", items: []), at: afterOverdue)
+            return arranged
         case .upcoming:
             guard display.config.groupBy == .none else { return sections }
             var byKey = Dictionary(sections.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
@@ -111,6 +114,10 @@ extension SmartViewScreen {
             let day = view == .upcoming ? MacSmartHeader.newTaskDay(view, groupKey: group.key) : nil
             if let day {
                 MacDayHeader(day: day, count: open > 0 ? open : nil)
+            } else if view == .today, let symbol = TodayGroupStyle.symbol(forTodayGroup: group.key) {
+                MacGroupHeader(
+                    title: group.label, count: open > 0 ? open : nil, systemImage: symbol.name, symbolTint: symbol.tint
+                )
             } else {
                 MacGroupHeader(title: group.label, count: open > 0 ? open : nil)
             }

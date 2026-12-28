@@ -17,20 +17,30 @@ public struct TaskGroup: Equatable, Sendable {
 }
 
 public enum SmartViewGrouping {
-    /// Overdue (only when there are any, shown first) then due today. Ported from `groupToday`.
+    /// Overdue (only when there are any, shown first), then due today, then This Evening: today's tasks due at a time
+    /// from 18:00 (design system v2, only when there are any). Ported from `groupToday`, plus the evening split.
     public static func today(_ items: [TaskListItem], now: Date, calendar: Calendar = .cria) -> [TaskGroup] {
         let start = calendar.startOfDay(for: now)
         var overdue: [TaskListItem] = []
         var due: [TaskListItem] = []
+        var evening: [TaskListItem] = []
         for item in items {
             guard let iso = item.task.dueDate, let day = DueDates.calendarDate(iso, calendar: calendar) else { continue }
-            if day < start { overdue.append(item) } else if day == start { due.append(item) }
+            if day < start {
+                overdue.append(item)
+            } else if day == start {
+                if DueDates.isEvening(iso, calendar: calendar) { evening.append(item) } else { due.append(item) }
+            }
         }
         var groups: [TaskGroup] = []
         if !overdue.isEmpty { groups.append(TaskGroup(key: "overdue", label: "Overdue", items: overdue)) }
         groups.append(TaskGroup(key: "today", label: "Today", items: due))
+        if !evening.isEmpty { groups.append(TaskGroup(key: eveningKey, label: "This Evening", items: evening)) }
         return groups
     }
+
+    /// The group key of This Evening on Today.
+    public static let eveningKey = "evening"
 
     /// Tasks due today or later, one section per day in date order. Ported from `upcomingFrom` plus the sectioning.
     public static func upcoming(_ items: [TaskListItem], now: Date, calendar: Calendar = .cria) -> [TaskGroup] {

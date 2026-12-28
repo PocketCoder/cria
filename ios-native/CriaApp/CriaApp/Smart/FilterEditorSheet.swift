@@ -79,7 +79,7 @@ struct FilterEditorSheet: View {
         guard let existing else { return }
         title = existing.title
         details = existing.description ?? ""
-        query = existing.filterQuery
+        query = FilterText.fromApi(existing.filterQuery, names: services.store.filterNames())
         includeNulls = existing.filterIncludeNulls
     }
 
@@ -121,9 +121,9 @@ enum FilterHighlightStyle {
     private static func color(for kind: HighlightKind) -> Color {
         switch kind {
         case .field: return Color(.primary)
-        case .operator: return Color(.warning)
-        case .value: return Color(.success)
-        case .logical: return Color(.info)
+        case .operator: return Color(.warningText)
+        case .value: return Color(.successText)
+        case .logical: return Color(.infoText)
         case .paren: return Color(.mutedForeground)
         case .unknown: return Color(.destructive)
         }

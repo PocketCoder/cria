@@ -51,13 +51,9 @@ struct GanttTriage: View {
                 }
             }
         }
-        .background(Color(.background))
+        .background(Theme.canvas)
         .sensoryFeedback(.selection, trigger: picks)
-        .alert("Couldn’t set the date", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert("Couldn’t set the date", message: $failure)
     }
 
     private var header: some View {
@@ -104,7 +100,7 @@ struct GanttTriage: View {
         let date = GanttFilters.date(forDay: day)
         let isToday = day == today
         return VStack(spacing: 0) {
-            Text(date, format: .dateTime.weekday(.abbreviated)).font(.caption2)
+            Text(date, format: .dateTime.weekday(.abbreviated)).font(.caption)
             Text(date, format: .dateTime.day()).font(Theme.caption.weight(.semibold))
         }
         .foregroundStyle(isToday ? Color(.primary) : Color(.foreground))
@@ -116,7 +112,7 @@ struct GanttTriage: View {
         return Button { pick(node, day: day) } label: {
             ZStack {
                 if isSet {
-                    RoundedRectangle(cornerRadius: 6).fill(Color(.primary)).padding(.horizontal, 3).padding(.vertical, 10)
+                    RoundedRectangle(cornerRadius: Theme.controlRadius).fill(Color(.primary)).padding(.horizontal, 3).padding(.vertical, 10)
                 } else {
                     Circle().fill(Color(.mutedForeground).opacity(0.35)).frame(width: 8, height: 8)
                 }

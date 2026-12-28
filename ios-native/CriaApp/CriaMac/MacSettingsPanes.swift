@@ -12,7 +12,7 @@ struct MacSettingRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-            if let help { Text(help).font(.system(size: 11)).foregroundStyle(MacTheme.label2) }
+            if let help { Text(help).font(.system(size: 12)).foregroundStyle(MacTheme.label2) }
         }
     }
 }
@@ -20,7 +20,7 @@ struct MacSettingRow: View {
 /// Settings > General: Startup, Menu bar and Dock, Quick add.
 struct MacGeneralPane: View {
     let model: SettingsModel
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     let projects: [ProjectRecord]
     let serverEditable: Bool
     @AppStorage(MacPrefs.menuBar) private var menuBar = true
@@ -38,7 +38,7 @@ struct MacGeneralPane: View {
         Section("Startup") {
             Toggle("Open at login", isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
-            if let loginError { Text(loginError).foregroundStyle(Color(.destructive)).font(.system(size: 11)) }
+            if let loginError { Text(loginError).foregroundStyle(Color(.destructive)).font(.system(size: 12)) }
             Picker("Start on", selection: $prefs.value.custom.homeView) {
                 ForEach(Self.startTabs, id: \.self) { Text($0.title).tag($0) }
             }
@@ -119,7 +119,7 @@ struct MacGeneralPane: View {
 
 /// Settings > Customise: Sidebar and Lists. The iPhone-only rows (haptics, swipe actions, tab bar) are left out.
 struct MacCustomisePane: View {
-    @ObservedObject var prefs: PreferencesModel
+    @Bindable var prefs: PreferencesModel
     @AppStorage(MacPrefs.showFavourites) private var showFavourites = true
     /// Read by the task lists (`cria.taskList.showDone`).
     @AppStorage("cria.taskList.showDone") private var showDone = true
@@ -149,7 +149,7 @@ struct MacCustomisePane: View {
         Section("Projects") {
             Toggle(isOn: $prefs.value.custom.kanbanSortByDue) {
                 MacSettingRow(
-                    title: "Sort board cards by due date",
+                    title: "Sort board cards by deadline",
                     help: "Soonest first, undated last. Dragging then only moves a card between columns."
                 )
             }
@@ -173,10 +173,11 @@ struct MacCustomisePane: View {
 struct MacNotificationsPane: View {
     let services: AppServices
     let model: SettingsModel
-    @ObservedObject var prefs: PreferencesModel
-    @State private var status = UNAuthorizationStatus.notDetermined
+    @Bindable var prefs: PreferencesModel
+    /// Nil until read, so the switch does not flick off and on as the pane opens.
+    @State private var status: UNAuthorizationStatus?
 
-    private var notificationsOn: Bool { prefs.value.notificationsEnabled && status != .denied }
+    private var notificationsOn: Bool { prefs.value.notificationsEnabled && status?.allowsDelivery != false }
 
     var body: some View {
         Section("Reminders") {
@@ -205,8 +206,7 @@ struct MacNotificationsPane: View {
             return
         }
         Task {
-            let center = UNUserNotificationCenter.current()
-            let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            let granted = await NotificationPermission.ask()
             await refreshStatus()
             prefs.value.notificationsEnabled = granted
         }

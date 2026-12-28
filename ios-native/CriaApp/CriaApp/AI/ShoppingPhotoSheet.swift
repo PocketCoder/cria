@@ -52,7 +52,7 @@ struct ShoppingPhotoSheet: View {
                     }
                 }
                 .padding(16)
-                .animation(.snappy(duration: 0.36), value: items.isEmpty)
+                .motion(.snappy(duration: 0.36), value: items.isEmpty)
             }
             .background(Color(.grouped))
             .navigationTitle("List from photo")
@@ -85,11 +85,11 @@ struct ShoppingPhotoSheet: View {
     private var viewport: some View {
         let compact = !items.isEmpty
         return ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.black)
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Color.black)
             if let captured, compact {
                 Image(platformImage: captured).resizable().scaledToFill()
                     .frame(maxWidth: .infinity, maxHeight: 180)
-                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             } else {
                 CornerGuides().padding(18)
                 VStack {
@@ -145,6 +145,7 @@ struct ShoppingPhotoSheet: View {
                             Image(systemName: item.include ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 22))
                                 .foregroundStyle(item.include ? Color(.primary) : Color(.mutedForeground))
+                                .criaHitTarget(drawn: 24, keepsLayout: true)
                         }
                         .buttonStyle(.plain)
                         .macPointer()
@@ -155,7 +156,7 @@ struct ShoppingPhotoSheet: View {
                     .padding(.horizontal, 14)
                 }
             }
-            .background(Color(.cell), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .disabled(tidying)
             VStack(spacing: 0) {
                 Picker("Project", selection: $projectId) {
@@ -166,7 +167,7 @@ struct ShoppingPhotoSheet: View {
                 Divider().padding(.leading, 14)
                 TextField("Label (optional)", text: $label).padding(.horizontal, 14).frame(minHeight: 48)
             }
-            .background(Color(.cell), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             Button("Start over", role: .destructive) { items = []; captured = nil; untidied = nil }
                 .font(Theme.rowSubtitle).frame(maxWidth: .infinity)
                 .disabled(tidying)
@@ -230,7 +231,7 @@ struct ShoppingPhotoSheet: View {
             untidied = before
             errorMessage = nil
         } catch {
-            errorMessage = AIPrompts.errorMessage(String(describing: error))
+            errorMessage = AIModelError.text(for: error)
         }
     }
 

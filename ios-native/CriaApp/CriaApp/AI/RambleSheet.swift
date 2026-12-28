@@ -59,6 +59,7 @@ struct RambleSheet: View {
                 }
                 .task { await startOnOpen() }
                 .onDisappear { speech.stop() }
+                .modifier(StopListeningWhenInterrupted(speech: speech))
                 // A finished-in-the-background notice has done its job once the user is back.
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { RambleNotice.clear() }
@@ -124,6 +125,12 @@ struct RambleSheet: View {
             Text(statusLine).font(Theme.caption).foregroundStyle(Color(.mutedForeground)).multilineTextAlignment(.center)
             if let problem = speech.problem {
                 Text(problem).font(Theme.caption).foregroundStyle(Color(.destructive))
+                #if os(iOS)
+                if speech.needsSettings {
+                    Button("Open Settings") { ExternalLink.openAppSettings() }
+                        .frame(minHeight: 44)
+                }
+                #endif
             }
             Button {
                 generation = Task { await generate() }
@@ -161,7 +168,7 @@ struct RambleSheet: View {
             }
         }
         .padding(12)
-        .background(Color(.cell), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Color(.cell), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
     /// 64pt prominent circle with a caption. Listening shows pause and pulses (scale 1, 1.08, 1 over 1.4s); Reduce
@@ -234,7 +241,7 @@ struct RambleSheet: View {
             }
         } catch {
             if Task.isCancelled { return }
-            errorMessage = AIPrompts.errorMessage(String(describing: error))
+            errorMessage = AIModelError.text(for: error)
         }
     }
 
@@ -253,20 +260,27 @@ struct RambleSheet: View {
         proposals = []
         finish()
     }
+}
 
+extension RambleSheet {
+    /// Each task leaves the list once it exists, so after a failure only what is left stays and Add makes no duplicates.
     func save() {
+        let batch = chosen
+        var added = 0
         do {
             let store = services.store
             guard let fallback = try store.captureProjectId() else {
                 errorMessage = "Create a project first."
                 return
             }
-            for proposal in chosen {
+            for proposal in batch {
                 try store.createTask(from: proposal, fallbackProjectId: fallback)
+                proposals.removeAll { $0.id == proposal.id }
+                added += 1
             }
             finish()
         } catch {
-            errorMessage = ErrorMessage.text(for: error)
+            errorMessage = (added > 0 ? "Added \(added) of \(batch.count). " : "") + ErrorMessage.text(for: error)
         }
     }
 

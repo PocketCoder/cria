@@ -81,11 +81,11 @@ struct TaskListWidgetView: View {
         return VStack(alignment: .leading, spacing: 6) {
             header
             if let message {
-                Text(message).font(.subheadline).foregroundStyle(.secondary)
+                Text(message).font(.subheadline).foregroundStyle(WidgetTheme.secondary)
             }
             ForEach(shown) { item in row(item) }
             if snapshot.total > shown.count {
-                Text("+\(snapshot.total - shown.count) more").font(.caption).foregroundStyle(.secondary)
+                Text("+\(snapshot.total - shown.count) more").font(.caption).foregroundStyle(WidgetTheme.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -97,22 +97,25 @@ struct TaskListWidgetView: View {
     private var message: String? {
         if !entry.signedIn { return "Sign in to Cria to see your tasks." }
         if snapshot.isMissing {
-            return entry.source == .inbox ? "Open Cria once to find your inbox." : "This list is no longer in Cria. Edit the widget to choose another."
+            return entry.source == .inbox
+                ? "Open Cria once to find your inbox."
+                : "This list is no longer in Cria. Edit the widget to choose another."
         }
         return snapshot.entries.isEmpty ? entry.source.emptyText : nil
     }
 
     private var header: some View {
         HStack {
-            Text(snapshot.title).font(.headline).lineLimit(1)
+            Text(snapshot.title).font(.headline).foregroundStyle(WidgetTheme.accent).lineLimit(1)
             if family != .systemSmall, snapshot.total > 0 {
-                Text("\(snapshot.total)").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(snapshot.total)").font(.subheadline).foregroundStyle(WidgetTheme.secondary)
             }
             Spacer()
             // A Link works only in the medium and larger sizes; the small one has the whole-widget link.
             if family != .systemSmall, entry.signedIn, let url = DeepLink.addURL {
                 Link(destination: url) {
-                    Image(systemName: "plus.circle.fill").font(.title3).accessibilityLabel("Add task")
+                    Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(WidgetTheme.accent)
+                        .accessibilityLabel("Add task")
                 }
             }
         }
@@ -122,16 +125,18 @@ struct TaskListWidgetView: View {
         HStack(spacing: 8) {
             Button(intent: CompleteTaskIntent(taskLocalId: item.id)) {
                 Image(systemName: "circle")
-                    .foregroundStyle(item.isOverdue ? Color.red : Color.secondary)
+                    .foregroundStyle(item.isOverdue ? WidgetTheme.overdue : WidgetTheme.secondary)
                     .accessibilityLabel("Complete \(item.title)")
             }
             .buttonStyle(.plain)
             title(item)
             if family != .systemSmall, let due = item.due {
                 Spacer(minLength: 4)
-                Text(due)
+                // The Deadline: a flag, red once due today or overdue (design v2).
+                Label(due, systemImage: "flag")
+                    .labelStyle(.titleAndIcon)
                     .font(.caption)
-                    .foregroundStyle(item.isOverdue ? Color.red : Color.secondary)
+                    .foregroundStyle(item.isDeadlinePressing ? WidgetTheme.overdue : WidgetTheme.secondary)
                     .lineLimit(1)
                     .layoutPriority(1)
             }
@@ -143,7 +148,7 @@ struct TaskListWidgetView: View {
         let text = Text(item.title)
             .font(.subheadline)
             .lineLimit(1)
-            .foregroundStyle(item.isOverdue ? Color.red : Color.primary)
+            .foregroundStyle(item.isOverdue ? WidgetTheme.overdue : WidgetTheme.foreground)
         if family != .systemSmall, let url = DeepLink.taskURL(localId: item.id) {
             Link(destination: url) { text }
         } else {
@@ -175,7 +180,7 @@ struct TaskListWidgetView: View {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
                 Text(entry.signedIn ? "\(snapshot.total)" : "-").font(.title2.bold())
-                Text(entry.source == .today ? "due" : "open").font(.caption2)
+                Text(entry.source == .today ? "due" : "open").font(.caption)
             }
         }
         .widgetURL(entry.source.url)

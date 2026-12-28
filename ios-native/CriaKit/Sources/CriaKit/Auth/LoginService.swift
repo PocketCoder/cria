@@ -72,7 +72,8 @@ public struct LoginService: Sendable {
         let base = normalizeBase(serverURL)
         resolver?.reprobe(server: base)
         let user = try await client(base, token: token).currentUser()
-        return SignInResult(credentials: Credentials(serverURL: base, token: token, authMethod: .token), user: user)
+        return SignInResult(credentials: Credentials(serverURL: base, token: token, authMethod: .token, account: String(user.id)),
+                            user: user)
     }
 
     public func signInWithPassword(serverURL: String, username: String, password: String,
@@ -81,7 +82,8 @@ public struct LoginService: Sendable {
         let login = try await loginWithPassword(serverURL: base, username: username, password: password,
                                                 totpPasscode: totpPasscode)
         let user = try await client(base, token: login.token).currentUser()
-        let credentials = Credentials(serverURL: base, token: login.token, authMethod: .password, refreshToken: login.refreshToken)
+        let credentials = Credentials(serverURL: base, token: login.token, authMethod: .password,
+                                      refreshToken: login.refreshToken, account: String(user.id))
         return SignInResult(credentials: credentials, user: user)
     }
 }

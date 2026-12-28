@@ -145,7 +145,7 @@ struct SmartViewScreen: View {
             #endif
             if showsTodayEmpty { TodayEmptyView(services: services) }
             if showsFirstSync, let firstSync {
-                Section { FirstSyncNotice(gate: firstSync, services: services) }
+                Section { FirstSyncNotice(gate: firstSync, services: services).criaTaskListRow() }
             }
             // Every group shown is on or after the selected day, so an empty selected day comes first. The Mac lists
             // every day of the week instead, each with its New Task row.
@@ -160,6 +160,7 @@ struct SmartViewScreen: View {
                     DisplayNoMatchesRow(
                         hasFilters: true, onReset: { display.update { $0.filters = DisplayFilters() } }, onShowCompleted: {}
                     )
+                    .criaTaskListRow()
                 }
             }
         }
@@ -168,7 +169,7 @@ struct SmartViewScreen: View {
         .id(live.value.loaded)
         #endif
         .publishesTaskOrder(visible(displayed).flatMap { live.value.nesting.rows(for: $0.items, expanded: expanded).map(\.id) })
-        .criaSurface()
+        .criaTaskList()
         // The default top margin and section gaps left a band of empty space under the title.
         .contentMargins(.top, 0, for: .scrollContent)
         #if os(macOS)
@@ -191,7 +192,7 @@ struct SmartViewScreen: View {
             )
         }
         .refreshable { await services.refresh() }
-        .quickAdd(services: services)
+        .quickAdd(services: services, dueToday: view == .today)
         .displayOptions(display, services: services)
         .taskSelection(selection, services: services)
         #if os(macOS)
@@ -212,14 +213,10 @@ struct SmartViewScreen: View {
             Button("Move to today") { rescheduleOverdue(group) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Tasks with a due time keep it.")
+            Text("Tasks with a deadline time keep it.")
         }
         .errorHaptic(failure)
-        .alert("Could not reschedule", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert("Could not reschedule", message: $failure)
         .task { await live.run() }
     }
 
@@ -237,13 +234,14 @@ extension SmartViewScreen {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 12)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                                 .strokeBorder(Color(.border), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                         )
                         .contentShape(Rectangle())
                         #endif
                 }
                 .accessibilityHint("Adds a task on this day")
+                .criaTaskListRow()
             } header: {
                 Text(selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
             }
@@ -255,6 +253,7 @@ extension SmartViewScreen {
             Section {
                 WeekStrip(selected: $selectedDay, busyDays: Set(displayed.map(\.key)))
                     .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                    .criaTaskListRow()
             } header: {
                 subtitleText
             }
@@ -308,18 +307,15 @@ extension SmartViewScreen {
         macGroupHeader(group)
         #else
         if view == .today && group.key == "overdue" {
-            HStack {
-                Text(group.label).font(Theme.headline).foregroundStyle(Color(.destructive))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
+            CriaSectionHeading(title: group.label, tint: Color(.destructive)) {
                 Button("Reschedule") { rescheduling = group }
                     .font(Theme.rowSubtitle)
                     .accessibilityLabel("Reschedule overdue tasks")
             }
-            .textCase(nil)
+        } else if view == .today, let symbol = TodayGroupStyle.symbol(forTodayGroup: group.key) {
+            CriaSectionHeading(group.label, systemImage: symbol.name, symbolTint: symbol.tint, tint: Color(.foreground))
         } else if !isInbox {
-            Text(group.label).font(Theme.headline).textCase(nil).foregroundStyle(Color(.foreground))
-                .accessibilityAddTraits(.isHeader)
+            CriaSectionHeading(group.label)
         }
         #endif
     }
@@ -391,9 +387,12 @@ struct InboxScreen: View {
 struct SavedFilterScreen: View {
     let services: AppServices
     let serverId: Int
+    @State private var titles = ReadOnce<Int, String>()
 
     var body: some View {
-        let title = (try? services.store.savedFilter(serverId: serverId))?.title ?? "Filter"
+        let title = titles.value(for: serverId) {
+            (try? services.store.savedFilter(serverId: serverId))?.title ?? "Filter"
+        }
         SmartViewScreen(services: services, view: .savedFilter(serverId: serverId), title: title)
             .id(serverId)
     }

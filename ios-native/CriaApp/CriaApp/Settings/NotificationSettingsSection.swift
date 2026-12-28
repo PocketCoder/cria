@@ -12,14 +12,16 @@ struct NotificationSettingsSection: View {
     let model: SettingsModel
     /// Closes the Settings sheet (used when a notification opens a task).
     let onClose: () -> Void
-    @ObservedObject var prefs: PreferencesModel
-    @State private var status = UNAuthorizationStatus.notDetermined
+    @Bindable var prefs: PreferencesModel
+    /// Nil until read, so the switch does not flick off and on as the screen opens.
+    @State private var status: UNAuthorizationStatus?
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no user of its own: no activity inbox or email settings, as on desktop.
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
 
     private var denied: Bool { status == .denied }
-    private var notificationsOn: Bool { prefs.value.notificationsEnabled && !denied }
+    /// Off until the system allows them: turning it on is then what asks.
+    private var notificationsOn: Bool { prefs.value.notificationsEnabled && status?.allowsDelivery != false }
 
     var body: some View {
         Group {
@@ -136,7 +138,7 @@ struct NotificationSettingsSection: View {
             return
         }
         Task {
-            let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            let granted = await NotificationPermission.ask()
             await refreshStatus()
             prefs.value.notificationsEnabled = granted
         }
@@ -147,13 +149,13 @@ struct NotificationSettingsSection: View {
         prefs.value.appIconBadge = enabled
         guard enabled else { return }
         Task {
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            await NotificationPermission.ask()
             await refreshStatus()
         }
     }
 
     private func refreshStatus() async {
-        status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        status = await NotificationPermission.status()
     }
 
     private func openSystemSettings() {

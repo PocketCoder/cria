@@ -29,7 +29,7 @@ struct WeekStrip: View {
             }
             expandToggle
         }
-        .animation(.snappy(duration: 0.25), value: expanded)
+        .motion(.snappy(duration: 0.25), value: expanded)
     }
 
     private var expandToggle: some View {
@@ -45,7 +45,7 @@ struct WeekStrip: View {
             }
             .font(Theme.caption.weight(.semibold))
             .foregroundStyle(Color(.mutedForeground))
-            .frame(maxWidth: .infinity, minHeight: 24)
+            .frame(maxWidth: .infinity, minHeight: max(24, Theme.touchTarget))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -82,7 +82,10 @@ struct WeekStrip: View {
                 .foregroundStyle(Color(.mutedForeground))
                 .frame(width: 28)
                 .frame(minHeight: 64)
+                // The tap area reaches 16pt into the screen's margin: a wider button would squeeze the seven days.
+                .padding(days < 0 ? .leading : .trailing, 16)
                 .contentShape(Rectangle())
+                .padding(days < 0 ? .leading : .trailing, -16)
         }
         .buttonStyle(.plain)
         .macPointer()
@@ -108,7 +111,7 @@ struct WeekStrip: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, minHeight: 64)
-            .background(isSelected ? Color(.primarySoft) : .clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(isSelected ? Color(.primarySoft) : .clear, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -138,7 +141,7 @@ private struct MacWeekDay: View {
             VStack(spacing: 3) {
                 // The weekday is in the accent for the selected day too; Semibold only for today.
                 Text(day.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(.system(size: 11, weight: accent ? .semibold : .medium))
+                    .font(.system(size: 12, weight: accent ? .semibold : .medium))
                     .foregroundStyle(accent || isSelected ? Color(.primary) : MacTheme.label2)
                 Text(day.formatted(.dateTime.day()))
                     .font(.system(size: 15, weight: isSelected || isToday ? .semibold : .medium))

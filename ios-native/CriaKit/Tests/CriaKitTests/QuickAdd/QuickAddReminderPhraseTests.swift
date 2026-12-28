@@ -26,7 +26,7 @@ final class QuickAddReminderPhraseTests: XCTestCase {
         XCTAssertEqual(parseQuickAddTask("Stretch remind at 5pm").reminders, [.atTimeOfDay(minute: 17 * 60)])
         XCTAssertEqual(parseQuickAddTask("Remind Sam about the bins").reminders, [], "not a reminder phrase")
         XCTAssertEqual(parseQuickAddTask("Bins remind at 25").reminders, [])
-        XCTAssertEqual(parseQuickAddTask("Bins remind day before", detectDates: false).reminders, [])
+        XCTAssertEqual(parseQuickAddTask("Bins remind day before", options: QuickAddOptions(detectDates: false)).reminders, [])
     }
 
     func testDayBeforeFiresAtTheChosenTimeOnThatDay() throws {
@@ -62,7 +62,7 @@ final class QuickAddReminderPhraseTests: XCTestCase {
         let thursday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 9)))
         XCTAssertEqual(
             ReminderText.dayBased(period: -15 * 3_600, anchor: "due_date", fires: thursday, calendar: calendar),
-            "1 day before due date at \(DueDates.timeLabel(thursday, calendar: calendar))"
+            "1 day before deadline at \(DueDates.timeLabel(thursday, calendar: calendar))"
         )
         XCTAssertNil(ReminderText.dayBased(period: -3_600, anchor: "due_date", fires: thursday, calendar: calendar))
         XCTAssertNil(ReminderText.dayBased(period: -86_400, anchor: "due_date", fires: thursday, calendar: calendar))

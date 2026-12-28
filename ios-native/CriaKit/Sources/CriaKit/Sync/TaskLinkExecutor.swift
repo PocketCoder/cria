@@ -9,8 +9,12 @@ public struct TaskLinkExecutor: OutboxExecutor {
 
     public func execute(_ op: OutboxRow, api: ApiClient, store: CriaStore) async throws {
         let payload = op.payloadObject
-        let adding = op.op == "create" || op.op == "add"
-        let removing = op.op == "delete" || op.op == "remove"
+        let adding: Bool
+        switch try op.operation() {
+        case .create, .add: adding = true
+        case .delete, .remove: adding = false
+        case .update, .upload: throw op.unsupported
+        }
         let taskLocalId = payload.string("task_local_id", "taskLocalId") ?? String(op.entityLocalId.split(separator: ":").first ?? "")
 
         guard let taskServerId = try store.pushTaskServerId(localId: taskLocalId) else {
@@ -18,8 +22,8 @@ public struct TaskLinkExecutor: OutboxExecutor {
             if try !store.pushRowExists(table: "tasks", localId: taskLocalId) { return }
             throw ApiError.blocked("\(op.entityType): task has no server id")
         }
-        switch op.entityType {
-        case "task_label":
+        switch OutboxEntity(rawValue: op.entityType) {
+        case .taskLabel:
             let labelLocalId = payload.string("label_local_id", "labelLocalId") ?? ""
             guard let labelServerId = try store.pushLabelServerId(localId: labelLocalId) else {
                 if try !store.pushRowExists(table: "labels", localId: labelLocalId) { return }
@@ -27,10 +31,10 @@ public struct TaskLinkExecutor: OutboxExecutor {
             }
             if adding {
                 try await api.addLabel(taskId: taskServerId, labelId: labelServerId)
-            } else if removing {
+            } else {
                 try await api.performIgnoring404(.delete, "/tasks/\(taskServerId)/labels/\(labelServerId)")
             }
-        case "task_assignee":
+        case .taskAssignee:
             // A quick-add `@name` has no id yet: look the user up now, when there is a connection. An unknown name, or
             // one that matches nobody exactly, is dropped rather than retried forever.
             var resolved = payload.int("user_server_id", "userServerId")
@@ -40,13 +44,13 @@ public struct TaskLinkExecutor: OutboxExecutor {
             guard let userId = resolved else { return }
             if adding {
                 try await api.addAssignee(taskId: taskServerId, userId: userId)
-            } else if removing {
+            } else {
                 try await api.performIgnoring404(.delete, "/tasks/\(taskServerId)/assignees/\(userId)")
             }
-        case "task_relation":
-            try await relation(op, payload, taskServerId, adding, removing, api, store)
+        case .taskRelation:
+            try await relation(op, taskServerId, adding, api, store)
         default:
-            return
+            throw op.unsupported
         }
     }
 
@@ -58,8 +62,8 @@ public struct TaskLinkExecutor: OutboxExecutor {
         return matches.first { $0.username.lowercased() == wanted }?.id
     }
 
-    private func relation(_ op: OutboxRow, _ payload: [String: Any], _ taskServerId: Int, _ adding: Bool, _ removing: Bool,
-                          _ api: ApiClient, _ store: CriaStore) async throws {
+    private func relation(_ op: OutboxRow, _ taskServerId: Int, _ adding: Bool, _ api: ApiClient, _ store: CriaStore) async throws {
+        let payload = op.payloadObject
         let kind = payload.string("kind") ?? ""
         // A remove may carry only the peer's server id (it had not synced when the row was mirrored).
         var otherServerId = payload.int("other_task_server_id", "otherTaskServerId")
@@ -77,7 +81,7 @@ public struct TaskLinkExecutor: OutboxExecutor {
                 "other_task_id": .number(Double(otherServerId)),
                 "relation_kind": .string(kind)
             ])
-        } else if removing {
+        } else {
             try await api.performIgnoring404(.delete, "/tasks/\(taskServerId)/relations/\(kind)/\(otherServerId)", body: JSONBody())
         }
     }

@@ -97,7 +97,7 @@ struct CriaCalendar: View {
                 .frame(maxWidth: .infinity, minHeight: 30)
                 .foregroundStyle(dayColour(selected: isSelected, today: isToday, inMonth: inMonth))
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isSelected ? Color(.primary) : Color.clear)
+                    RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(isSelected ? Color(.primary) : Color.clear)
                 )
                 .contentShape(Rectangle())
         }

@@ -41,11 +41,7 @@ extension CriaStore {
     /// Completing a repeating task (the server moves it to its next date) marks its done subtasks not done again, when
     /// that setting is on (`CriaRules.resetsSubtasksOnRepeat`), so the next round starts clean.
     static func resetSubtasksIfRepeating(_ connection: Database, task: TaskRecord, now: String) throws {
-        guard CriaRules.current.resetsSubtasksOnRepeat, task.repeatAfter > 0 || task.repeatMode != 0 else { return }
-        let children = try String.fetchAll(connection, sql: """
-            SELECT t.local_id FROM task_relations r JOIN tasks t ON t.local_id = r.other_task_local_id
-             WHERE r.task_local_id = ? AND r.relation_kind = 'subtask' AND t.done = 1 AND t.deleted = 0
-            """, arguments: [task.localId])
+        let children = try subtasksResetOnCompletion(connection, task: task).map(\.localId)
         guard !children.isEmpty else { return }
         let (assignments, changes) = TaskPatch(done: false).assignments(now: now)
         for child in children {
@@ -57,6 +53,15 @@ extension CriaStore {
             try connection.enqueue(.task, localId: child, operation: .update, payload: taskPayload(updated), at: now)
         }
         if !ProgressOverride.isManual(task.localId) { try refreshProgress(connection, parentLocalId: task.localId, now: now) }
+    }
+
+    /// The done subtasks that completing `task` would mark not done: none unless it repeats and the setting is on.
+    static func subtasksResetOnCompletion(_ connection: Database, task: TaskRecord) throws -> [TaskRecord] {
+        guard CriaRules.current.resetsSubtasksOnRepeat, task.repeatAfter > 0 || task.repeatMode != 0 else { return [] }
+        return try Row.fetchAll(connection, sql: """
+            SELECT \(qualifiedTaskColumns) FROM task_relations r JOIN tasks t ON t.local_id = r.other_task_local_id
+             WHERE r.task_local_id = ? AND r.relation_kind = 'subtask' AND t.done = 1 AND t.deleted = 0
+            """, arguments: [task.localId]).map(TaskRecord.init(row:))
     }
 
     /// Hands a task's progress back to its subtasks after the user had set it by hand.

@@ -53,6 +53,7 @@ struct RambleProposalRow: View {
                     .font(.system(size: 22))
                     .foregroundStyle(proposal.include ? Color(.primary) : Color(.mutedForeground))
                     .frame(minWidth: 28, minHeight: 28)
+                    .criaHitTarget(drawn: 28, keepsLayout: true)
             }
             .buttonStyle(.plain)
             .macPointer()
@@ -65,7 +66,7 @@ struct RambleProposalRow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     chips
                     if let notes = proposal.notes {
-                        Text(notes).font(Theme.caption).foregroundStyle(Color(.mutedForeground)).lineLimit(2)
+                        Text(notes).font(ReadingType.body).foregroundStyle(Color(.foreground).opacity(0.85)).lineLimit(2)
                     }
                     if let suggestion = proposal.suggestion {
                         Text("Suggested: \(suggestion)").font(Theme.caption).foregroundStyle(Color(.mutedForeground))
@@ -86,7 +87,8 @@ struct RambleProposalRow: View {
             HStack(spacing: 6) {
                 if let due = proposal.dueDate {
                     CriaChip(text: DueDates.label(due, now: Date(), display: dateDisplay),
-                             systemImage: repeats ? "repeat" : "calendar", tint: Color(.primary))
+                             systemImage: repeats ? "repeat" : "flag",
+                             tint: DueDates.isDeadlinePressing(due, now: Date()) ? Color(.destructive) : Color(.mutedForeground))
                 }
                 if let projectTitle {
                     CriaChip(text: projectTitle, systemImage: "folder", tint: Color(.mutedForeground))
@@ -95,7 +97,7 @@ struct RambleProposalRow: View {
                     CriaChip(text: title, systemImage: "tag", tint: Color(.info))
                 }
                 if proposal.priority > 0 {
-                    CriaChip(text: "P\(proposal.priority)", systemImage: "flag", tint: Color(.marigold700))
+                    CriaChip(text: "P\(proposal.priority)", systemImage: "exclamationmark.2", tint: Color(.warningText))
                 }
             }
         }

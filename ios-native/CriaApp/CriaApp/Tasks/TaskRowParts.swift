@@ -15,14 +15,14 @@ struct PanelRowHighlight: ViewModifier {
         #if os(macOS)
         // The macOS design's row: radius 10 (the row pads itself 8 by 12), selection tint and hover fill.
         content
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(fill))
+            .background(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(fill))
             .animation(.easeOut(duration: 0.12), value: fill)
             .onHover { hovering = $0 }
             .padding(.leading, inset)
         #else
         content
             .padding(.horizontal, 6)
-            .background(RoundedRectangle(cornerRadius: 6).fill(fill))
+            .background(RoundedRectangle(cornerRadius: Theme.controlRadius).fill(fill))
             .onHover { hovering = $0 }
         #endif
     }
@@ -128,8 +128,8 @@ struct MacSubtaskGroupBackground: View {
     let role: TaskGroupRole
 
     var body: some View {
-        let top: CGFloat = role == .head ? 10 : 0
-        let bottom: CGFloat = role == .end ? 10 : 0
+        let top: CGFloat = role == .head ? Theme.controlRadius : 0
+        let bottom: CGFloat = role == .end ? Theme.controlRadius : 0
         UnevenRoundedRectangle(
             topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top,
             style: .continuous

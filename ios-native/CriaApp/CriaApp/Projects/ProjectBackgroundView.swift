@@ -1,9 +1,6 @@
 import CriaKit
 import PhotosUI
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// A project's background: upload a photo, pick one from Unsplash (when the server offers it) or remove it. Online
 /// only, with no outbox: each change is sent at once, with a spinner while it runs and the error if it fails. Ported
@@ -157,7 +154,7 @@ struct ProjectBackgroundView: View {
         }
         services.backgrounds.replace(serverId: serverId, with: nil)
         ProjectBackgroundLoader.forget(serverId)
-        withAnimation { current = nil }
+        withMotion { current = nil }
         NotificationCenter.default.post(name: .criaProjectBackgroundChanged, object: serverId)
     }
 
@@ -189,22 +186,6 @@ private enum BackgroundImage {
 
     @MainActor
     static func jpeg(from data: Data) -> Data? {
-        #if os(macOS)
-        return JPEGReencoder.jpeg(from: data, maxSide: maxSide, quality: quality)
-        #else
-        guard let image = PlatformImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
-        let factor = min(1, maxSide / max(image.size.width, image.size.height))
-        let size = CGSize(width: max(1, (image.size.width * factor).rounded()), height: max(1, (image.size.height * factor).rounded()))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let rendered = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            // JPEG has no alpha: a transparent PNG would otherwise come out black.
-            UIColor.white.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }
-        return rendered.jpegData(compressionQuality: quality)
-        #endif
+        JPEGReencoder.jpeg(from: data, maxSide: maxSide, quality: quality)
     }
 }

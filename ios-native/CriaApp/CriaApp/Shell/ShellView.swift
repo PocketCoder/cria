@@ -10,10 +10,14 @@ struct ShellView: View {
     @State private var navigation = NavigationModel()
     @State private var addRequest: QuickAddRequest?
     @State private var showingPalette = false
+    /// Ramble, photo or Settings, opened from the iPad command palette.
+    @State private var paletteSheet: PaletteSheet?
     @State private var conflictPrompt = ConflictPrompt()
     @State private var undoCenter = UndoCenter()
     @State private var inbox = NotificationInbox()
     @State private var firstSync = FirstSyncGate()
+    /// Design system v2: the task open as a card in its list.
+    @State private var inlineTask = InlineTaskState()
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no account, so no notifications to poll.
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
@@ -42,11 +46,12 @@ struct ShellView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 SyncBanner(services: services, conflicts: conflictPrompt)
             }
-            .overlay(alignment: .bottom) { UndoToast(center: undoCenter) }
             .environment(navigation)
             .environment(undoCenter)
             .environment(inbox)
             .environment(firstSync)
+            .environment(\.inlineTaskState, inlineTask)
+            .onChange(of: navigation.state.selected) { inlineTask.id = nil }
             .tint(Color(.primary))
             .onChange(of: pendingURL) { _, _ in openPendingURL() }
             .task {
@@ -55,6 +60,11 @@ struct ShellView: View {
                 openPendingURL()
             }
             .task { await counts.run() }
+            // The timer lives on the server: re-read each minute while the app is in front.
+            .task(id: scenePhase) {
+                if scenePhase == .active { await TimeTracker.shared.run(services) }
+            }
+            .modifier(TimerFailureAlert())
             .task { await firstSync.run(services) }
             .onChange(of: custom.barTabs) { _, tabs in
                 if !tabs.contains(navigation.state.selected) { navigation.state.selected = custom.launchTab }
@@ -68,13 +78,21 @@ struct ShellView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .criaPendingUndo)) { _ in undoCenter.pickUpPending() }
             .modifier(IPadShortcuts(
+                tabs: custom.barTabs.filter { $0 != .search },
                 onPalette: { showingPalette = true }, onNewTask: { addRequest = QuickAddRequest(title: "") }, onGo: jump
             ))
             .sheet(isPresented: $showingPalette) {
-                IOSCommandPalette(services: services, onChoose: choose)
+                IOSCommandPalette(services: services, onChoose: choose, undoMessage: undoCenter.nextMessage)
             }
             .sheet(item: $addRequest) { request in
                 QuickAddSheet(services: services, contextProjectId: nil, initialLine: request.title)
+            }
+            .sheet(item: $paletteSheet) { sheet in
+                switch sheet {
+                case .ramble: RambleSheet(services: services)
+                case .photo: ShoppingPhotoSheet(services: services)
+                case .settings: SettingsView(services: services, onSignOut: onSignOut)
+                }
             }
             .sheet(
                 isPresented: $conflictPrompt.isPresented,
@@ -97,7 +115,10 @@ struct ShellView: View {
                     stack(.search)
                 }
             }
+            // iPad: the tabs can open as a sidebar. An iPhone keeps its tab bar.
+            .tabViewStyle(.sidebarAdaptable)
             .modifier(KeepTabBarVisible())
+            .modifier(TimerAccessory(services: services) { navigation.state.push(.task($0)) })
         } else {
             TabView(selection: navigation.selection) {
                 ForEach(shown + [.search], id: \.self) { tab in
@@ -138,6 +159,8 @@ struct ShellView: View {
             navigation.state.setPath([], for: tab)
         case .quickAdd(let title):
             addRequest = QuickAddRequest(title: title ?? "")
+        case .stopTimer:
+            Task { await TimeTracker.shared.stop(services) }
         }
     }
 
@@ -165,6 +188,10 @@ struct ShellView: View {
         case .savedFilter(let serverId): navigation.state.open(.savedFilter(serverId), on: .browse)
         case .task(let localId): navigation.state.push(.task(localId))
         case .newTask: addRequest = QuickAddRequest(title: "")
+        case .undo: undoCenter.undo()
+        case .ramble: paletteSheet = .ramble
+        case .photo: paletteSheet = .photo
+        case .settings: paletteSheet = .settings
         }
     }
 
@@ -175,6 +202,19 @@ struct ShellView: View {
                     RouteDestination(route: route, services: services)
                 }
         }
+        // Inside the tab, so its safe area (the tab bar and its accessory) is below the toast. Only the tab in front
+        // shows it, or each loaded tab would play its haptic.
+        .overlay(alignment: .bottom) {
+            if navigation.state.selected == tab { UndoToast(center: undoCenter) }
+        }
+        // The running timer, always in view just above the tab bar.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !TimerAccessory.isSupported {
+                RunningTimerBar(services: services) { navigation.state.push(.task($0), on: tab) }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
+            }
+        }
     }
 }
 
@@ -183,6 +223,28 @@ private struct KeepTabBarVisible: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             content.tabBarMinimizeBehavior(.never)
+        } else {
+            content
+        }
+    }
+}
+
+/// iOS 26.1: the running timer in the tab bar's own glass accessory. It needs `isEnabled`, which iOS 26.0 lacks: an
+/// accessory with nothing in it would leave an empty capsule there, so 26.0 and earlier keep the card.
+private struct TimerAccessory: ViewModifier {
+    let services: AppServices
+    let onOpen: (String) -> Void
+
+    static var isSupported: Bool {
+        if #available(iOS 26.1, *) { return true }
+        return false
+    }
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: TimeTracker.shared.running != nil) {
+                RunningTimerBar(services: services, drawsCard: false, onOpen: onOpen)
+            }
         } else {
             content
         }
@@ -221,31 +283,6 @@ struct TabRoot: View {
             InboxScreen(services: services)
         case .favorites:
             TaskListView(services: services, source: .favorites, title: "Favourites")
-        }
-    }
-}
-
-/// Screens pushed from a tab. 
-struct RouteDestination: View {
-    let route: Route
-    let services: AppServices
-
-    var body: some View {
-        switch route {
-        case .project(let localId):
-            let title = (try? services.store.project(localId: localId))?.title ?? "Project"
-            ProjectScreen(services: services, projectLocalId: localId, title: title)
-        case .favorites:
-            TaskListView(services: services, source: .favorites, title: "Favourites")
-        case .label(let localId):
-            let title = (try? services.store.labels())?.first { $0.localId == localId }?.title ?? "Label"
-            TaskListView(services: services, source: .label(localId), title: title)
-        case .task(let localId):
-            TaskDetailView(services: services, taskLocalId: localId)
-        case .inbox:
-            InboxScreen(services: services)
-        case .savedFilter(let serverId):
-            SavedFilterScreen(services: services, serverId: serverId)
         }
     }
 }

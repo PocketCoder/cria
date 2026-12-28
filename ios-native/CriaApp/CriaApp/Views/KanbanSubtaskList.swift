@@ -4,13 +4,13 @@ import SwiftUI
 /// The subtasks that sit in the same column as their parent, drawn inside the parent's card: a "2/3 subtasks"
 /// disclosure that opens into small rows. Each row has a completion ring and opens the task on tap.
 struct KanbanSubtaskList: View {
-    let services: AppServices
     let subtasks: [KanbanSubtaskRow]
     @Binding var isExpanded: Bool
     /// The "2/3 subtasks" disclosure. Off on the Mac, whose card opens the list from its own subtask count.
     var showsHeader = true
+    /// Ticks or unticks a subtask; false when the change was refused. The card shows why.
+    let onToggle: (TaskRecord) -> Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(UndoCenter.self) private var undo: UndoCenter?
     /// The Mac's detail column opens tasks through this; without it (iOS) the row pushes the task route.
     @Environment(\.taskOpener) private var openTask
 
@@ -41,7 +41,7 @@ struct KanbanSubtaskList: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     .accessibilityHidden(true)
                 Text("\(doneCount)/\(subtasks.count) subtasks")
@@ -50,7 +50,7 @@ struct KanbanSubtaskList: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Color(.mutedForeground))
-            .frame(minHeight: 36)
+            .frame(minHeight: max(36, Theme.touchTarget))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -64,7 +64,7 @@ struct KanbanSubtaskList: View {
         let task = row.task
         return HStack(spacing: 0) {
             PriorityCheck(priority: task.priority, isDone: task.done, size: 16) {
-                _ = try? undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+                onToggle(task)
             }
             openLink(task.localId) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -132,11 +132,11 @@ struct KanbanSubtaskPointerList: View {
                             .lineLimit(1)
                         Spacer(minLength: 4)
                         Text(pointer.column ?? "Elsewhere")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(MacTheme.label2)
                             .padding(.horizontal, 6)
                             .frame(height: 16)
-                            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1)))
+                            .overlay(Capsule().strokeBorder(Color(.border)))
                         Image(systemName: "arrow.right").font(.system(size: 9)).foregroundStyle(MacTheme.label3)
                     }
                     .frame(minHeight: 24)
@@ -150,7 +150,7 @@ struct KanbanSubtaskPointerList: View {
             }
         }
         .padding(.top, 4)
-        .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5) }
+        .overlay(alignment: .top) { Rectangle().fill(Color(.border)).frame(height: 0.5) }
         // Under the title's text edge, not the card's: ring inset, the 16pt ring and the gap.
         .padding(.leading, Theme.cardRingInset + 16 + Theme.checkGap)
         .padding(.trailing, 10)

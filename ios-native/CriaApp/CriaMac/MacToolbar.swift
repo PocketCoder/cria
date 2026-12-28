@@ -11,6 +11,9 @@ struct MacToolbar: ToolbarContent {
     let services: AppServices
 
     var body: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            MacTimerPill(services: services) { actions.openTaskId = $0 }
+        }
         ToolbarItem(placement: .primaryAction) { NotificationBell(services: services) }
         ToolbarItem(placement: .primaryAction) {
             Button { actions.newTask() } label: {

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "skills": {
+    "clean-code": {
+      "source": "registry:antigravity/clean-code",
+      "commit_sha": "6e69f00a01898251c83e7b024444d82d70cc3b2c",
+      "digest": "sha256:a9ba48803c34ed42072ddf73d3be36806cedfd8f4767105524e70c3a2e9f7c01",
+      "agents": [
+        "claude-code"
+      ],
+      "mode": {
+        "claude-code": "copy"
+      }
+    },
+    "ios-marketing-capture": {
+      "source": "registry:parthjadhav/ios-marketing-capture",
+      "commit_sha": "07851b9df3a81b9f431efd0df514454f2531556b",
+      "digest": "sha256:e71332afdd837a80eaf06a718f0ff176bdb99a38df20caa3055e0d415589ead4",
+      "agents": [
+        "claude-code"
+      ],
+      "mode": {
+        "claude-code": "symlink"
+      }
+    }
+  }
+}

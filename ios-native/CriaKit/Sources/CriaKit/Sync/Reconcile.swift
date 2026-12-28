@@ -12,14 +12,16 @@ extension Puller {
         try store.healOrphanedSyncFlags()
         // Projects first, so the tasks below find theirs (and a project revived above is filled in again).
         try await pullProjects()
-        let raws = try await api.fetchAllPages("/tasks")
+        let (raws, unreadKnown) = try await fetchTaskList()
         let truncated = raws.count >= defaultPerPage * maxPages
         // The delta pull only sees tasks whose `updated` moved, and label, assignee, position and unarchive changes
         // do not move it. This list is fetched anyway, so store it: every task is brought up to date here.
-        try await storeTaskPages(raws, stamp: !truncated, clearMissingRelations: true, holdForSkipped: false)
+        try await storeTaskPages(
+            raws, TaskPageOptions(movesWatermark: !truncated, isFullList: true, unreadKnown: unreadKnown)
+        )
         // `/tasks` leaves archived projects out, so their tasks come from each project's own view listing.
-        let archivedIds = await pullArchivedProjectTasks()
-        await refreshViewsAndBuckets()
+        let archivedIds = try await pullArchivedProjectTasks()
+        try await refreshViewsAndBuckets()
         if !truncated {
             try store.removeTasksMissingOnServer(serverIds: Self.ids(in: raws).union(archivedIds), fetchedSince: started)
         }
@@ -37,15 +39,16 @@ extension Puller {
     @discardableResult
     public func reconcileTaskDeletions() async throws -> Bool {
         let started = isoNow()
-        let raws = try await api.fetchAllPages("/tasks")
+        // Also how unread dots arrive for tasks nobody edited: a comment does not move a task's `updated`.
+        let (raws, unreadKnown) = try await fetchTaskList()
         guard raws.count < defaultPerPage * maxPages else {
-            try await storeTaskPages(raws, stamp: false)
+            try await storeTaskPages(raws, TaskPageOptions(unreadKnown: unreadKnown))
             store.bus.notify(.tasks)
             return false
         }
         // A full list carries every task's relations, so one the server dropped is dropped here too. A task skipped
         // for a missing project does not hold the watermark: this list fetches it again on the next run.
-        try await storeTaskPages(raws, stamp: true, clearMissingRelations: true, holdForSkipped: false)
+        try await storeTaskPages(raws, TaskPageOptions(movesWatermark: true, isFullList: true, unreadKnown: unreadKnown))
         // Archived projects' tasks are not in this list; the removal leaves archived projects alone.
         try store.removeTasksMissingOnServer(serverIds: Self.ids(in: raws), fetchedSince: started)
         store.bus.notify(.tasks)
@@ -56,33 +59,36 @@ extension Puller {
     /// server no longer has (rows with an op queued or dead-lettered are spared). A project that fails is skipped.
     /// Comments are not repaired here: no list endpoint carries them, so it would take a request per task. They are
     /// refreshed when a task is opened and by the task's own expand on push.
-    private func refreshViewsAndBuckets() async {
-        for project in (try? store.syncedProjects()) ?? [] where project.serverId > 0 {
-            _ = try? await pullViewsAndBuckets(projectLocalId: project.localId)
+    private func refreshViewsAndBuckets() async throws {
+        for project in try store.syncedProjects() where project.serverId > 0 {
+            await attempt(.projectViews) { try await pullViewsAndBuckets(projectLocalId: project.localId) }
         }
     }
 
     /// Stores the tasks of every locally known archived project and returns their server ids. One views request (only
     /// when no usable view is stored yet) and the task pages per archived project. A project that fails is skipped:
     /// its tasks are kept anyway, because the removal below never touches archived projects.
-    private func pullArchivedProjectTasks() async -> Set<Int> {
+    private func pullArchivedProjectTasks() async throws -> Set<Int> {
         var ids = Set<Int>()
-        for project in (try? store.archivedProjects()) ?? [] {
-            do {
-                var view = try store.unfilteredTaskView(projectLocalId: project.localId)
-                if view == nil {
-                    _ = try await pullViews(projectServerId: project.serverId, projectLocalId: project.localId)
-                    view = try store.unfilteredTaskView(projectLocalId: project.localId)
-                }
-                guard let view else { continue }
-                let raws = try await api.fetchAllPages("/projects/\(project.serverId)/views/\(view)/tasks")
-                try await storeTaskPages(raws, stamp: false)
-                ids.formUnion(Self.ids(in: raws))
-            } catch {
-                continue
+        for project in try store.archivedProjects() {
+            let found = await attempt(.archivedProject) {
+                try await pullArchivedTasks(projectServerId: project.serverId, projectLocalId: project.localId)
             }
+            ids.formUnion(found ?? [])
         }
         return ids
+    }
+
+    private func pullArchivedTasks(projectServerId: Int, projectLocalId: String) async throws -> Set<Int> {
+        var view = try store.unfilteredTaskView(projectLocalId: projectLocalId)
+        if view == nil {
+            _ = try await pullViews(projectServerId: projectServerId, projectLocalId: projectLocalId)
+            view = try store.unfilteredTaskView(projectLocalId: projectLocalId)
+        }
+        guard let view else { return [] }
+        let raws = try await api.fetchAllPages("/projects/\(projectServerId)/views/\(view)/tasks")
+        try await storeTaskPages(raws)
+        return Self.ids(in: raws)
     }
 
     static func ids(in raws: [Data]) -> Set<Int> {
@@ -142,20 +148,57 @@ extension CriaStore {
     /// the list, and removing them would lose them here until they were next edited.
     func removeTasksMissingOnServer(serverIds: Set<Int>, fetchedSince: String? = nil) throws {
         try database.writer.write { connection in
-            let rows = try Row.fetchAll(connection, sql: """
-                SELECT local_id, server_id, dirty, synced_at,
-                       EXISTS(SELECT 1 FROM outbox WHERE entity_type = 'task' AND entity_local_id = tasks.local_id) AS queued
-                  FROM tasks WHERE server_id IS NOT NULL
-                   AND project_local_id NOT IN (SELECT local_id FROM projects WHERE is_archived = 1)
-                """)
-            for row in rows {
-                let serverId: Int = row["server_id"]
-                let dirty: Bool = row["dirty"]
-                let queued: Bool = row["queued"]
-                let syncedAt: String? = row["synced_at"]
-                if serverIds.contains(serverId) || dirty || queued || CriaStore.touched(syncedAt, since: fetchedSince) { continue }
-                try CriaStore.deleteTaskCascade(connection, localId: row["local_id"])
+            let gone = try CriaStore.rowsMissingOnServer(
+                connection, .task, serverIds: serverIds, fetchedSince: fetchedSince,
+                condition: "project_local_id NOT IN (SELECT local_id FROM projects WHERE is_archived = 1)"
+            )
+            for localId in gone { try CriaStore.deleteTaskCascade(connection, localId: localId) }
+        }
+    }
+
+    func removeProjectsMissingOnServer(serverIds: Set<Int>, fetchedSince: String? = nil) throws {
+        try database.writer.write { connection in
+            let gone = try CriaStore.rowsMissingOnServer(connection, .project, serverIds: serverIds, fetchedSince: fetchedSince)
+            for localId in gone {
+                let children = try String.fetchAll(
+                    connection, sql: "SELECT local_id FROM tasks WHERE project_local_id = ? AND dirty = 0", arguments: [localId]
+                )
+                for child in children { try CriaStore.deleteTaskCascade(connection, localId: child) }
+                // Deleting the project would take its unsynced tasks with it (ON DELETE CASCADE). Keep it while any are
+                // left: their push fails visibly in the Outbox screen, and the user can move or delete them.
+                let unsynced = try Bool.fetchOne(
+                    connection, sql: "SELECT EXISTS(SELECT 1 FROM tasks WHERE project_local_id = ?)", arguments: [localId]
+                ) ?? false
+                if unsynced { continue }
+                try connection.execute(sql: "DELETE FROM projects WHERE local_id = ?", arguments: [localId])
             }
+        }
+    }
+
+    /// Labels the server no longer lists, with their task links.
+    func removeLabelsMissingOnServer(serverIds: Set<Int>, fetchedSince: String? = nil) throws {
+        try database.writer.write { connection in
+            let gone = try CriaStore.rowsMissingOnServer(connection, .label, serverIds: serverIds, fetchedSince: fetchedSince)
+            for localId in gone {
+                try connection.execute(sql: "DELETE FROM task_labels WHERE label_local_id = ?", arguments: [localId])
+                try connection.execute(sql: "DELETE FROM labels WHERE local_id = ?", arguments: [localId])
+            }
+        }
+    }
+
+    /// Local ids of synced rows the server's list no longer has. Never a dirty or queued row, nor one written after the
+    /// list was fetched. `entity` is a task, project or label: the entities whose table is their name in the plural.
+    private static func rowsMissingOnServer(
+        _ connection: Database, _ entity: OutboxEntity, serverIds: Set<Int>, fetchedSince: String?, condition: String = "1"
+    ) throws -> [String] {
+        let table = "\(entity.rawValue)s"
+        let rows = try Row.fetchAll(connection, sql: """
+            SELECT local_id, server_id, synced_at FROM \(table)
+             WHERE server_id IS NOT NULL AND dirty = 0 AND \(condition)
+               AND NOT EXISTS (SELECT 1 FROM outbox WHERE entity_type = ? AND entity_local_id = \(table).local_id)
+            """, arguments: [entity.rawValue])
+        return rows.compactMap { row in
+            serverIds.contains(row["server_id"]) || touched(row["synced_at"], since: fetchedSince) ? nil : row["local_id"]
         }
     }
 
@@ -164,54 +207,5 @@ extension CriaStore {
     static func touched(_ syncedAt: String?, since: String?) -> Bool {
         guard let since, let syncedAt else { return false }
         return syncedAt > since
-    }
-
-    func removeProjectsMissingOnServer(serverIds: Set<Int>, fetchedSince: String? = nil) throws {
-        try database.writer.write { connection in
-            let rows = try Row.fetchAll(connection, sql: """
-                SELECT local_id, server_id, dirty, synced_at,
-                       EXISTS(SELECT 1 FROM outbox WHERE entity_type = 'project' AND entity_local_id = projects.local_id) AS queued
-                  FROM projects WHERE server_id IS NOT NULL
-                """)
-            for row in rows {
-                let serverId: Int = row["server_id"]
-                let dirty: Bool = row["dirty"]
-                let queued: Bool = row["queued"]
-                let syncedAt: String? = row["synced_at"]
-                if serverIds.contains(serverId) || dirty || queued || CriaStore.touched(syncedAt, since: fetchedSince) { continue }
-                let localId: String = row["local_id"]
-                let children = try String.fetchAll(
-                    connection, sql: "SELECT local_id FROM tasks WHERE project_local_id = ? AND dirty = 0", arguments: [localId]
-                )
-                for child in children {
-                    try CriaStore.deleteTaskCascade(connection, localId: child)
-                }
-                try CriaStore.deleteCommentsOfProject(connection, projectLocalId: localId)
-                try connection.execute(sql: "DELETE FROM projects WHERE local_id = ?", arguments: [localId])
-            }
-        }
-    }
-}
-
-extension CriaStore {
-    /// Labels the server no longer lists, with their task links. Never a dirty or queued label.
-    func removeLabelsMissingOnServer(serverIds: Set<Int>, fetchedSince: String? = nil) throws {
-        try database.writer.write { connection in
-            let rows = try Row.fetchAll(connection, sql: """
-                SELECT local_id, server_id, dirty, synced_at,
-                       EXISTS(SELECT 1 FROM outbox WHERE entity_type = 'label' AND entity_local_id = labels.local_id) AS queued
-                  FROM labels WHERE server_id IS NOT NULL
-                """)
-            for row in rows {
-                let serverId: Int = row["server_id"]
-                let dirty: Bool = row["dirty"]
-                let queued: Bool = row["queued"]
-                let syncedAt: String? = row["synced_at"]
-                if serverIds.contains(serverId) || dirty || queued || CriaStore.touched(syncedAt, since: fetchedSince) { continue }
-                let localId: String = row["local_id"]
-                try connection.execute(sql: "DELETE FROM task_labels WHERE label_local_id = ?", arguments: [localId])
-                try connection.execute(sql: "DELETE FROM labels WHERE local_id = ?", arguments: [localId])
-            }
-        }
     }
 }

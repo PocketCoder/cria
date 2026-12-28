@@ -86,8 +86,7 @@ struct TaskListView: View {
                     }
                     #else
                     if !section.label.isEmpty {
-                        Text(section.label).font(Theme.headline).textCase(nil).foregroundStyle(Color(.foreground))
-                            .accessibilityAddTraits(.isHeader)
+                        CriaSectionHeading(section.label)
                     }
                     #endif
                 }
@@ -99,6 +98,7 @@ struct TaskListView: View {
                         onReset: { display.update { $0.filters = DisplayFilters() } },
                         onShowCompleted: { display.update { $0.showCompleted = true } }
                     )
+                    .criaTaskListRow()
                 }
             }
         }
@@ -111,7 +111,7 @@ struct TaskListView: View {
         .environment(\.recentlyCompleted, recent)
         #endif
         .publishesTaskOrder(shown.flatMap { TaskListNesting.rows($0.items, children: live.value.children, collapsed: collapsed).map(\.id) })
-        .criaSurface()
+        .criaTaskList()
         .overlay {
             if live.value.loaded && live.value.items.isEmpty {
                 if let firstSync, !firstSync.isReady {
@@ -146,11 +146,7 @@ struct TaskListView: View {
         .displayOptions(display, services: services)
         .taskSelection(selection, services: services)
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(message: $failure)
         .task { await live.run() }
     }
 
@@ -176,6 +172,7 @@ struct TaskListView: View {
     private var emptyMessage: String {
         switch source {
         case .favorites: return "Star a task to see it here."
+        case .unread: return "Tasks with comments you have not read show here."
         case .label: return "No tasks carry this label."
         case .project: return "Nothing here yet."
         }

@@ -5,8 +5,8 @@ import UserNotifications
 /// Hands upcoming reminders to the OS so they fire with the app closed. Reconciles against the pending list on every
 /// task change, so edits, completions and server pulls are all picked up. Triggers run one pass at a time, each
 /// reading the reminders afresh, so two passes cannot interleave and re-add a reminder another pass removed.
-/// Permission is asked for only when there is a reminder to schedule (and the Notifications master switch in
-/// Settings is on; turning it off clears every pending reminder).
+/// It never asks for permission (see `NotificationPermission`): without it nothing is scheduled, and a grant triggers
+/// another pass. Turning the Notifications master switch off in Settings clears every pending reminder.
 enum ReminderScheduler {
     static func run(store: CriaStore) async {
         // Newest-one buffering: a burst of triggers during a pass collapses into one more pass.
@@ -42,7 +42,7 @@ enum ReminderScheduler {
         // Snoozed copies (see `ReminderActions`) are not part of the plan, but the master switch still clears them.
         let snoozed = enabled ? [] : pending.filter { $0.hasPrefix(ReminderActions.snoozePrefix) }
         center.removePendingNotificationRequests(withIdentifiers: change.removeIdentifiers + snoozed + outdated)
-        guard !change.add.isEmpty, await isAuthorised(center) else { return }
+        guard !change.add.isEmpty, await NotificationPermission.status().allowsDelivery else { return }
         let owners = taskOwners(upcoming)
         for item in change.add {
             if Task.isCancelled { return }
@@ -55,25 +55,6 @@ enum ReminderScheduler {
             let parts = Calendar.cria.dateComponents([.year, .month, .day, .hour, .minute, .second], from: item.fireDate)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: item.identifier, content: content, trigger: trigger))
-        }
-    }
-
-    /// Asks the first time there is something to schedule; afterwards the answer stands.
-    private static func isAuthorised(_ center: UNUserNotificationCenter) async -> Bool {
-        switch await center.notificationSettings().authorizationStatus {
-        case .authorized, .provisional:
-            return true
-        #if os(iOS)
-        case .ephemeral:
-            return true
-        #endif
-        case .notDetermined:
-            let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-            // The summary notifications wait for permission too; let them recount now it is known.
-            if granted { NotificationCenter.default.post(name: .criaRefreshSchedules, object: nil) }
-            return granted
-        default:
-            return false
         }
     }
 

@@ -4,7 +4,10 @@ import SwiftUI
 struct BrowseData: Equatable, Sendable {
     var projects: [ProjectRecord] = []
     var openCounts: [String: Int] = [:]
+    /// Each project's share of tasks done, for the progress pie in its dot.
+    var progress: [String: Double] = [:]
     var favouriteCount = 0
+    var unreadCount = 0
     var savedFilters: [SavedFilterRecord] = []
     var labels: [LabelRecord] = []
     var labelCounts: [String: Int] = [:]
@@ -45,7 +48,9 @@ struct BrowseView: View {
                 BrowseData(
                     projects: ProjectTree.visible(try reading.projects()),
                     openCounts: try reading.openTaskCounts(),
+                    progress: try reading.taskCountsByProject().compactMapValues(\.fractionDone),
                     favouriteCount: try reading.favouriteTaskCount(),
+                    unreadCount: try reading.unreadTaskCount(),
                     savedFilters: try reading.savedFilters(),
                     labels: try reading.labels(),
                     labelCounts: try reading.openTaskCountsByLabel()
@@ -85,6 +90,13 @@ struct BrowseView: View {
                     Label { Text("Favourites") } icon: { Image(systemName: "star.fill").foregroundStyle(Color(.marigold500)) }
                         .badge(live.value.favouriteCount)
                 }
+                // Link shares have no unread state.
+                if !isLinkShare {
+                    NavigationLink(value: Route.unread) {
+                        Label { Text("Unread") } icon: { Image(systemName: "circle.fill").foregroundStyle(Color(.primary)) }
+                            .badge(live.value.unreadCount)
+                    }
+                }
             }
             filtersSection
             projectsSection
@@ -111,11 +123,7 @@ struct BrowseView: View {
         .task { await aiStatus.refresh() }
         .sensoryFeedback(.warning, trigger: deletions)
         .errorHaptic(failure)
-        .alert(failureTitle, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(failureTitle, message: $failure)
         .sheet(isPresented: $showRamble) { RambleSheet(services: services) }
         .sheet(isPresented: $showPhoto) { ShoppingPhotoSheet(services: services) }
         .sheet(item: $sharing) { target in
@@ -128,7 +136,7 @@ struct BrowseView: View {
             if let duplicatingTitle {
                 ProgressView("Duplicating \(duplicatingTitle)…")
                     .padding(20)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             }
         }
         .sheet(item: $editor) { target in
@@ -204,6 +212,7 @@ extension BrowseView {
                 ProjectRowView(
                     row: row,
                     openCount: live.value.openCounts[row.project.localId] ?? 0,
+                    progress: live.value.progress[row.project.localId],
                     onToggle: { toggle(row.project.localId) }
                 )
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {

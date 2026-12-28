@@ -1,10 +1,11 @@
 import CriaKit
 import SwiftUI
 
-/// A date row: calendar icon, then the date and time as separate pills (a compact picker draws each). "Add" until a
+/// A date row: its icon (a flag for a Deadline), then the date and time as separate pills (a compact picker draws each). "Add" until a
 /// date is set; the trailing menu then removes the time or the whole date (`onChange("")` clears it).
 struct DateFieldRow: View {
     let title: String
+    var systemImage = "flag"
     let iso: String?
     let onChange: (String) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -14,7 +15,7 @@ struct DateFieldRow: View {
         let stacked = typeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            Label(title, systemImage: "calendar")
+            Label(title, systemImage: systemImage)
             if !stacked { Spacer(minLength: 8) }
             HStack(spacing: 8) { controls }
         }
@@ -151,11 +152,7 @@ struct LabelPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .errorHaptic(failure)
-            .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert(message: $failure)
         }
         .presentationDetents([.medium, .large])
     }

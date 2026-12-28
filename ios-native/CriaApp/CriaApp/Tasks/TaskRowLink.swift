@@ -17,14 +17,20 @@ struct TaskRowLink: View {
     /// Nil on screens that do not offer multi-select (Search).
     @Environment(TaskSelection.self) private var selection: TaskSelection?
     @Environment(\.preferences) private var preferences
-    /// Set by the Mac shell: a tap selects the task for the detail column instead of pushing it.
+    /// Set by the Mac shell: opens the task in the floating inspector (All details) instead of pushing it.
     @Environment(\.taskOpener) private var openTask
+    /// Design system v2: a tap opens the row in place as a card. Nil inside a sheet, where the row opens as before.
+    @Environment(\.inlineTaskState) private var inline
     @State private var failure: String?
+    /// Add subtask, from the press-and-hold menu.
+    @State private var quickRequest: TaskQuickRequest?
     @State private var scheduling = false
     /// Counts completions made from a swipe or the menu; the ring plays its own haptic for a tap.
     @State private var completions = 0
     /// Ticked and waiting to be saved, so the tick, strikethrough and fade show before the row leaves the list.
     @State private var completing = false
+    /// The save waiting for the tick to be seen; nil once it is written or taken back.
+    @State private var pendingSave: Task<Void, Never>?
     /// Double-click (or Rename in the menu) on the Mac: the title is a field until Return, Esc or a click elsewhere.
     @State private var renaming = false
     @State private var draftTitle = ""
@@ -45,23 +51,20 @@ struct TaskRowLink: View {
     var body: some View {
         Group {
             if let selection, selection.isActive {
-                selectableRow(selection)
+                TaskSelectableRow(item: item, showProject: showProject, tree: tree, selection: selection)
             } else {
                 openableRow
             }
         }
         .sensoryFeedback(.success, trigger: completions)
+        .criaTaskListRow()
         #if os(macOS)
         // Undo (the toast or ⌘Z) reopened a task this screen kept struck through: let the row show it open again.
         .onChange(of: item.task.done) { _, done in
             if !done { recent?.forget(item.task.localId) }
         }
-        #endif
-        #if os(macOS)
         // A run of subtasks sits in one soft rounded box under its parent, in place of guide lines.
         .background { if tree.groupRole != .none { MacSubtaskGroupBackground(role: tree.groupRole) } }
-        #endif
-        #if os(macOS)
         // One look in every list (Today, Inbox, projects, labels, search): no separators, which the Mac draws from the
         // title rather than the ring, and the same insets, with room for the open and hover washes.
         .listRowSeparator(.hidden)
@@ -69,30 +72,9 @@ struct TaskRowLink: View {
             top: 1, leading: 10, bottom: tree.groupRole == .end ? TaskGroupRole.endGap : 1, trailing: 10
         ))
         #endif
+        .modifier(SaveBeforeLeaving(save: commitCompletion))
         .errorHaptic(failure)
-        .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
-    }
-
-    private func selectableRow(_ selection: TaskSelection) -> some View {
-        let picked = selection.contains(item.task.localId)
-        return Button { selection.toggle(item.task.localId) } label: {
-            HStack(spacing: 10) {
-                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(picked ? Color(.primary) : Color(.mutedForeground))
-                    .accessibilityHidden(true)
-                TaskRowView(item: item, showProject: showProject, tree: tree) {}
-                    .allowsHitTesting(false)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .macPointer()
-        .accessibilityAddTraits(picked ? .isSelected : [])
+        .failureAlert(message: $failure)
     }
 
     private var openableRow: some View {
@@ -102,10 +84,11 @@ struct TaskRowLink: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: swipes.swipeLeft != .delete) { swipeButton(swipes.swipeLeft) }
         .sheet(isPresented: $scheduling) {
             DateSheet(
-                title: "Date", iso: item.task.dueDate,
+                title: "Deadline", iso: item.task.dueDate,
                 repeatValue: RepeatValue(after: item.task.repeatAfter, mode: item.task.repeatMode)
             ) { iso, chosen in schedule(iso, repeatValue: chosen) }
         }
+        .modifier(TaskQuickPrompts(services: services, target: TaskQuickTarget(item.task), request: $quickRequest))
         .contextMenu { menuItems } preview: {
             TaskRowView(item: item, showProject: true) {}
                 .padding()
@@ -114,7 +97,7 @@ struct TaskRowLink: View {
         }
         .accessibilityActions {
             // Swipe actions reach VoiceOver on their own; these are the context-menu-only ones.
-            Button("Due tomorrow") { dueTomorrow() }
+            Button("Deadline tomorrow") { dueTomorrow() }
             ForEach(DeferPreset.allCases, id: \.self) { preset in
                 Button("Defer: \(preset.title)") { deferTask(preset) }
             }
@@ -137,7 +120,18 @@ struct TaskRowLink: View {
     }
 
     @ViewBuilder private var rowLink: some View {
-        if let openTask {
+        if let inline, !renaming {
+            if inline.id == item.task.localId {
+                InlineTaskCard(services: services, item: item, showProject: showProject, tree: tree, completing: showsCompleting) {
+                    toggle()
+                }
+            } else {
+                openButton { id in withMotion(.snappy(duration: 0.25)) { inline.toggle(id) } }
+                    #if os(macOS)
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { startRename() })
+                    #endif
+            }
+        } else if let openTask {
             #if os(macOS)
             if renaming {
                 // No button around the field, so clicks in it place the caret rather than open the task.
@@ -194,8 +188,9 @@ struct TaskRowLink: View {
     @ViewBuilder private var iosMenuItems: some View {
         Button(item.task.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") { toggleWithHaptic() }
         Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
-        Button("Due tomorrow", systemImage: "sunrise") { dueTomorrow() }
-        Button("Schedule…", systemImage: "calendar") { scheduling = true }
+        Button("Add subtask\u{2026}", systemImage: "plus.square.on.square") { quickRequest = .subtask }
+        Button("Deadline tomorrow", systemImage: "sunrise") { dueTomorrow() }
+        Button("Deadline…", systemImage: "flag") { scheduling = true }
         Menu("Defer", systemImage: "clock.arrow.circlepath") {
             ForEach(DeferPreset.allCases, id: \.self) { preset in
                 Button(preset.title) { deferTask(preset) }
@@ -208,7 +203,7 @@ struct TaskRowLink: View {
         }
         SectionMoveMenu(taskLocalId: item.task.localId)
         Divider()
-        Button("Duplicate", systemImage: "plus.square.on.square") { duplicate() }
+        Button("Duplicate", systemImage: "doc.on.doc") { duplicate() }
         // A task that has not synced has no web address yet.
         Button("Copy link", systemImage: "link") { copyLink() }
             .disabled(services.taskWebURL(item.task) == nil)
@@ -229,7 +224,7 @@ struct TaskRowLink: View {
             Button(item.task.done ? "Mark not done" : "Complete", systemImage: "checkmark") { toggleWithHaptic() }
                 .tint(Color(.meadow500))
         case .schedule:
-            Button("Schedule", systemImage: "calendar") { scheduling = true }
+            Button("Deadline", systemImage: "flag") { scheduling = true }
                 .tint(Color(.sky500))
         case .star:
             Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
@@ -265,6 +260,7 @@ extension TaskRowLink {
             onToggleCollapsed: { tree.onToggleCollapsed() },
             onSelect: selection == nil ? nil : { selection?.start(with: item.task.localId) }
         )
+        Button("Add Subtask\u{2026}", systemImage: "plus.square.on.square") { quickRequest = .subtask }
         SectionMoveMenu(taskLocalId: item.task.localId)
     }
 }
@@ -311,10 +307,12 @@ extension TaskRowLink {
         attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }
     }
 
-    /// Undoing a done task saves at once. Completing shows the done state first and saves after a beat, so the
-    /// burst and the strikethrough are seen before the row leaves a list of open tasks.
+    /// Undoing a done task saves at once. Completing shows the done state and saves about a second later (design system
+    /// v2), so the tick is seen and a mis-tap can be undone in place. Leaving the screen or the app saves at once.
     private func toggle() {
         let localId = item.task.localId
+        pendingSave?.cancel()
+        pendingSave = nil
         #if os(macOS)
         // A row kept after completing still holds the open snapshot: unticking it reopens the task.
         if let recent, recent.contains(localId) {
@@ -329,24 +327,39 @@ extension TaskRowLink {
             attempt { try undo.updateTask(services, localId: localId, patch: TaskPatch(done: false)) }
             return
         }
-        guard !completing else { return }
+        // A second tap while the row waits takes the completion back before anything is saved.
+        guard !completing else {
+            #if os(macOS)
+            recent?.forget(localId)
+            #endif
+            withMotion { completing = false }
+            return
+        }
         completing = true
         #if os(macOS)
-        // Kept on screen once saved; the save waits only for the burst (60ms in, 560ms long).
+        // Kept on screen once saved; the save waits only for the pop and the tick.
         recent?.record(item, group: group)
-        let delay = recent == nil ? 900 : 620
+        let delay = recent == nil ? 1_200 : 620
         #else
-        let delay = 900
+        let delay = 1_200
         #endif
-        Task { @MainActor in
+        pendingSave = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(delay))
-            attempt { try undo.updateTask(services, localId: localId, patch: TaskPatch(done: true)) }
-            if failure != nil {
-                #if os(macOS)
-                recent?.forget(localId)
-                #endif
-                withAnimation { completing = false }
-            }
+            if !Task.isCancelled { commitCompletion() }
+        }
+    }
+
+    /// Writes the waiting completion, once; does nothing when none is waiting.
+    private func commitCompletion() {
+        guard let pendingSave else { return }
+        pendingSave.cancel()
+        self.pendingSave = nil
+        attempt { try undo.updateTask(services, localId: item.task.localId, patch: TaskPatch(done: true)) }
+        if failure != nil {
+            #if os(macOS)
+            recent?.forget(item.task.localId)
+            #endif
+            withMotion { completing = false }
         }
     }
 

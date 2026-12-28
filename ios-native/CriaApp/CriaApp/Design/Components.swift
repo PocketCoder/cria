@@ -9,6 +9,7 @@ struct CriaChip: View {
     var dot: Color?
     var tint: Color = Color(.mutedForeground)
     var filled = false
+    var showsChevron = false // The chip opens a menu to choose from.
     @ScaledMetric(relativeTo: .caption) private var minHeight = Theme.chipHeight
     @ScaledMetric(relativeTo: .subheadline) private var largeMinHeight = Theme.largeChipHeight
     @Environment(\.criaChipSize) private var size
@@ -19,8 +20,9 @@ struct CriaChip: View {
         HStack(spacing: isLarge ? 5 : 4) {
             if let dot { Circle().fill(dot).frame(width: 7, height: 7).accessibilityHidden(true) }
             if let systemImage { Image(systemName: systemImage).imageScale(.small).accessibilityHidden(true) }
-            // Empty text is an icon-only chip (quick add with action labels off).
+            // Empty text is an icon-only chip .
             if !text.isEmpty { Text(text).lineLimit(1).foregroundStyle(textColour) }
+            if showsChevron { Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true) }
         }
         .font(isLarge ? Theme.largeChip : Theme.chip)
         .padding(.horizontal, isLarge ? 12 : 8)
@@ -89,14 +91,15 @@ enum ChipContrast {
     }
 }
 
-/// Todoist-style completion ring: priority-coloured stroke and soft fill. Completing pops the circle, draws
-/// the tick, bursts a ring and six sparks, and plays a success haptic. Reduce Motion skips the pop and burst and
-/// fades the tick in; the haptic stays. The ring grows a little with Dynamic Type.
+/// Completion ring: priority-coloured stroke and soft fill. Completing pops the circle, draws the tick and plays a
+/// success haptic; design system v2 dropped the ring burst and sparks, so completion stays quiet. Reduce Motion skips
+/// the pop and fades the tick in; the haptic stays. The ring grows a little with Dynamic Type.
 struct PriorityCheck: View {
     let priority: Int
     let isDone: Bool
     var size: CGFloat = Theme.checkSize
-    let action: () -> Void
+    /// Returns false when the change was refused, so the haptic, sound and pop do not claim it worked.
+    let action: () -> Bool
     @State private var burst = 0
     /// Every completion, burst or not, so the haptic plays under Reduce Motion too.
     @State private var completions = 0
@@ -106,6 +109,12 @@ struct PriorityCheck: View {
     @Environment(\.preferences) private var preferences
 
     private var color: Color { ThemeToken.priority(priority).map { Color($0) } ?? Color(.mutedForeground) }
+
+    /// The tick on a filled ring: dark on the priority colours, where white fell under 3:1 (1.9 on High in dark mode).
+    static func tick(_ priority: Int) -> Color {
+        ThemeToken.priority(priority) == nil ? Color(.primaryForeground) : Color(.priorityForeground)
+    }
+
     private var ring: CGFloat { size * min(max(typeScale, 1), 1.6) }
 
     var body: some View {
@@ -118,12 +127,10 @@ struct PriorityCheck: View {
 
     private var iosBody: some View {
         Button {
-            if !isDone {
-                completions += 1
-                if !reduceMotion { burst += 1 }
-                if playsSound { CompletionSound.play(preferences.custom.completionTone) }
-            }
-            action()
+            guard action(), !isDone else { return }
+            completions += 1
+            if !reduceMotion { burst += 1 }
+            if playsSound { CompletionSound.play(preferences.custom.completionTone) }
         } label: {
             ZStack {
                 Circle().fill(isDone ? color : color.opacity(priority > 0 ? 0.16 : 0))
@@ -131,7 +138,7 @@ struct PriorityCheck: View {
                 if isDone {
                     Image(systemName: "checkmark")
                         .font(.system(size: ring * 0.5, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Self.tick(priority))
                         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale.combined(with: .opacity))
                 }
             }
@@ -143,7 +150,6 @@ struct PriorityCheck: View {
                 SpringKeyframe(0.92, duration: 0.11)
                 SpringKeyframe(1.0, duration: 0.12)
             }
-            .background { BurstView(trigger: burst, color: color, size: ring) }
             .frame(width: max(Theme.checkTarget, ring), height: max(Theme.checkTarget, ring))
             .contentShape(Rectangle())
         }
@@ -159,48 +165,6 @@ struct PriorityCheck: View {
     private var priorityName: String {
         guard priority > 0, TableCells.priorityNames.indices.contains(priority) else { return "" }
         return "\(TableCells.priorityNames[priority]) priority"
-    }
-}
-
-private struct BurstState {
-    var scale: CGFloat = 1
-    var opacity: Double = 0
-    var distance: CGFloat = 0
-}
-
-private struct BurstView: View {
-    let trigger: Int
-    let color: Color
-    let size: CGFloat
-
-    var body: some View {
-        ZStack {
-            Circle().strokeBorder(color, lineWidth: 2)
-                .keyframeAnimator(initialValue: BurstState(), trigger: trigger) { view, state in
-                    view.scaleEffect(state.scale).opacity(state.opacity)
-                } keyframes: { _ in
-                    KeyframeTrack(\.scale) { MoveKeyframe(0.7); CubicKeyframe(2.1, duration: 0.56) }
-                    KeyframeTrack(\.opacity) { MoveKeyframe(trigger == 0 ? 0 : 0.55); CubicKeyframe(0, duration: 0.56) }
-                }
-            ForEach(0..<8, id: \.self) { index in
-                Circle().fill(index.isMultiple(of: 2) ? color : Color(.primary))
-                    .frame(width: 5, height: 5)
-                    .keyframeAnimator(initialValue: BurstState(scale: 0.4), trigger: trigger) { view, state in
-                        view.scaleEffect(state.scale).offset(y: -state.distance).opacity(state.opacity)
-                    } keyframes: { _ in
-                        KeyframeTrack(\.distance) { MoveKeyframe(0); CubicKeyframe(size * 0.78, duration: 0.56) }
-                        KeyframeTrack(\.scale) { MoveKeyframe(0.4); CubicKeyframe(1, duration: 0.56) }
-                        KeyframeTrack(\.opacity) {
-                            MoveKeyframe(0)
-                            LinearKeyframe(trigger == 0 ? 0 : 1, duration: 0.17)
-                            LinearKeyframe(0, duration: 0.39)
-                        }
-                    }
-                    .rotationEffect(.degrees(Double(index) * 45))
-            }
-        }
-        .frame(width: size, height: size)
-        .allowsHitTesting(false)
     }
 }
 
@@ -261,14 +225,24 @@ struct CriaFab: View {
         .padding(.bottom, 16)
     }
 
-    /// Fixed size, like a tab bar button: the large content viewer stands in for Dynamic Type.
-    private var face: some View {
-        Image(systemName: "plus")
+    /// Fixed size, like a tab bar button: the large content viewer stands in for Dynamic Type. Design system v2: on
+    /// iOS 26 the plus is floating chrome, so it is Liquid Glass tinted Llama purple, its own control apart from the
+    /// glass tab bar, with no drop shadow of its own. Earlier versions keep the filled circle.
+    @ViewBuilder private var face: some View {
+        let glyph = Image(systemName: "plus")
             .font(.system(size: 24, weight: .semibold))
             .frame(width: 60, height: 60)
             .foregroundStyle(Color(.primaryForeground))
-            .background(Color(.primary), in: Circle())
-            .shadow(color: Color(.primary).opacity(0.4), radius: 12, y: 6)
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            glyph.glassEffect(.regular.tint(Color(.primary)).interactive(), in: .circle)
+        } else {
+            glyph.background(Color(.primary), in: Circle())
+                .shadow(color: Color(.primary).opacity(0.4), radius: 12, y: 6)
+        }
+        #else
+        glyph.background(Color(.primary), in: Circle())
+        #endif
     }
 }
 
@@ -324,7 +298,7 @@ private struct FormRowButtonBody: View {
             .foregroundStyle(configuration.role == .destructive ? Color(.destructive) : Color(.primary))
             .contentShape(Rectangle())
             .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                     .fill(Color(.foreground).opacity(hovering && isEnabled ? 0.05 : 0))
                     .padding(.horizontal, -6)
                     .padding(.vertical, -3)
@@ -352,11 +326,38 @@ extension View {
         #endif
     }
 
+    /// A list of tasks (design system v2): on iOS the rows sit straight on the warm canvas, with no grouped cards and
+    /// no separators between rows; section headings (`CriaSectionHeading`) carry the only hairlines. Swipe, edit mode
+    /// and the scroll-edge effect stay system-drawn. Settings and form sheets keep `criaSurface()`. The Mac's task
+    /// lists already sit on the window canvas, so it is `criaSurface()` there.
+    func criaTaskList() -> some View {
+        #if os(macOS)
+        criaSurface()
+            .modifier(CloseInlineCardOnOutsideTap())
+        #else
+        listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color(.background))
+            // Row backgrounds and separators are set per row, so the rows read this (`criaTaskListRow()`); set on
+            // the list itself they are ignored and plain rows draw the system's black.
+            .environment(\.onTaskCanvas, true)
+            // A tap anywhere outside the open task card closes it.
+            .modifier(CloseInlineCardOnOutsideTap())
+        #endif
+    }
+
+    /// A row of a `criaTaskList()`: the canvas behind it and no separator. Elsewhere (a form's cells) it is unchanged.
+    func criaTaskListRow() -> some View {
+        modifier(TaskCanvasRow())
+    }
+
     /// FAB pinned bottom-trailing, above the tab bar. For list screens only (not Search or task detail). The extra
     /// bottom margin lets the last row scroll clear of the button.
-    func criaFab(menu: [FabMenuItem] = [], _ action: @escaping () -> Void) -> some View {
-        contentMargins(.bottom, CriaFab.clearance, for: .scrollContent)
-            .overlay(alignment: .bottomTrailing) { CriaFab(action: action, menuItems: menu) }
+    func criaFab(menu: [FabMenuItem] = [], isHidden: Bool = false, _ action: @escaping () -> Void) -> some View {
+        contentMargins(.bottom, isHidden ? 0 : CriaFab.clearance, for: .scrollContent)
+            .overlay(alignment: .bottomTrailing) {
+                if !isHidden { CriaFab(action: action, menuItems: menu).transition(.opacity) }
+            }
     }
 
     /// Prominent button: Liquid Glass on iOS 26, filled primary capsule before.

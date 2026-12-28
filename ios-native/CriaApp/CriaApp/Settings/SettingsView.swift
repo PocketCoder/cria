@@ -7,7 +7,7 @@ struct SettingsView: View {
     let services: AppServices
     let onSignOut: (_ wipeLocalData: Bool) -> Void
     @State private var model: SettingsModel
-    @StateObject private var prefs: PreferencesModel
+    @State private var prefs: PreferencesModel
     @State private var projects: [ProjectRecord] = []
     @State private var fullSyncing = false
     /// A link-share session has no account: the account screens and server-backed preferences would only fail.
@@ -18,10 +18,14 @@ struct SettingsView: View {
         self.services = services
         self.onSignOut = onSignOut
         _model = State(initialValue: SettingsModel(services: services))
-        _prefs = StateObject(wrappedValue: PreferencesModel(services: services))
+        _prefs = State(initialValue: PreferencesModel(services: services))
     }
 
     var body: some View {
+        platformBody.onAppear { prefs.followServerChanges() }
+    }
+
+    @ViewBuilder private var platformBody: some View {
         #if os(macOS)
         macTabs
         #else
@@ -103,6 +107,12 @@ struct SettingsView: View {
         Section("Account") {
             NavigationLink { ApiTokensView(services: services) } label: {
                 SettingsLabel("API tokens", symbol: "key", token: .fleece500)
+            }
+            NavigationLink { McpConnectView(services: services) } label: {
+                SettingsLabel("AI assistants (MCP)", symbol: "sparkles", token: .llama500)
+            }
+            NavigationLink { BotUsersView(services: services) } label: {
+                SettingsLabel("Bots", symbol: "gearshape.2", token: .sky700)
             }
             NavigationLink { CaldavTokensView(services: services, username: model.username) } label: {
                 SettingsLabel("CalDAV", symbol: "calendar.badge.plus", token: .meadow500)
@@ -276,7 +286,7 @@ struct SettingsLabel: View {
                 .font(.system(size: Self.glyph))
                 .foregroundStyle(.white)
                 .frame(width: Self.side, height: Self.side)
-                .background(Color(token), in: RoundedRectangle(cornerRadius: Self.side / 4, style: .continuous))
+                .background(Color(token), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
         }
     }
 }

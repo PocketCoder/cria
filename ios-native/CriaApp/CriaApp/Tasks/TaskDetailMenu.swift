@@ -8,12 +8,14 @@ struct TaskDetailMenu: View {
     let task: TaskRecord
     let state: TaskDetailPresentation
     let onDuplicate: () -> Void
+    var fieldMenu: TaskFieldMenuActions?
     #if os(macOS)
     var macMenu: TaskDetailMacMenuActions?
     #endif
 
     var body: some View {
         Menu {
+            if let fieldMenu { TaskFieldMenuItems(task: task, actions: fieldMenu) }
             items
         } label: {
             #if os(macOS)

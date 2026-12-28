@@ -104,7 +104,7 @@ private struct UnsplashThumbnailCell: View {
                             Image(platformImage: thumbnail).resizable().scaledToFill()
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
             }
             .disabled(disabled)
             .opacity(disabled ? 0.5 : 1)

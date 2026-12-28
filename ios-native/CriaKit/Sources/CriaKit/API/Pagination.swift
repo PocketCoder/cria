@@ -7,7 +7,10 @@ public extension ApiClient {
     /// Fetches every page of a list endpoint and returns each item as raw JSON, so the sync layer can
     /// validate items one at a time and store the original payload (`upsert*FromServer(rawJSON:)`).
     /// Page 1 sets the page count (`x-pagination-total-pages`, capped at 200); the rest load concurrently.
-    func fetchAllPages(_ path: String, query: [String: String] = [:], perPage: Int = defaultPerPage) async throws -> [Data] {
+    /// `complete` is for lists whose missing rows are then deleted here: a server may cap pages below `perPage`, so
+    /// without a page count a short page does not prove the end, only an empty or repeated one does.
+    func fetchAllPages(_ path: String, query: [String: String] = [:], perPage: Int = defaultPerPage,
+                       complete: Bool = false) async throws -> [Data] {
         @Sendable func page(_ number: Int) async throws -> ApiResponse {
             var params = query
             params["page"] = "\(number)"
@@ -21,11 +24,15 @@ public extension ApiClient {
         // reconcile does. Stopping after page 1 would make reconcile delete every task past it.
         if first.totalPages == 0 {
             var items = try splitJSONArray(first.data)
+            var previous = first.data
             var last = items.count
             var number = 1
-            while last >= perPage && number < maxPages {
+            while last >= perPage || (complete && last > 0), number < maxPages {
                 number += 1
-                let next = try splitJSONArray(try await page(number).data)
+                let data = try await page(number).data
+                if complete, data == previous { break }  // the endpoint ignores `page`
+                previous = data
+                let next = try splitJSONArray(data)
                 items += next
                 last = next.count
             }

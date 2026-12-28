@@ -141,6 +141,9 @@ struct MacProjectIconChoice: Identifiable, Sendable {
 struct MacProjectGlyph: View {
     let project: ProjectRecord
     var size: CGFloat = 10
+    /// Design system v2: the share of the project's tasks done, filled into the ring as a pie. Nil draws the bare
+    /// ring (no tasks, or a caller without counts).
+    var progress: Double?
     @Environment(\.preferences) private var preferences
 
     var body: some View {
@@ -151,11 +154,29 @@ struct MacProjectGlyph: View {
                 .foregroundStyle(colour)
                 .accessibilityHidden(true)
         } else {
+            let line: CGFloat = size >= 14 ? 2 : 1.5
             Circle()
-                .strokeBorder(colour, lineWidth: size >= 14 ? 2 : 1.5)
+                .strokeBorder(colour, lineWidth: line)
+                .overlay {
+                    if let progress, progress > 0 {
+                        ProgressPieSlice(fraction: progress).fill(colour).padding(line + 1)
+                    }
+                }
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// Each project's share of tasks done, by local id, for the sidebar's progress pies (`MacSidebar` sets it).
+private struct MacProjectProgressKey: EnvironmentKey {
+    static let defaultValue: [String: Double] = [:]
+}
+
+extension EnvironmentValues {
+    var macProjectProgress: [String: Double] {
+        get { self[MacProjectProgressKey.self] }
+        set { self[MacProjectProgressKey.self] = newValue }
     }
 }
 

@@ -5,11 +5,15 @@ import SwiftUI
 /// Quick add as a floating panel, as Spotlight is: 640pt wide, centred 190pt from the top of the screen, above every
 /// app. ⌘N and the global hotkey open it through `MacActions.addRequest`, and each list's New Task row opens it
 /// directly with its day or project: one quick add everywhere. It hosts the shared `QuickAddSheet` in its Mac layout.
-/// Esc or adding the task closes it.
+/// Esc or adding the task closes it; asking for it while it is open brings it forward with its draft.
 @MainActor
 final class QuickAddPanel {
     static let shared = QuickAddPanel()
     private var panel: NSPanel?
+    /// The account the open panel adds to.
+    private var services: AppServices?
+    /// The open panel holds the stored draft. One opened with its own text (a link) does not.
+    private var holdsDraft = false
 
     private static let width: CGFloat = 640
     private static let topInset: CGFloat = 190
@@ -21,7 +25,25 @@ final class QuickAddPanel {
         // Read before the panel takes key: opened from the app (⌘N), it sits over that window; from another app (the
         // global shortcut), over the screen.
         let anchor = NSApp.keyWindow ?? NSApp.mainWindow
+        // The open panel may hold a task half typed. A plain "new task" goes back to it; a request that brings its own
+        // text or screen would replace it, so that asks first.
+        if let panel, self.services === services {
+            refocus()
+            guard !initialLine.isEmpty || screen != .add, panel.attachedSheet == nil else { return }
+            confirmReplacing(panel) { [weak self] in
+                // As the alert says; else it would come back in the next one.
+                if self?.holdsDraft == true { QuickAddDraft.clear() }
+                self?.close()
+                self?.show(
+                    services: services, contextProjectId: contextProjectId, initialLine: initialLine,
+                    initialDueDate: initialDueDate, screen: screen
+                )
+            }
+            return
+        }
         close()
+        self.services = services
+        holdsDraft = initialLine.isEmpty
         let sheet = QuickAddPanelRoot(
             services: services, contextProjectId: contextProjectId, initialLine: initialLine,
             initialDueDate: initialDueDate, onClose: { [weak self] in self?.close() }, screen: screen
@@ -30,33 +52,18 @@ final class QuickAddPanel {
             .frame(width: Self.width)
             .fixedSize(horizontal: false, vertical: true)
             // Opaque: a material let the desktop and the window's edge show through as a streak across the panel.
-            .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                    .strokeBorder(Color(.border), lineWidth: 0.5)
             )
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .tint(Color(.primary))
             .modifier(MacPreferenceEnvironment())
         let host = NSHostingView(rootView: root)
         host.sizingOptions = [.preferredContentSize]
 
-        let panel = QuickAddWindow(
-            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 220),
-            styleMask: [.borderless, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        panel.onCancel = { [weak self] in self?.close() }
-        panel.contentView = host
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.level = .floating
-        panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
-        panel.isReleasedWhenClosed = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let panel = makePanel(host)
         self.panel = panel
         // Fitted before placing, so the top edge lands 190pt down rather than moving when the content sizes itself.
         // The width is fixed: fittingSize can report a narrower width before SwiftUI's first layout, which put the
@@ -67,9 +74,51 @@ final class QuickAddPanel {
         panel.makeKeyAndOrderFront(nil)
     }
 
+    private func makePanel(_ content: NSView) -> QuickAddWindow {
+        let panel = QuickAddWindow(
+            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 220),
+            styleMask: [.borderless, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        panel.onCancel = { [weak self] in self?.close() }
+        panel.contentView = content
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.isMovableByWindowBackground = true
+        panel.isReleasedWhenClosed = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        return panel
+    }
+
+    /// Brings an open panel back to the front, with what it holds. False when none is open.
+    @discardableResult
+    func refocus() -> Bool {
+        guard let panel else { return false }
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        return true
+    }
+
     func close() {
         panel?.orderOut(nil)
         panel = nil
+        services = nil
+    }
+
+    /// A sheet on the panel, not a modal loop: requests arrive from SwiftUI update handlers.
+    private func confirmReplacing(_ panel: NSPanel, onReplace: @escaping () -> Void) {
+        let alert = NSAlert()
+        alert.messageText = "Replace what is in quick add?"
+        alert.informativeText = "Quick add is already open. Anything typed there and not added is lost."
+        alert.addButton(withTitle: "Replace")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: panel) { response in
+            if response == .alertFirstButtonReturn { onReplace() }
+        }
     }
 
     /// Centred over the app's window when it was opened from there (120pt below its top), else on the screen with the

@@ -133,7 +133,7 @@ struct RepeatEditorSheet: View {
                 }
                 Section {
                     Picker("Count from", selection: $fromCompletion) {
-                        Text("Due date").tag(false)
+                        Text("Deadline").tag(false)
                         Text("Completion").tag(true)
                     }
                     .pickerStyle(.inline)

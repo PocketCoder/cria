@@ -46,7 +46,7 @@ struct MacProjectRailHost: ViewModifier {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .animation(.smooth, value: showsRail)
+        .motion(.smooth, value: showsRail)
         .onReceive(NotificationCenter.default.publisher(for: .criaProjectInfoCommand)) { _ in showInfo.toggle() }
         // A filter left on with the rail hidden would hide tasks with nothing on screen to say why.
         .onChange(of: showInfo) { _, shown in if !shown { labelFilter = nil } }
@@ -74,8 +74,6 @@ struct MacProjectRail: View {
     let services: AppServices
     let summary: ProjectRailSummary
     @Binding var labelFilter: String?
-    @State private var aboutDraft = ""
-    @FocusState private var editingAbout: Bool
     /// The project's shares, for People's roles. Online only; empty until loaded or when offline.
     @State private var shares: [UserShare] = []
     @Environment(\.dateDisplay) private var dateDisplay
@@ -86,7 +84,7 @@ struct MacProjectRail: View {
     var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 12) {
-                card("About") { aboutField }
+                card("About", action: editAbout) { aboutText }
                 card("Progress") { MacRailProgress(done: summary.done, total: summary.total, overdue: summary.overdue) }
                 if !summary.comingUp.isEmpty {
                     card("Coming up", action: RailAction(title: "Upcoming") { actions?.go(.upcoming) }) { comingUpRows }
@@ -98,8 +96,6 @@ struct MacProjectRail: View {
             .padding(.bottom, 16)
         }
         .scrollIndicators(.hidden)
-        .onAppear { aboutDraft = about }
-        .onChange(of: about) { _, text in if !editingAbout { aboutDraft = text } }
         .task(id: summary.project?.serverId) { await loadShares() }
     }
 
@@ -119,51 +115,38 @@ struct MacProjectRail: View {
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(MacTheme.cell, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Color(.border), lineWidth: 0.5)
         }
     }
 
     // MARK: About
 
+    /// The description without its formatting, for reading only. It is never written back: that would strip the
+    /// project's links, images, lists and headings.
     private var about: String {
-        AIPrompts.stripHtml(summary.project?.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        AIPrompts.stripHtml(summary.project?.description ?? "")
     }
 
-    /// Edited in place; saved when the field loses focus or on Return.
-    private var aboutField: some View {
-        TextField("Add a description", text: $aboutDraft, axis: .vertical)
-            .textFieldStyle(.plain)
-            .font(.system(size: 13))
-            .foregroundStyle(Color(.foreground))
-            .lineLimit(1...8)
-            .focused($editingAbout)
-            .onSubmit { saveAbout() }
-            .onChange(of: editingAbout) { _, now in if !now { saveAbout() } }
-            .onExitCommand {
-                aboutDraft = about
-                editingAbout = false
-            }
-            .disabled(summary.project == nil)
+    /// Opens the project editor, whose rich text editor keeps the formatting.
+    private var editAbout: RailAction? {
+        guard let sheets, let project = summary.project else { return nil }
+        return RailAction(title: "Edit") { sheets.projectEditor = .edit(project) }
     }
 
-    /// The description is HTML: each line of the plain text becomes an escaped paragraph.
-    private func saveAbout() {
-        let text = aboutDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let project = summary.project, text != about else { return }
-        let html = text.split(separator: "\n", omittingEmptySubsequences: true).map { line in
-            "<p>" + line.replacingOccurrences(of: "&", with: "&amp;")
-                .replacingOccurrences(of: "<", with: "&lt;")
-                .replacingOccurrences(of: ">", with: "&gt;") + "</p>"
-        }.joined()
-        var patch = ProjectPatch()
-        patch.description = .set(html.isEmpty ? nil : html)
-        do {
-            _ = try services.store.updateProject(localId: project.localId, patch: patch)
-        } catch {
-            sheets?.failureTitle = "Could not save"
-            sheets?.failure = ErrorMessage.text(for: error)
+    @ViewBuilder private var aboutText: some View {
+        if about.isEmpty {
+            // Text is not all a description can hold: one that is only an image is not empty.
+            Text(summary.project?.description?.contains("<img") == true ? "Image" : "No description")
+                .font(.system(size: 13))
+                .foregroundStyle(MacTheme.label2)
+        } else {
+            Text(about)
+                .font(.system(size: 13))
+                .foregroundStyle(Color(.foreground))
+                .lineLimit(8)
+                .textSelection(.enabled)
         }
     }
 
@@ -183,7 +166,7 @@ struct MacProjectRail: View {
                         if let due = task.dueDate {
                             Text(DueDates.label(due, now: Date(), display: dateDisplay))
                                 .font(.system(size: 12))
-                                .foregroundStyle(DueDates.isOverdue(due, now: Date()) ? MacTheme.coral : MacTheme.label2)
+                                .foregroundStyle(DueDates.isDeadlinePressing(due, now: Date()) ? MacTheme.coral : MacTheme.label2)
                         }
                     }
                     .frame(height: 28)
@@ -256,9 +239,9 @@ struct MacProjectRail: View {
                 ForEach(people) { person in
                     HStack(spacing: 8) {
                         Text(String(person.name.prefix(1)).uppercased())
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Color(.primary))
-                            .frame(width: 22, height: 22)
+                            .frame(width: 24, height: 24)
                             .background(Color(.primary).opacity(0.13), in: Circle())
                             .accessibilityHidden(true)
                         Text(person.name).font(.system(size: 13)).lineLimit(1)
@@ -291,12 +274,12 @@ private struct MacRailProgress: View {
         let fraction = total == 0 ? 0 : Double(done) / Double(total)
         HStack(spacing: 12) {
             ZStack {
-                Circle().stroke(Color.primary.opacity(0.1), lineWidth: 5)
+                Circle().stroke(Color(.border), lineWidth: 5)
                 Circle()
                     .trim(from: 0, to: fraction)
                     .stroke(Color(.primary), style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.smooth(duration: 0.4), value: fraction)
+                    .motion(.smooth(duration: 0.4), value: fraction)
             }
             .frame(width: 44, height: 44)
             .accessibilityHidden(true)

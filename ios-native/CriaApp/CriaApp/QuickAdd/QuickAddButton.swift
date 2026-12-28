@@ -32,13 +32,13 @@ enum QuickAddPreview {
     static func tint(for kind: QuickAddTokenKind) -> Color? {
         switch kind {
         case .text: return nil
-        case .date, .deadline, .duration: return Color(.sky700)
-        case .priority: return Color(.marigold700)
-        case .label: return Color(.meadow700)
+        case .date, .deadline, .duration: return Color(.foreground)
+        case .priority: return Color(.warningText)
+        case .label: return Color(.infoText)
         case .assignee: return Color(.primary)
         case .project: return Color(.primary)
         case .recurrence: return Color(.mutedForeground)
-        case .reminder: return Color(.coral500)
+        case .reminder: return Color(.primary)
         }
     }
 }
@@ -53,7 +53,12 @@ private enum AddSheet: Identifiable {
 struct QuickAddButton: ViewModifier {
     let services: AppServices
     var contextProjectId: String?
+    /// Today lists tasks by their deadline, so one added there starts with today's or it would not show.
+    var dueToday = false
     @State private var sheet: AddSheet?
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
+    /// Nil on screens without multi-select. While selecting, the bulk actions own the bottom of the screen.
+    @Environment(TaskSelection.self) private var selection: TaskSelection?
     private var aiStatus: AIStatus { AIStatus.shared }
 
     func body(content: Content) -> some View {
@@ -63,7 +68,7 @@ struct QuickAddButton: ViewModifier {
                 switch which {
                 case .quickAdd:
                     QuickAddSheet(
-                        services: services, contextProjectId: contextProjectId,
+                        services: services, contextProjectId: contextProjectId, initialDueDate: dueToday ? Date() : nil,
                         onRamble: { handOff(.ramble) }, onPhoto: { handOff(.photo) }
                     )
                 case .ramble:
@@ -80,7 +85,7 @@ struct QuickAddButton: ViewModifier {
         #if os(macOS)
         content
         #else
-        content.criaFab(menu: fabMenu) { sheet = .quickAdd }
+        content.criaFab(menu: fabMenu, isHidden: selection?.isActive == true) { sheet = .quickAdd }
         #endif
     }
 
@@ -94,6 +99,10 @@ struct QuickAddButton: ViewModifier {
             })
         }
         items.append(FabMenuItem(title: "List from photo", systemImage: "camera") { sheet = .photo })
+        // Undo once the toast has faded: the iPhone has no ⌘Z.
+        if let undo, let message = undo.nextMessage {
+            items.append(FabMenuItem(title: "Undo: \(message)", systemImage: "arrow.uturn.backward") { undo.undo() })
+        }
         return items
     }
 
@@ -107,7 +116,7 @@ struct QuickAddButton: ViewModifier {
 }
 
 extension View {
-    func quickAdd(services: AppServices, contextProjectId: String? = nil) -> some View {
-        modifier(QuickAddButton(services: services, contextProjectId: contextProjectId))
+    func quickAdd(services: AppServices, contextProjectId: String? = nil, dueToday: Bool = false) -> some View {
+        modifier(QuickAddButton(services: services, contextProjectId: contextProjectId, dueToday: dueToday))
     }
 }

@@ -63,11 +63,7 @@ struct ProjectInfoSheet: View {
             .navigationTitle(project?.title ?? "Project")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .alert("Could not duplicate", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert("Could not duplicate", message: $failure)
         }
         .presentationDetents([.medium, .large])
         .task { await live.run() }

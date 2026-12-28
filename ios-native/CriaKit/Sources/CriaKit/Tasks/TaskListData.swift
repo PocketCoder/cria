@@ -6,6 +6,8 @@ public enum TaskListSource: Hashable, Sendable {
     case project(String)
     case favorites
     case label(String)
+    /// Tasks with comments this user has not read.
+    case unread
 }
 
 /// One list row: the task plus what the row renders beside it.
@@ -86,6 +88,8 @@ extension CriaStore {
             tasks = try self.tasks(matching: TaskQuery(includeDone: includeDone, favoritesOnly: true))
         case .label(let labelLocalId):
             tasks = try self.tasks(withLabel: labelLocalId, includeDone: includeDone)
+        case .unread:
+            tasks = try unreadTasks(includeDone: includeDone)
         }
         return try attachRowData(tasks)
     }

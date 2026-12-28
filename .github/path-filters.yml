@@ -1,0 +1,21 @@
+# Which files each part of ci.yml depends on (dorny/paths-filter, with predicate-quantifier: some-with-excludes).
+apple:
+  - 'ios-native/**'
+  - '!ios-native/**/*.md'
+ios:
+  - 'ios-native/**'
+  - '!ios-native/CriaApp/CriaMac/**'
+  - '!ios-native/**/*.md'
+  - 'VERSION'
+mac:
+  - 'ios-native/CriaApp/CriaMac/**'
+  - 'ios-native/CriaApp/CriaApp/**'
+  - 'ios-native/CriaApp/CriaWidgets/**'
+  - 'ios-native/CriaApp/project.yml'
+  - 'ios-native/CriaKit/**'
+  - '!ios-native/**/*.md'
+  - 'VERSION'
+ci:
+  - '.github/workflows/ci.yml'
+  - '.github/path-filters.yml'
+  - '.github/actions/**'

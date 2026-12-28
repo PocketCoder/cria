@@ -66,7 +66,7 @@ struct ViewSettingsSheet: View {
                 } footer: {
                     Text(
                         "Leave empty to show every task. With the switch on, a task with no value for a field in the filter, "
-                            + "such as no due date, still shows."
+                            + "such as no deadline, still shows."
                     )
                 }
                 if isBoard { bucketSections }
@@ -79,11 +79,7 @@ struct ViewSettingsSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!canSave) }
             }
             .errorHaptic(failure)
-            .alert("Could not save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert(message: $failure)
         }
         .presentationDetents([.large])
         .onAppear(perform: load)
@@ -131,12 +127,17 @@ struct ViewSettingsSheet: View {
         guard !didLoad else { return }
         didLoad = true
         title = view.title
+        let names = services.store.filterNames()
         let current = ViewFilterParams.parse(view.filter)
-        query = current?.query ?? ""
+        query = FilterText.fromApi(current?.query ?? "", names: names)
         includeNulls = current?.includeNulls ?? false
         filterBuckets = view.bucketConfigurationMode == .filter
         let stored = BucketConfiguration.parse(view.bucketConfiguration)
-        rows = (stored.isEmpty ? [BucketFilterDraft()] : stored).map { BucketRow(draft: $0) }
+        rows = (stored.isEmpty ? [BucketFilterDraft()] : stored).map { stored in
+            var draft = stored
+            draft.filter = FilterText.fromApi(stored.filter, names: names)
+            return BucketRow(draft: draft)
+        }
     }
 
     /// Only what changed goes in the update, so an untouched field is never rewritten.
@@ -144,13 +145,19 @@ struct ViewSettingsSheet: View {
         var update = ViewUpdate()
         let cleaned = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if cleaned != view.title { update.title = cleaned }
-        let edited = ViewFilterParams.serialize(query: query, includeNulls: includeNulls, previousRaw: view.filter)
+        let names = services.store.filterNames()
+        let apiQuery = FilterText.forApi(query, names: names)
+        let edited = ViewFilterParams.serialize(query: apiQuery, includeNulls: includeNulls, previousRaw: view.filter)
         if ViewFilterParams.parse(edited) != ViewFilterParams.parse(view.filter) { update.filter = .some(edited) }
         guard isBoard else { return update }
         let mode: ViewResponse.BucketConfigMode = filterBuckets ? .filter : .manual
         if mode != view.bucketConfigurationMode { update.bucketConfigurationMode = mode }
         if filterBuckets {
-            let drafts = rows.map(\.draft)
+            let drafts = rows.map { row in
+                var draft = row.draft
+                draft.filter = FilterText.forApi(draft.filter, names: names)
+                return draft
+            }
             if drafts != BucketConfiguration.parse(view.bucketConfiguration) {
                 update.bucketConfiguration = .some(BucketConfiguration.serialize(drafts, previousRaw: view.bucketConfiguration))
             }

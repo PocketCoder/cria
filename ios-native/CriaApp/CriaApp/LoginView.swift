@@ -212,7 +212,7 @@ struct LoginView: View {
                 .resizable()
                 .frame(width: 88, height: 88)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .shadow(color: Color(red: 60 / 255, green: 30 / 255, blue: 110 / 255).opacity(0.35), radius: 15, y: 10)
+                .shadow(color: Color(.primary).opacity(0.35), radius: 15, y: 10)
                 .accessibilityHidden(true)
             Text("Cria").font(Theme.wordmark)
             Text("Sign in to your Vikunja server")
@@ -235,7 +235,7 @@ extension LoginView {
                         .resizable()
                         .frame(width: 84, height: 84)
                         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .shadow(color: Color(red: 60 / 255, green: 20 / 255, blue: 110 / 255).opacity(0.4), radius: 15, y: 10)
+                        .shadow(color: Color(.primary).opacity(0.4), radius: 15, y: 10)
                         .accessibilityHidden(true)
                     Text("Welcome to Cria").font(.custom(Theme.brandFont, size: 26)).tracking(-0.52).padding(.top, 6)
                     Text("Sign in to your Vikunja server.").font(.system(size: 13)).foregroundStyle(MacTheme.label2)
@@ -322,7 +322,7 @@ extension LoginView {
                 .accessibilityIdentifier("login.token")
                 .macLoginField()
             Text("Create one in Vikunja under Settings → API tokens.")
-                .font(.system(size: 11)).foregroundStyle(MacTheme.label2)
+                .font(.system(size: 12)).foregroundStyle(MacTheme.label2)
         case .linkShare:
             macLabel("Share link")
             shareFields
@@ -355,7 +355,7 @@ private extension View {
     func macLoginField() -> some View {
         padding(.horizontal, 10)
             .frame(minHeight: 32)
-            .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
             .focusEffectDisabled()
     }
 }

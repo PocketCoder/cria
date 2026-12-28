@@ -1,17 +1,17 @@
 import Foundation
 
 /// The movable sections of the task screen, in the order the user chose (Settings > Task layout). The title and
-/// description stay at the top and Delete at the bottom.
+/// description stay at the top and Delete at the bottom. Start and end were a section of their own until they joined
+/// the Dates row; a stored order that still names `schedule` loses it, as any unknown name.
 public enum TaskDetailSection: String, CaseIterable, Sendable, Identifiable {
-    case details, when, schedule, subtasks, labels, assignees, attachments, comments
+    case details, when, subtasks, labels, assignees, attachments, comments
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .details: "Project, priority and progress"
-        case .when: "Due date and reminders"
-        case .schedule: "Start and end"
+        case .when: "Deadline and reminders"
         case .subtasks: "Subtasks and relations"
         case .labels: "Labels"
         case .assignees: "Assignees"

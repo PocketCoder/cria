@@ -25,7 +25,16 @@ struct MacSmartHeader: View {
     }
 
     /// A week back, the current day, a week on: glass capsules, as the toolbar's buttons.
-    private var weekButtons: some View {
+    @ViewBuilder private var weekButtons: some View {
+        if #available(macOS 26, *) {
+            // One container, so the three capsules are sampled together. Less than their gap, so they stay apart.
+            GlassEffectContainer(spacing: 4) { weekButtonRow }
+        } else {
+            weekButtonRow
+        }
+    }
+
+    private var weekButtonRow: some View {
         HStack(spacing: 6) {
             MacGlassCapsuleButton(systemImage: "chevron.left", help: "Previous week") { shiftWeek(by: -7) }
             MacGlassCapsuleButton(title: "Today", help: "Go to today") {
@@ -43,7 +52,9 @@ struct MacSmartHeader: View {
     /// The day a group's New Task row fills in: today in Today's due group, the group's own day (its `yyyy-MM-dd`
     /// key) in Upcoming, none elsewhere.
     static func newTaskDay(_ view: SmartView, groupKey: String) -> Date? {
-        if view == .today && groupKey == "today" { return Calendar.cria.startOfDay(for: Date()) }
+        if view == .today && (groupKey == "today" || groupKey == SmartViewGrouping.eveningKey) {
+            return Calendar.cria.startOfDay(for: Date())
+        }
         guard view == .upcoming else { return nil }
         let parts = groupKey.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
@@ -75,7 +86,7 @@ struct MacGlassCapsuleButton: View {
             .foregroundStyle(Color(.foreground))
             .padding(.horizontal, title == nil ? 0 : 12)
             .frame(minWidth: 32, minHeight: 32)
-            .background { glass }
+            .modifier(MacCapsuleGlass())
             .contentShape(Capsule())
         }
         .buttonStyle(MacPressStyle())
@@ -83,14 +94,20 @@ struct MacGlassCapsuleButton: View {
         .help(help)
         .accessibilityLabel(title ?? help)
     }
+}
 
-    @ViewBuilder private var glass: some View {
+/// On the label itself, not a view behind it: a `GlassEffectContainer` draws its glass above a label's siblings, which
+/// left the capsules blank.
+private struct MacCapsuleGlass: ViewModifier {
+    func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            Color.clear.glassEffect(.regular.interactive(), in: Capsule())
+            content.glassEffect(.regular.interactive(), in: Capsule())
         } else {
-            Capsule().fill(.bar)
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
-                .shadow(color: Color(red: 40 / 255, green: 25 / 255, blue: 70 / 255).opacity(0.1), radius: 8, y: 4)
+            content.background {
+                Capsule().fill(.bar)
+                    .overlay(Capsule().strokeBorder(Color(.border), lineWidth: 0.5))
+                    .shadow(color: Color.black.opacity(0.1), radius: 8, y: 4)
+            }
         }
     }
 }

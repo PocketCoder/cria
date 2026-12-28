@@ -19,6 +19,7 @@ cd ios-native/CriaApp && xcodegen generate     # regenerate CriaApp.xcodeproj fr
 cd ios-native/CriaKit && swift test            # CriaKit unit tests
 cd ios-native && swiftlint lint --strict       # what CI runs
 scripts/bump.sh <patch|minor|major|X.Y.Z>      # bump VERSION
+scripts/screenshots.sh <ios|mac>               # marketing screenshots, into screenshots/ (needs a Mac)
 ```
 
 App builds need Xcode on a Mac (see `ios-native/README.md`). **Always** run `swift test` and `swiftlint lint --strict`
@@ -26,7 +27,7 @@ before declaring a change done where you can; macOS CI is the gate for the app t
 
 ## Current state
 
-Version `0.15.0`, in [`VERSION`](VERSION), the only version source: CI reads it for the nightly and release builds.
+The version is in [`VERSION`](VERSION), the only version source: CI reads it for the nightly and release builds.
 Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMAINING.md](REMAINING.md).
 
 **Known gaps / deferred:**
@@ -35,13 +36,13 @@ Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMA
   `notification.created` and pro-licence `timer.*`, with no task, project,
   label or comment events, so true live sync isn't possible upstream.
 - **Mac stable channel:** tag releases ship "Cria" (`io.cria.app`, Sparkle feed `appcast.xml` on gh-pages), self-signed
-  and not notarised. The same release writes `update.json`, which hands installed Tauri builds the native app.
+  and not notarised.
 
 ## Native Swift iOS app (`ios-native/`)
 
 `CriaKit/` is a Swift package with all logic (data, API, sync, parsers) and `swift test` coverage; `CriaApp/` is the
-SwiftUI app, generated with XcodeGen. CI ([ci.yml](.github/workflows/ci.yml)) runs `swiftlint lint --strict`,
-`swift test` and a simulator build; pushes to `dev` build an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
+SwiftUI app, generated with XcodeGen, with a small unit-test target of its own (`CriaAppTests/`). CI ([ci.yml](.github/workflows/ci.yml)) runs `swiftlint lint --strict`,
+`swift test`, a simulator build and the app tests; pushes to `dev` build an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
 job attaches it to the rolling `nightly` release (which also holds the Mac build) and writes the SideStore source
 (`sidestore.json`). Tagged releases attach the `.ipa` and the Mac app (release.yml `build-ios`, `build-mac`).
 
@@ -53,8 +54,23 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
 - **Errors shown to the user** go through `ErrorMessage.text(for:)` (CriaKit `API/ErrorMessage.swift`), never
   `String(describing:)` or `"\(error)"`, which print type dumps for some errors. A new error type should conform to
   `CustomStringConvertible` (or `LocalizedError`) with a sentence a user can act on. Logs keep the raw description.
+- **Failed actions** are never dropped with `try?`: show the error with `.failureAlert(message:)`
+  (`Design/FailureAlert.swift`) or in the screen's own error text. Mac commands set `MacActions.failure`.
 - **Empty states** must not claim "nothing here" before data has arrived: `CriaStore.hasPulledTasks()` says whether a
   task pull has ever stored anything on this device.
+- **Design v2:** radii come from `Theme.controlRadius` (8) and `Theme.cardRadius` (14 Mac, 22 iOS), never literals;
+  no text below 12pt (icon glyphs aside); task lists use `criaTaskList()` and `CriaSectionHeading`. Notes use the
+  Newsreader reading face (`ReadingType`, fonts in `CriaApp/Fonts/`, OFL). Due chips turn red only when
+  `DueDates.isDeadlinePressing` (today or overdue). A list row opens in place as `InlineTaskCard` through the
+  shell's `\.inlineTaskState`; set it to nil where rows must open the task directly (the Mac inspector does).
+- **Symbols, glass and motion:** When is `TaskSymbol.when` (calendar), Priority is `TaskSymbol.priority`
+  (exclamation mark), the star is only a favourite and the flag only a deadline; the due date is called "Deadline" in
+  the interface. Toasts use `floatingGlass()`. Anything that slides, grows or scrolls animates with `withMotion` or
+  `.motion(_:value:)`, and enters with `slideTransition()`, which honour Reduce Motion.
+- **Accessibility:** small iOS buttons need a 44pt tap area: `touchExpanded` widens one by set amounts, `criaHitTarget()`
+  brings one up to 44pt. Text on a surface uses the `...Text` tokens; `ThemeTokensTests` holds the contrast minimums,
+  Increase Contrast included.
+- **Notification permission** is asked for only from a user's action, through `NotificationPermission`, never by a scheduler.
 - **Linux:** the app cannot be compiled on Linux. `CriaKit` can with a Swift toolchain if the Keychain (`Security`),
   Darwin notifications, `FoundationNetworking` imports and a few CoreFoundation calls are stubbed in a scratch copy;
   macOS CI is the gate.
@@ -84,6 +100,9 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
 - **Updates and quick add:** Sparkle is wired with the EdDSA public key set in `project.yml`
   (`CRIA_SPARKLE_PUBLIC_KEY`; the private half is the `SPARKLE_PRIVATE_KEY` Actions secret); `MacUpdater` only starts
   with a key. The global hotkey opens a floating quick-add panel (`QuickAddPanel.swift`), not the main window.
+- **Quitting:** `MacAppDelegate.applicationShouldTerminate` ends the edit in every window, so an editor that saves when it
+  loses the keyboard is saved on ⌘Q and on a Sparkle relaunch. One that does not must save on
+  `NSApplication.willTerminateNotification`.
 - **Mac shell:** `MacShellView` (three columns), `MacActions` (selection, menus, palette), `MacCommands`, `MacKeyboard`
   (`g`-sequences, task keys). Shared task rows select into the detail column through the `\.taskOpener` environment
   value; `TaskDetailView` carries out menu and key commands posted as `TaskCommand` notifications. Reminder and
@@ -92,12 +111,15 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
   crash (`IRGenRequest`, `report_fatal_error`) names the file in "While evaluating request"; rewrite the construct
   (a `Binding(get:set:)` in `MacSettingsView` did it once).
 - **CI layout:** one workflow, [ci.yml](.github/workflows/ci.yml). A `changes` job (path filters) decides which jobs run:
-  `kit` (SwiftLint plus CriaKit tests), `ios` and `mac`; a change to `VERSION` rebuilds both apps.
+  `kit` (SwiftLint plus CriaKit tests), `ios` and `mac`; a change to `VERSION` rebuilds both apps. The filters are in
+  `.github/path-filters.yml`. On `dev` each app is compared with the commit it was last published from (the tags
+  `nightly-ios` and `nightly-mac`, moved by `publish`; delete one to force that app's build).
   A push to `dev` makes `ios` and `mac` build the real thing (unsigned `.ipa`; signed, packaged, launch-checked
   `Cria (Nightly)` DMG and zip, with the update zip signed for Sparkle) and the single `publish` job then writes the
   rolling `nightly` release, `nightly-appcast.xml` (Sparkle) and `sidestore.json`.
   A Mac-only change does not rebuild the `.ipa`, and the other way round. Shared setup lives in
-  `.github/actions/apple-setup`. Tag releases are `release.yml`; `schema-drift.yml` and `pr-label.yml` are separate.
+  `.github/actions/apple-setup`. Tag releases are `release.yml`, with `screenshots.yml` for milestone tags;
+  `pr-label.yml` is separate. Actions are pinned by commit SHA with the version in a comment, which Dependabot updates.
 
 ## Sync rules
 
@@ -115,8 +137,21 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
   `local_id`, so offline creates work.
 - Every syncable table has `updated_at`, `synced_at`, `last_synced`, `dirty`, `deleted`. `last_synced` (a JSON
   snapshot) feeds conflict detection.
+- Before sending an edit to a task, project or label, the executor reads the server's copy
+  (`CriaStore.serverCopyDiverged`). If it cannot be read, the edit stays queued and is retried, never sent blind. If it
+  differs, the edit waits as a conflict for the user (`ConflictSheet`), and `healOrphanedSyncFlags` must leave such rows
+  alone.
+- A pull carries on past a project, board or row it cannot fetch or read, and notes it in `SyncIssues`, which the
+  coordinator shows in the sync status. Don't swallow such an error with `try?`.
+- Executors switch over `OutboxOp` (`OutboxRow.operation()`); an operation one does not handle throws, so it is
+  dead-lettered instead of dropped.
 - The outbox drains FIFO with exponential backoff; ops that keep failing go to the dead-letter table, shown in the
-  Outbox screen.
+  Outbox screen. An update held by an open conflict (and later ops on the same item) is stepped over, not waited for.
+- A row with an unresolved conflict stays `dirty` until the user chooses: never clear it, that loses their side.
+- Creates go through `recoverCreate` (`Sync/CreateRecovery.swift`), which looks for the item on the server when an earlier
+  attempt got no answer. A new create executor must too, or a lost reply makes a duplicate.
+- The database belongs to one account (`account_owner`, `Account/AccountOwner.swift`). `AppModel` checks it at sign-in and
+  sets `SignedInFlag` only afterwards; unsent changes of another account are never sent, the user is asked.
 
 ## Vikunja server behaviour
 
@@ -193,9 +228,18 @@ no personal info); otherwise they fall back to ad-hoc.
 2. Merge `dev` into `main` and push `main`.
 3. On `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`. The `v*` tag triggers `.github/workflows/release.yml`, which
    checks `VERSION` against the tag, builds the unsigned iOS `.ipa` and the Mac app, creates the GitHub Release and,
-   for a tag without a `-` suffix, writes `appcast.xml` and `update.json` on gh-pages.
+   for the highest version without a `-` suffix, writes `appcast.xml` on gh-pages (releasing an older tag again leaves
+   the feed alone, or Sparkle would downgrade everyone).
    **Push tags standalone** (`git push origin vX.Y.Z` only): GitHub can drop the tag event when branch and tag refs
    are pushed together.
+
+A milestone tag (`vX.N.0`, not a patch or a prerelease) also runs `.github/workflows/screenshots.yml`, as does a push to
+`dev` that changes the capture code. It attaches marketing screenshots of the iPhone and Mac apps to its own run, apart
+from the release so it can never block one. `scripts/screenshots.sh <ios|mac>` lists the scenes. A Debug build started
+with `-MarketingCapture <scene>` (`CriaApp/Marketing/MarketingCapture.swift`) runs on `DemoServer` (`CriaKit/Demo/`),
+which answers the app's requests from invented data. The SideStore source (`ci.yml`) lists whatever is in
+`screenshots/ios`; refresh that folder by committing a run's artifacts. Keep all of it inside `#if DEBUG`, and add new
+demo content there when a screen needs it.
 
 Versioning is plain `0.x.y`; minor per milestone, patch for fixes.
 

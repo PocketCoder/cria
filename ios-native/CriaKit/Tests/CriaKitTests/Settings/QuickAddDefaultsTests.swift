@@ -60,13 +60,14 @@ final class QuickAddDefaultsTests: XCTestCase {
 
     func testParserGivesATypedDateTheDefaultTime() {
         let time = DefaultDueTime(hour: 14, minute: 30)
-        let day = parseQuickAdd("Buy milk tomorrow", now: quickAddNow, calendar: utcCalendar, defaultDueTime: time)
+        let options = QuickAddOptions(now: quickAddNow, calendar: utcCalendar, defaultDueTime: time)
+        let day = parseQuickAdd("Buy milk tomorrow", options: options)
         XCTAssertEqual(utcParts(day.dueDate)?.day, 28)
         XCTAssertEqual(utcParts(day.dueDate)?.hour, 14)
         XCTAssertEqual(utcParts(day.dueDate)?.minute, 30)
-        let timed = parseQuickAdd("Buy milk tomorrow at 5pm", now: quickAddNow, calendar: utcCalendar, defaultDueTime: time)
+        let timed = parseQuickAdd("Buy milk tomorrow at 5pm", options: options)
         XCTAssertEqual(utcParts(timed.dueDate)?.hour, 17)
-        let plain = parseQuickAdd("Buy milk tomorrow", now: quickAddNow, calendar: utcCalendar)
+        let plain = parseQuickAdd("Buy milk tomorrow", options: QuickAddOptions(now: quickAddNow, calendar: utcCalendar))
         XCTAssertFalse(DueDates.hasTimeOfDay(plain.dueDate))
     }
 
@@ -80,7 +81,7 @@ final class QuickAddDefaultsTests: XCTestCase {
     }
 
     func testTitles() {
-        XCTAssertEqual(QuickAddDefaults.title(forPeriod: 0), "At due time")
+        XCTAssertEqual(QuickAddDefaults.title(forPeriod: 0), "At the deadline")
         XCTAssertEqual(QuickAddDefaults.title(forPeriod: -3600), "1 hour before")
         XCTAssertEqual(QuickAddDefaults.title(forPeriod: -172_800), "2 days before")
         XCTAssertEqual(QuickAddDefaults.title(forPeriod: -604_800), "1 week before")

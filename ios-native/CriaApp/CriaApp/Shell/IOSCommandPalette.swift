@@ -13,10 +13,16 @@ struct IOSCommandPalette: View {
         case savedFilter(Int)
         case task(String)
         case newTask
+        case undo
+        case ramble
+        case photo
+        case settings
     }
 
     let services: AppServices
     let onChoose: (Choice) -> Void
+    /// What Undo would take back; nil hides the row.
+    var undoMessage: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dateDisplay) private var dateDisplay
     @State private var query = ""
@@ -28,7 +34,7 @@ struct IOSCommandPalette: View {
     @FocusState private var focused: Bool
 
     private static let tabs: [(tab: AppTab, key: String?)] = [
-        (.today, "⌘1"), (.upcoming, "⌘2"), (.inbox, "⌘3"), (.favorites, nil), (.search, "⌘F"), (.browse, nil)
+        (.today, nil), (.upcoming, nil), (.inbox, nil), (.favorites, nil), (.search, "⌘F"), (.browse, nil)
     ]
 
     var body: some View {
@@ -100,6 +106,16 @@ struct IOSCommandPalette: View {
             )
         }
         result.append(PaletteEntry(id: "cmd.task", title: "New task", group: .commands, detail: "⌘N", symbol: "plus"))
+        if let undoMessage {
+            result.append(PaletteEntry(
+                id: "cmd.undo", title: "Undo", group: .commands, detail: undoMessage, symbol: "arrow.uturn.backward"
+            ))
+        }
+        if AIStatus.shared.isOfferable {
+            result.append(PaletteEntry(id: "cmd.ramble", title: "Ramble to tasks", group: .commands, symbol: "waveform"))
+        }
+        result.append(PaletteEntry(id: "cmd.photo", title: "List from photo", group: .commands, symbol: "camera"))
+        result.append(PaletteEntry(id: "cmd.settings", title: "Settings", group: .commands, symbol: "gearshape"))
         result += projects.map { PaletteEntry(id: "p.\($0.localId)", title: $0.title, group: .projects, symbol: "folder") }
         // Labels and saved filters only come up when searching, as on the Mac.
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return result }
@@ -148,7 +164,14 @@ struct IOSCommandPalette: View {
 
     private func choice(for entry: PaletteEntry) -> Choice? {
         let id = entry.id
-        if id == "cmd.task" { return .newTask }
+        switch id {
+        case "cmd.task": return .newTask
+        case "cmd.undo": return .undo
+        case "cmd.ramble": return .ramble
+        case "cmd.photo": return .photo
+        case "cmd.settings": return .settings
+        default: break
+        }
         if id.hasPrefix("go."), let tab = AppTab(rawValue: String(id.dropFirst(3))) { return .goTo(tab) }
         if id.hasPrefix("p.") { return .project(String(id.dropFirst(2))) }
         if id.hasPrefix("l.") { return .label(String(id.dropFirst(2))) }

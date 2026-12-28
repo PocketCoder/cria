@@ -82,7 +82,7 @@ private struct MenuBarItemBody: View {
             .foregroundStyle(isEnabled ? Color(.foreground) : MacTheme.label3)
             .background(
                 hovering && isEnabled ? MacTheme.fill : Color.clear,
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
             )
             .onHover { hovering = $0 }
     }
@@ -144,7 +144,7 @@ private struct MacTodayList: View {
             .frame(maxHeight: 280)
             .fixedSize(horizontal: false, vertical: true)
             if let failure {
-                Text(failure).font(.system(size: 11)).foregroundStyle(Color(.destructive)).padding(.horizontal, 6)
+                Text(failure).font(.system(size: 12)).foregroundStyle(Color(.destructive)).padding(.horizontal, 6)
             }
         }
         .task { await live.run() }
@@ -161,7 +161,7 @@ private struct MacTodayList: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 32)
-        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
         .focusEffectDisabled()
     }
 
@@ -183,8 +183,8 @@ private struct MacTodayList: View {
             Spacer(minLength: 6)
             if let due = task.dueDate, DueDates.hasTimeOfDay(due), let date = DueDates.parse(due) {
                 Text(DueDates.timeLabel(date, display: dateDisplay))
-                    .font(.system(size: 11))
-                    .foregroundStyle(DueDates.isOverdue(due, now: Date()) ? MacTheme.coral : MacTheme.label3)
+                    .font(.system(size: 12))
+                    .foregroundStyle(DueDates.isDeadlinePressing(due, now: Date()) ? MacTheme.coral : MacTheme.label3)
             }
         }
         .padding(.horizontal, 8)
@@ -201,9 +201,11 @@ private struct MacTodayList: View {
             failure = "Choose a project first."
             return
         }
-        let input = TaskInput(title: title, projectLocalId: inbox, dueDate: DueDates.allDayISO(for: Date()))
         do {
-            _ = try services.store.createTask(input)
+            // Read as quick add reads it; due today unless the line names another day.
+            _ = try services.store.createTask(
+                parsed: parseQuickAddLine(title), projectLocalId: inbox, dueDate: DueDates.allDayISO(for: Date())
+            )
             newTitle = ""
             failure = nil
         } catch {

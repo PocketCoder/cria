@@ -30,6 +30,8 @@ struct TaskDetailView: View {
     @State private var expandingDescription = false
     @State private var choosingPriority = false
     @State private var choosingMove = false
+    /// Fields whose Add chip was tapped, so their empty row shows with its editor.
+    @State var revealed: Set<TaskFieldKind> = []
     #if os(macOS)
     @State private var sectionsReady = false
     #else
@@ -82,33 +84,23 @@ struct TaskDetailView: View {
         _descriptionDraft = State(initialValue: DescriptionDraft { html in
             var patch = TaskPatch()
             patch.description = html
-            presentation.attempt { _ = try store.updateTask(localId: taskLocalId, patch: patch) }
+            return presentation.attempt { _ = try store.updateTask(localId: taskLocalId, patch: patch) }
         })
     }
 
     var body: some View {
-        Group {
+        // The header is its own function: chained onto the rest, it was too much for the iOS type checker.
+        chrome(Group {
             if let task = live.value.task {
                 // Grouped on the Mac too (its default Form style is a two-column label layout, not the iOS cards).
-                form(task).formStyle(.grouped)
+                scrollingForm(task)
                     #if os(macOS)
                     .buttonStyle(FormRowButtonStyle())
                     #endif
             } else {
                 ContentUnavailableView("Task not found", systemImage: "questionmark.circle")
             }
-        }
-        #if os(macOS)
-        // A header in the panel, not a `.toolbar`: that one lands in the window toolbar, which re-tiled per task switch.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            TaskPanelHeader(project: live.value.currentProject, projects: live.value.projects) { headerButtons }
-        }
-        .modifier(InspectorEntrance())
-        #else
-        .navigationTitle(projectTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { headerButtons } }
-        #endif
+        })
         // The section feeds run here, not on a Form row, so they keep updating whichever rows are on screen.
         .task { await live.run() }
         .task { await feeds.comments.run() }
@@ -162,7 +154,10 @@ struct TaskDetailView: View {
             ) { html in
                 var patch = TaskPatch()
                 patch.description = html
-                apply(patch)
+                _ = try services.store.updateTask(localId: taskLocalId, patch: patch)
+            } onUnsaved: { html, problem in
+                descriptionDraft.restore(html)
+                sheets.failure = problem
             }
         }
         .navigationDestination(item: $openedCopy) { copyId in
@@ -177,15 +172,9 @@ struct TaskDetailView: View {
             taskLocalId: taskLocalId, choosingPriority: $choosingPriority, choosingMove: $choosingMove,
             projects: moveChoices, perform: perform, task: live.value.task, services: services, sheets: sheets,
             onPriority: { value in apply(TaskPatch(priority: value)) },
-            onMove: { id in
-                var patch = TaskPatch()
-                patch.projectLocalId = id
-                apply(patch)
-            }
+            onMove: moveTask
         ))
     }
-
-    private var projectTitle: String { live.value.currentProject?.title ?? "Task" }
 
     /// A menu-bar or keyboard command from the Mac shell, for the task on screen.
     private func perform(_ command: TaskCommand) {
@@ -203,9 +192,22 @@ struct TaskDetailView: View {
         }
     }
 
+    /// The form, able to scroll to a comment when a quote's jump arrow asks.
+    private func scrollingForm(_ task: TaskRecord) -> some View {
+        ScrollViewReader { proxy in
+            form(task).formStyle(.grouped)
+                .onChange(of: sheets.jumpToComment) { _, target in
+                    guard let target else { return }
+                    withMotion { proxy.scrollTo(CommentAnchor.id(target), anchor: .top) }
+                    sheets.jumpToComment = nil
+                }
+        }
+    }
+
     private func form(_ task: TaskRecord) -> some View {
         Form {
             Section {
+                TaskParentLink(relations: feeds.relations.value)
                 titleRow(task)
                 // The description belongs to the title: right under it on both platforms.
                 descriptionField(task)
@@ -278,7 +280,7 @@ extension TaskDetailView {
         // Centred on the check's 44pt tap area, which keeps its size but no longer pads the row below the title.
         HStack(alignment: .center, spacing: 8) {
             PriorityCheck(priority: task.priority, isDone: task.done, size: TaskInspectorStyle.ringSize) {
-                _ = apply(TaskPatch(done: !task.done))
+                apply(TaskPatch(done: !task.done))
             }
                 .padding(.vertical, -6)
             TextField("", text: $title, prompt: Text("Title"), axis: .vertical)
@@ -308,12 +310,11 @@ extension TaskDetailView {
         DescriptionField(
             services: services, taskLocalId: taskLocalId, html: task.description ?? "", draft: descriptionDraft
         ) {
-            descriptionDraft.finishEditing()
-            expandingDescription = true
+            expandingDescription = descriptionDraft.finishEditing()
         }
     }
 
-    private var headerButtons: some View {
+    var headerButtons: some View {
         let star = { if let task = live.value.task { _ = apply(TaskPatch(isFavorite: !task.isFavorite)) } }
         #if os(macOS)
         let menu = TaskDetailMacMenuActions(
@@ -324,12 +325,12 @@ extension TaskDetailView {
         )
         return TaskDetailHeaderButtons(
             services: services, task: live.value.task, state: sheets, onClose: closeTask, onDuplicate: duplicateTask,
-            onToggleStar: star, macMenu: menu
+            onToggleStar: star, fieldMenu: fieldMenuActions, macMenu: menu
         )
         #else
         return TaskDetailHeaderButtons(
             services: services, task: live.value.task, state: sheets, onClose: closeTask, onDuplicate: duplicateTask,
-            onToggleStar: star
+            onToggleStar: star, fieldMenu: fieldMenuActions
         )
         #endif
     }

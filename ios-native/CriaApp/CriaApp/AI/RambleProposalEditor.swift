@@ -27,7 +27,7 @@ struct RambleProposalEditor: View {
                     CriaTextField("Title", text: $proposal.title, axis: .vertical)
                 }
                 Section {
-                    DateFieldRow(title: "Due", iso: proposal.dueDate) { proposal.dueDate = $0.isEmpty ? nil : $0 }
+                    DateFieldRow(title: "Deadline", iso: proposal.dueDate) { proposal.dueDate = $0.isEmpty ? nil : $0 }
                     Picker(selection: $proposal.projectLocalId) {
                         Text("Default project").tag(String?.none)
                         ForEach(projects, id: \.localId) { Text($0.title).tag(Optional($0.localId)) }
@@ -37,7 +37,7 @@ struct RambleProposalEditor: View {
                     Picker(selection: $proposal.priority) {
                         ForEach(RambleProposal.priorityNames.indices, id: \.self) { Text(RambleProposal.priorityNames[$0]).tag($0) }
                     } label: {
-                        Label("Priority", systemImage: "flag")
+                        Label("Priority", systemImage: TaskSymbol.priority)
                     }
                 }
                 labelSection

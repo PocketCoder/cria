@@ -35,6 +35,8 @@ data are protected, and the known gaps. Paths are under `ios-native/`.
 - Only the user's chosen Vikunja server is contacted; no telemetry.
 - Shopping-list photo recognition uses Apple's Vision framework on the device, and the AI features use Apple's
   on-device model. Images and text are not sent to a third party.
+- Dictation (Ramble) uses speech recognition on the device only. Where a language has none, it is refused rather than
+  sent to Apple.
 
 ## The archived Tauri app
 

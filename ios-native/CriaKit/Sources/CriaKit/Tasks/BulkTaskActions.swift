@@ -31,8 +31,9 @@ extension CriaStore {
             do {
                 guard let record = try self.task(localId: localId) else { continue }
                 guard let patch = patchFor(record) else { continue }
+                let undo = try undoEntries(for: patch, before: record)
                 _ = try updateTask(localId: localId, patch: patch)
-                entries.append(TaskUndoStep.Entry(taskLocalId: localId, inverse: patch.inverse(restoring: record)))
+                entries += undo
                 sample = sample ?? patch
                 result.changed += 1
             } catch {

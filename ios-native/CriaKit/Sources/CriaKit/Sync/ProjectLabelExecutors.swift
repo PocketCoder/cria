@@ -49,50 +49,57 @@ public struct ProjectExecutor: OutboxExecutor {
     }
 
     public func execute(_ op: OutboxRow, api: ApiClient, store: CriaStore) async throws {
-        let localId = op.entityLocalId
-        guard let row = try store.pushRow(Self.select, localId) else { return }
-        let project = ProjectRecord(row: row)
-        let deleted: Bool = row["deleted"]
-        let lastSynced: String? = row["last_synced"]
+        guard let row = try store.pushRow(Self.select, op.entityLocalId) else { return }
+        let item = PushItem(record: ProjectRecord(row: row), deleted: row["deleted"], lastSynced: row["last_synced"])
+        switch try op.operation() {
+        case .create: try await create(op, item, api, store)
+        case .update: try await update(op, item, api, store)
+        case .delete: try await delete(item.record, api, store)
+        case .upload, .add, .remove: throw op.unsupported
+        }
+    }
 
-        switch op.op {
-        case "create":
-            if deleted {
-                try store.removeProjectLocally(localId: localId)
-                return
-            }
-            if project.serverId != nil { return }
-            if let cached = cachedCreateResponse(op.payload) {
-                try store.markCreated(table: "projects", localId: localId, serverId: cached, updatedAt: nil,
-                                      onlyIfUnchangedSince: nil, announcing: .projects)
-                return
-            }
-            let reply = try await api.send(.put, "/projects", body: try body(project, store: store))
-            let (created, raw) = try serverCopy(ProjectResponse.self, reply)
-            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
-            try store.markCreated(table: "projects", localId: localId, serverId: created.id, updatedAt: created.updated,
-                                  onlyIfUnchangedSince: project.updatedAt, lastSynced: raw, announcing: .projects)
-        case "update":
-            if deleted { return }
-            guard let serverId = project.serverId else { throw ApiError.blocked("Cannot update a project without server id") }
-            if try store.hasUnresolvedConflict(entityType: "project", localId: localId) { throw ApiError.conflictBlocked }
-            if let lastSynced, let current = try? await api.send(.get, "/projects/\(serverId)"), current.isSuccess,
-               try store.checkDivergence(lastSynced: lastSynced, serverPayload: current.data,
-                                         fields: CriaStore.projectConflictFields, entityType: "project", localId: localId) {
-                return
-            }
-            let reply = try await api.send(.post, "/projects/\(serverId)", body: try body(project, store: store))
-            let (updated, raw) = try serverCopy(ProjectResponse.self, reply)
-            try store.markPushed(table: "projects", localId: localId, updatedAt: updated.updated,
-                                 onlyIfUnchangedSince: project.updatedAt, lastSynced: raw, announcing: .projects)
-        case "delete":
-            if let serverId = project.serverId {
-                try await api.performIgnoring404(.delete, "/projects/\(serverId)")
-            }
-            try store.removeProjectLocally(localId: localId)
-        default:
+    private func create(_ op: OutboxRow, _ item: PushItem<ProjectRecord>, _ api: ApiClient, _ store: CriaStore) async throws {
+        let project = item.record
+        if item.deleted {
+            try store.removeProjectLocally(localId: project.localId)
             return
         }
+        if project.serverId != nil { return }
+        if let cached = cachedCreateResponse(op.payload) {
+            try store.markCreated(table: "projects", localId: project.localId, serverId: cached, updatedAt: nil,
+                                  onlyIfUnchangedSince: nil, announcing: .projects)
+            return
+        }
+        let found = try await api.recoverCreate(op, text: project.title, table: "projects", in: store, path: "/projects",
+                                                query: ["is_archived": "true"])
+        let (created, raw) = try await serverCopy(ProjectResponse.self, found: found) {
+            try await api.send(.put, "/projects", body: try body(project, store: store))
+        }
+        try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
+        try store.markCreated(table: "projects", localId: project.localId, serverId: created.id, updatedAt: created.updated,
+                              onlyIfUnchangedSince: project.updatedAt, lastSynced: raw, announcing: .projects)
+    }
+
+    private func update(_ op: OutboxRow, _ item: PushItem<ProjectRecord>, _ api: ApiClient, _ store: CriaStore) async throws {
+        let project = item.record
+        if item.deleted { return }
+        guard let serverId = project.serverId else { throw ApiError.blocked("Cannot update a project without server id") }
+        if try store.hasUnresolvedConflict(entityType: op.entityType, localId: project.localId) { throw ApiError.conflictBlocked }
+        if try await store.serverCopyDiverged(
+            api, path: "/projects/\(serverId)", lastSynced: item.lastSynced, fields: CriaStore.projectConflictFields, for: op
+        ) { return }
+        let reply = try await api.send(.post, "/projects/\(serverId)", body: try body(project, store: store))
+        let (updated, raw) = try serverCopy(ProjectResponse.self, reply)
+        try store.markPushed(table: "projects", localId: project.localId, updatedAt: updated.updated,
+                             onlyIfUnchangedSince: project.updatedAt, lastSynced: raw, announcing: .projects)
+    }
+
+    private func delete(_ project: ProjectRecord, _ api: ApiClient, _ store: CriaStore) async throws {
+        if let serverId = project.serverId {
+            try await api.performIgnoring404(.delete, "/projects/\(serverId)")
+        }
+        try store.removeProjectLocally(localId: project.localId)
     }
 }
 
@@ -128,52 +135,66 @@ public struct LabelExecutor: OutboxExecutor {
     }
 
     public func execute(_ op: OutboxRow, api: ApiClient, store: CriaStore) async throws {
-        let localId = op.entityLocalId
-        guard let row = try store.pushRow(Self.select, localId) else { return }
-        let label = LabelRecord(row: row)
-        let deleted: Bool = row["deleted"]
-        let lastSynced: String? = row["last_synced"]
-
-        switch op.op {
-        case "create":
-            if deleted {
-                try store.dropRow(table: "labels", localId: localId, announcing: [.labels])
-                return
-            }
-            if label.serverId != nil { return }
-            if let cached = cachedCreateResponse(op.payload) {
-                try store.markCreated(table: "labels", localId: localId, serverId: cached, updatedAt: nil,
-                                      onlyIfUnchangedSince: nil, announcing: .labels)
-                return
-            }
-            let reply = try await api.send(.put, "/labels", body: body(label))
-            let (created, raw) = try serverCopy(LabelResponse.self, reply)
-            try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
-            try store.markCreated(table: "labels", localId: localId, serverId: created.id, updatedAt: created.updated,
-                                  onlyIfUnchangedSince: label.updatedAt, lastSynced: raw, announcing: .labels)
-        case "update":
-            if deleted { return }
-            guard let serverId = label.serverId else { throw ApiError.blocked("Cannot update a label without server id") }
-            if try store.hasUnresolvedConflict(entityType: "label", localId: localId) { throw ApiError.conflictBlocked }
-            if let lastSynced, let current = try? await api.send(.get, "/labels/\(serverId)"), current.isSuccess,
-               try store.checkDivergence(lastSynced: lastSynced, serverPayload: current.data,
-                                         fields: CriaStore.labelConflictFields, entityType: "label", localId: localId) {
-                return
-            }
-            let reply = try await api.send(.post, "/labels/\(serverId)", body: body(label))
-            let (updated, raw) = try serverCopy(LabelResponse.self, reply)
-            try store.markPushed(table: "labels", localId: localId, updatedAt: updated.updated,
-                                 onlyIfUnchangedSince: label.updatedAt, lastSynced: raw, announcing: .labels)
-        case "delete":
-            if let serverId = label.serverId {
-                try await api.performIgnoring404(.delete, "/labels/\(serverId)")
-            }
-            try store.dropRow(table: "labels", localId: localId, announcing: [.labels, .tasks],
-                              also: [("DELETE FROM task_labels WHERE label_local_id = ?", [localId])])
-        default:
-            return
+        guard let row = try store.pushRow(Self.select, op.entityLocalId) else { return }
+        let item = PushItem(record: LabelRecord(row: row), deleted: row["deleted"], lastSynced: row["last_synced"])
+        switch try op.operation() {
+        case .create: try await create(op, item, api, store)
+        case .update: try await update(op, item, api, store)
+        case .delete: try await delete(item.record, api, store)
+        case .upload, .add, .remove: throw op.unsupported
         }
     }
+
+    private func create(_ op: OutboxRow, _ item: PushItem<LabelRecord>, _ api: ApiClient, _ store: CriaStore) async throws {
+        let label = item.record
+        if item.deleted {
+            try store.dropRow(table: "labels", localId: label.localId, announcing: [.labels])
+            return
+        }
+        if label.serverId != nil { return }
+        if let cached = cachedCreateResponse(op.payload) {
+            try store.markCreated(table: "labels", localId: label.localId, serverId: cached, updatedAt: nil,
+                                  onlyIfUnchangedSince: nil, announcing: .labels)
+            return
+        }
+        let found = try await api.recoverCreate(op, text: label.title, table: "labels", in: store, path: "/labels")
+        let (created, raw) = try await serverCopy(LabelResponse.self, found: found) {
+            try await api.send(.put, "/labels", body: body(label))
+        }
+        try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
+        try store.markCreated(table: "labels", localId: label.localId, serverId: created.id, updatedAt: created.updated,
+                              onlyIfUnchangedSince: label.updatedAt, lastSynced: raw, announcing: .labels)
+    }
+
+    private func update(_ op: OutboxRow, _ item: PushItem<LabelRecord>, _ api: ApiClient, _ store: CriaStore) async throws {
+        let label = item.record
+        if item.deleted { return }
+        guard let serverId = label.serverId else { throw ApiError.blocked("Cannot update a label without server id") }
+        if try store.hasUnresolvedConflict(entityType: op.entityType, localId: label.localId) { throw ApiError.conflictBlocked }
+        if try await store.serverCopyDiverged(
+            api, path: "/labels/\(serverId)", lastSynced: item.lastSynced, fields: CriaStore.labelConflictFields, for: op
+        ) { return }
+        let reply = try await api.send(.post, "/labels/\(serverId)", body: body(label))
+        let (updated, raw) = try serverCopy(LabelResponse.self, reply)
+        try store.markPushed(table: "labels", localId: label.localId, updatedAt: updated.updated,
+                             onlyIfUnchangedSince: label.updatedAt, lastSynced: raw, announcing: .labels)
+    }
+
+    private func delete(_ label: LabelRecord, _ api: ApiClient, _ store: CriaStore) async throws {
+        if let serverId = label.serverId {
+            try await api.performIgnoring404(.delete, "/labels/\(serverId)")
+        }
+        try store.dropRow(table: "labels", localId: label.localId, announcing: [.labels, .tasks],
+                          also: [("DELETE FROM task_labels WHERE label_local_id = ?", [label.localId])])
+    }
+}
+
+/// A create's result: the item an earlier, unanswered attempt left on the server, else the reply to sending it now.
+private func serverCopy<T: Decodable>(
+    _ type: T.Type, found: Data?, send: () async throws -> ApiResponse
+) async throws -> (T, String) {
+    guard let found else { return try serverCopy(type, try await send()) }
+    return (try JSONDecoder().decode(type, from: found), String(bytes: found, encoding: .utf8) ?? "")
 }
 
 /// The decoded server reply and its raw JSON, which becomes the row's `last_synced` (the conflict baseline).

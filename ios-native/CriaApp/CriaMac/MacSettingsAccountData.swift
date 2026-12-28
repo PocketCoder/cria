@@ -32,6 +32,10 @@ struct MacAccountPane: View {
         Section("Sharing") {
             MacSettingsSheetLink("Teams") { TeamsView(services: services) }
         }
+        Section("Automation") {
+            MacSettingsSheetLink("AI assistants (MCP)") { McpConnectView(services: services) }
+            MacSettingsSheetLink("Bots") { BotUsersView(services: services) }
+        }
         Section {
             Button("Sign out…") { confirmingSignOut = true }
                 .confirmationDialog("Sign out of Cria?", isPresented: $confirmingSignOut) {

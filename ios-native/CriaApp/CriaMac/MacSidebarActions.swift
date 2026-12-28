@@ -79,7 +79,8 @@ final class MacSidebarActions {
         do { try work() } catch { fail(title, error) }
     }
 
-    private func fail(_ title: String, _ error: any Error) {
+    /// Shows an alert on the window, also for actions outside the sidebar (task keys, dropped files, board lanes).
+    func fail(_ title: String, _ error: any Error) {
         failureTitle = title
         failure = ErrorMessage.text(for: error)
     }
@@ -117,7 +118,7 @@ struct MacSidebarSheets: ViewModifier {
                 if let title = sheets.duplicatingTitle {
                     ProgressView("Duplicating \(title)…")
                         .padding(20)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                 }
             }
             .modifier(MacSidebarAlerts(services: services, sheets: sheets))
@@ -253,11 +254,7 @@ private struct MacLabelManager: View {
         } message: { target in
             Text(target.message)
         }
-        .alert("Could not delete", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert("Could not delete", message: $failure)
         .task { await live.run() }
     }
 }

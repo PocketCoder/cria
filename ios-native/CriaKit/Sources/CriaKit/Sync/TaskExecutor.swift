@@ -16,11 +16,11 @@ public struct TaskExecutor: OutboxExecutor {
         guard var task = try store.pushTask(localId: localId) else { return }  // permanently gone
         let prefix = await api.currentVersion().basePath
         task.record = try store.withResolvedDescription(task.record, base: await api.serverBase() ?? "", apiPrefix: prefix)
-        switch op.op {
-        case "create": try await create(op, task, api, store)
-        case "update": try await update(op, task, api, store)
-        case "delete": try await delete(task, api, store)
-        default: return
+        switch try op.operation() {
+        case .create: try await create(op, task, api, store)
+        case .update: try await update(op, task, api, store)
+        case .delete: try await delete(task, api, store)
+        case .upload, .add, .remove: throw op.unsupported
         }
     }
 
@@ -42,10 +42,15 @@ public struct TaskExecutor: OutboxExecutor {
             // Zero or negative ids are pseudo-projects (Favorites, saved filters), never a real destination.
             throw ApiError.blocked("Project not yet synced")
         }
-        let response = try await api.send(
-            .put, "/projects/\(projectServerId)/tasks", body: taskToBody(task.record, projectServerId: projectServerId)
-        )
-        let (created, raw) = try Self.decoded(response)
+        let (created, raw): (TaskResponse, String)
+        if let found = try await api.recoverCreate(op, text: task.record.title, table: "tasks", in: store, path: "/tasks",
+                                                   filteredBy: "project_id = \(projectServerId)") {
+            (created, raw) = (try JSONDecoder().decode(TaskResponse.self, from: found), String(bytes: found, encoding: .utf8) ?? "")
+        } else {
+            (created, raw) = try Self.decoded(try await api.send(
+                .put, "/projects/\(projectServerId)/tasks", body: taskToBody(task.record, projectServerId: projectServerId)
+            ))
+        }
         try store.cacheCreateResponse(opId: op.id, payload: op.payload, serverId: created.id)
         try store.markTaskSynced(localId: localId, serverId: created.id, updatedAt: created.updated, lastSynced: raw, opId: op.id)
     }
@@ -64,13 +69,9 @@ public struct TaskExecutor: OutboxExecutor {
         }
         let projectServerId = try store.pushProjectServerId(localId: task.record.projectLocalId)
         let reminders = try store.pushReminders(taskLocalId: localId)
-        if let lastSynced = task.lastSynced, let current = try? await api.send(.get, "/tasks/\(serverId)"), current.isSuccess {
-            let diverged = try store.checkDivergence(
-                lastSynced: lastSynced, serverPayload: current.data, fields: taskConflictFields, entityType: "task", localId: localId
-            )
-            if diverged { return }
-        }
-        // A failed GET skips the check: the push itself may fail and retry.
+        if try await store.serverCopyDiverged(
+            api, path: "/tasks/\(serverId)", lastSynced: task.lastSynced, fields: taskConflictFields, for: op
+        ) { return }
         var body = taskToBody(task.record, projectServerId: projectServerId.flatMap { $0 > 0 ? $0 : nil }, reminders: reminders)
         // Vikunja's task update resets the cover image when the body leaves it out: send the stored choice (0 clears
         // it), or for a row with none stored yet whatever the server last held, so an edit keeps a cover set in
@@ -109,11 +110,7 @@ public struct TaskExecutor: OutboxExecutor {
     }
 }
 
-struct PushTask {
-    var record: TaskRecord
-    let deleted: Bool
-    let lastSynced: String?
-}
+typealias PushTask = PushItem<TaskRecord>
 
 extension CriaStore {
     /// The task row as the executor needs it, including soft-deleted rows.
@@ -210,7 +207,8 @@ extension CriaStore {
                 """, arguments: [record.localId]) ?? false
             if !pending {
                 try connection.enqueue(
-                    .task, localId: record.localId, operation: .create, payload: CriaStore.taskPayload(record), at: isoNow()
+                    .task, localId: record.localId, operation: .create, payload: CriaStore.taskPayload(record), at: isoNow(),
+                    checkArchived: false
                 )
             }
         }

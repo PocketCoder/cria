@@ -22,25 +22,29 @@ extension CommentsSection {
     private func macRow(_ comment: CommentRecord) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text(initials(comment.authorName ?? "You"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color(.primary))
-                .frame(width: 24, height: 24)
+                .frame(width: 28, height: 28)
                 .background(Color(.heather600).opacity(0.15), in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(comment.authorName ?? "You").font(.system(size: 12, weight: .semibold))
                     if let stamp = Self.timestamp(comment) {
-                        Text(stamp).font(.system(size: 11)).foregroundStyle(MacTheme.label3)
+                        Text(stamp).font(.system(size: 12)).foregroundStyle(MacTheme.label3)
                     }
                 }
                 .accessibilityElement(children: .combine)
                 // A web view with its own stylesheet (RichTextView), so the body type is set there, not here.
-                RichTextView(html: comment.comment, services: services)
+                CommentBodyView(comment: comment, thread: comments, services: services, state: state)
                 reactionBar(comment)
             }
         }
+        .id(CommentAnchor.id(comment.serverId))
         .contextMenu {
+            if comment.serverId > 0 {
+                Button("Reply", systemImage: "arrowshape.turn.up.left") { state.replyingTo = comment }
+            }
             Button("Edit Comment", systemImage: "pencil") { state.editingComment = comment }
             if let url = services.commentWebURL(task: task, commentServerId: comment.serverId) {
                 Button("Copy Link to Comment", systemImage: "link") { state.copyLink(url, notice: "Comment link copied") }
@@ -57,13 +61,12 @@ struct MacCommentComposer: View {
     let services: AppServices
     let taskLocalId: String
     let state: TaskDetailPresentation
-    @State private var text = ""
 
-    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmed: String { CommentDrafts.shared[taskLocalId].trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         HStack(spacing: 6) {
-            TextField("Add a comment", text: $text)
+            TextField("Add a comment", text: CommentDrafts.shared.binding(for: taskLocalId))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .onSubmit(send)
@@ -89,7 +92,7 @@ struct MacCommentComposer: View {
         .padding(.leading, 10)
         .padding(.trailing, 4)
         .frame(height: 30)
-        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 8))
+        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
         .animation(.easeOut(duration: 0.15), value: trimmed.isEmpty)
     }
 
@@ -97,8 +100,9 @@ struct MacCommentComposer: View {
         let body = trimmed
         guard !body.isEmpty else { return }
         let html = "<p>\(Self.escape(body))</p>"
-        state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html) }
-        text = ""
+        // The text stays when saving fails (an archived project, say).
+        guard state.attempt({ _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html) }) else { return }
+        CommentDrafts.shared[taskLocalId] = ""
     }
 
     private static func escape(_ text: String) -> String {

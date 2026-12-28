@@ -14,11 +14,14 @@ struct MacKanbanLanes: View {
     let lanes: [KanbanLane]
     let labels: [String: [LabelRecord]]
     let subtaskInfo: KanbanSubtaskInfo
+    /// Assignees by task local id, for the cards' avatars.
+    let assignees: [String: [AssigneeRecord]]
     let readOnly: Bool
     /// Moves a task to the end of a column.
     let onMove: (String, KanbanColumn) -> Void
     @Environment(\.taskOpener) private var openTask
     @Environment(UndoCenter.self) private var undo: UndoCenter?
+    @State private var failure: String?
 
     var body: some View {
         ScrollView([.horizontal, .vertical]) {
@@ -39,6 +42,18 @@ struct MacKanbanLanes: View {
             .padding(16)
         }
         .scrollIndicators(Theme.horizontalScrollIndicators)
+        .failureAlert(message: $failure)
+    }
+
+    /// False when the change was refused (the alert says why).
+    private func toggleDone(_ task: TaskRecord) -> Bool {
+        do {
+            try undo.updateTask(services, localId: task.localId, patch: TaskPatch(done: !task.done))
+            return true
+        } catch {
+            failure = ErrorMessage.text(for: error)
+            return false
+        }
     }
 
     private func row(_ lane: KanbanLane) -> some View {
@@ -49,7 +64,7 @@ struct MacKanbanLanes: View {
             }
         }
         .padding(.vertical, 10)
-        .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5) }
+        .overlay(alignment: .top) { Rectangle().fill(Color(.border)).frame(height: 0.5) }
     }
 
     @ViewBuilder private func header(_ lane: KanbanLane) -> some View {
@@ -57,7 +72,7 @@ struct MacKanbanLanes: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: Theme.checkGap) {
                     PriorityCheck(priority: parent.priority, isDone: parent.done, size: 16) {
-                        _ = try? undo.updateTask(services, localId: parent.localId, patch: TaskPatch(done: !parent.done))
+                        toggleDone(parent)
                     }
                     Button { openTask?(parent.localId) } label: {
                         Text(parent.title)
@@ -71,12 +86,12 @@ struct MacKanbanLanes: View {
                     .buttonStyle(.plain)
                     .macPointer()
                     if let progress = subtaskInfo.progress[parent.localId] {
-                        MacSignal.subtasks(done: progress.done, total: progress.total).font(.system(size: 11))
+                        MacSignal.subtasks(done: progress.done, total: progress.total).font(.system(size: 12))
                     }
                 }
                 if let home = columns.first(where: { $0.bucket.localId == lane.parentColumn }) {
                     Text("In \(home.bucket.title)")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(MacTheme.label2)
                         .padding(.leading, 16 + Theme.checkGap)
                 }
@@ -97,7 +112,7 @@ struct MacKanbanLanes: View {
         .padding(8)
         .frame(width: Self.columnWidth, alignment: .top)
         .frame(minHeight: 44, alignment: .top)
-        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         .modifier(KanbanDropTarget(enabled: !readOnly) { taskId in
             guard !column.tasks.contains(where: { $0.localId == taskId }) else { return false }
             onMove(taskId, column)
@@ -105,17 +120,14 @@ struct MacKanbanLanes: View {
         })
     }
 
-    @ViewBuilder private func card(_ task: TaskRecord, in column: KanbanColumn) -> some View {
-        let view = KanbanCardView(
+    private func card(_ task: TaskRecord, in column: KanbanColumn) -> some View {
+        KanbanCardView(
             services: services, task: task, labels: labels[task.localId] ?? [],
+            assignees: assignees[task.localId] ?? [],
             moveTargets: readOnly ? [] : columns.filter { $0.bucket.localId != column.bucket.localId },
             onMove: { onMove(task.localId, $0) },
+            onDragStart: readOnly ? nil : {},
             progress: subtaskInfo.progress[task.localId]
         )
-        if readOnly {
-            view
-        } else {
-            view.onDrag { NSItemProvider(object: KanbanPayload.make(task.localId) as NSString) }
-        }
     }
 }

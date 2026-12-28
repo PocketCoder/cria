@@ -108,7 +108,7 @@ struct InspectorRemindersValue: View {
             DatePicker("Remind at", selection: $customDate)
             HStack {
                 if customDate <= Date() {
-                    Text("Pick a future time").font(.system(size: 11)).foregroundStyle(MacTheme.label2)
+                    Text("Pick a future time").font(.system(size: 12)).foregroundStyle(MacTheme.label2)
                 }
                 Spacer()
                 Button("Cancel") { choosingTime = false }
@@ -154,6 +154,10 @@ struct InspectorRemindersValue: View {
 
     private func add(_ input: ReminderInput) {
         state.attempt { try services.store.addReminder(taskLocalId: task.localId, input) }
+        Task {
+            await NotificationPermission.askForReminder()
+            await readSystemDenied()
+        }
     }
 
     /// "On time · 17:30", "1 hour before · 16:30", or a fixed reminder's date and time.
@@ -186,7 +190,7 @@ struct InspectorLabelsValue: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(MacTheme.label2)
                     .frame(width: 24, height: 24)
-                    .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: 7))
+                    .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
             }
             .buttonStyle(.plain)
             .macPointer()

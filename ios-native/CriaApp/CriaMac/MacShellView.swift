@@ -13,6 +13,8 @@ struct MacShellView: View {
     @State private var undoCenter = UndoCenter()
     @State private var inbox = NotificationInbox()
     @State private var firstSync = FirstSyncGate()
+    /// Design system v2: the task open as a card in its list; ⌘I opens it in the floating inspector.
+    @State private var inlineTask = InlineTaskState()
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no account, so no notifications to poll.
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
@@ -37,8 +39,17 @@ struct MacShellView: View {
                 .searchFocused($searchFocused)
                 .toolbar { MacToolbar(actions: actions, services: services) }
         }
-        .onExitCommand { actions.openTaskId = nil }
+        // Esc closes the inspector first, then the card in the list.
+        .onExitCommand {
+            if actions.openTaskId != nil {
+                actions.openTaskId = nil
+            } else {
+                withMotion(.snappy(duration: 0.25)) { inlineTask.id = nil }
+            }
+        }
         .onChange(of: actions.searchRequest) { searchFocused = true }
+        .task { await TimeTracker.shared.run(services) }
+        .modifier(TimerFailureAlert())
         .background(HostWindowReader { keys.window = $0 })
         .onAppear { keys.install(actions: actions, services: services) }
         .onDisappear { keys.remove() }
@@ -49,8 +60,10 @@ struct MacShellView: View {
             navigation.state.setPath([], for: .browse)
             actions.openTaskId = nil
             actions.selectedTaskId = nil
+            inlineTask.id = nil
         }
         .environment(\.taskCloser, actions.closer)
+        .environment(\.inlineTaskState, inlineTask)
         .environment(navigation)
         .environment(undoCenter)
         .environment(inbox)
@@ -140,7 +153,7 @@ private struct MacContent: View {
         NavigationStack(path: navigation.pathBinding(for: .browse)) {
             root
                 .criaCanvas()
-                .navigationDestination(for: Route.self) { MacRouteDestination(route: $0, services: services).criaCanvas() }
+                .navigationDestination(for: Route.self) { RouteDestination(route: $0, services: services).criaCanvas() }
         }
         .environment(\.taskOpener, actions.opener)
         .environment(\.openTaskState, actions.panel)
@@ -199,22 +212,20 @@ private struct MacSelectionScreen: View {
         case .inbox:
             // The default project's own page, so Inbox has its views (List, Board, Table, Gantt) and project menu.
             if let localId = services.rememberedDefaultProjectLocalId() {
-                let title = (try? services.store.project(localId: localId))?.title ?? "Inbox"
-                ProjectScreen(services: services, projectLocalId: localId, title: title)
+                ProjectScreen(services: services, projectLocalId: localId, title: "Inbox")
             } else {
                 InboxScreen(services: services)
             }
         case .today: SmartViewScreen(services: services, view: .today, title: "Today")
         case .upcoming: SmartViewScreen(services: services, view: .upcoming, title: "Upcoming")
         case .favorites: TaskListView(services: services, source: .favorites, title: "Favourites")
+        case .unread: TaskListView(services: services, source: .unread, title: "Unread")
         case .search: SearchScreen(services: services, query: "")
         case .project(let localId):
-            let title = (try? services.store.project(localId: localId))?.title ?? "Project"
-            ProjectScreen(services: services, projectLocalId: localId, title: title)
+            ProjectScreen(services: services, projectLocalId: localId, title: "Project")
         case .savedFilter(let serverId): SavedFilterScreen(services: services, serverId: serverId)
         case .label(let localId):
-            let title = (try? services.store.labels())?.first { $0.localId == localId }?.title ?? "Label"
-            TaskListView(services: services, source: .label(localId), title: title)
+            LabelTasksScreen(services: services, labelLocalId: localId)
         }
     }
 }
@@ -240,6 +251,8 @@ struct MacTaskInspector: View {
                     .dropDestination(for: URL.self) { urls, _ in attach(urls, to: id) }
             }
             .environment(\.taskOpener, actions.opener)
+            // Subtask rows in the inspector open there, not as cards inside it.
+            .environment(\.inlineTaskState, nil)
             .scrollContentBackground(.hidden)
             .background(MacTheme.inspector)
         }
@@ -248,38 +261,22 @@ struct MacTaskInspector: View {
     /// Files dropped on a task's detail are queued as attachments, as the iOS Add file does.
     private func attach(_ urls: [URL], to taskLocalId: String) -> Bool {
         var queued = false
+        var failures: [String] = []
         for url in urls where url.isFileURL {
-            guard let data = try? Data(contentsOf: url) else { continue }
+            let name = url.lastPathComponent
+            guard let data = try? Data(contentsOf: url) else {
+                failures.append("Could not read \(name).")
+                continue
+            }
             let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            if (try? services.attachFile(taskLocalId: taskLocalId, fileName: url.lastPathComponent, mime: mime, data: data)) != nil {
+            do {
+                _ = try services.attachFile(taskLocalId: taskLocalId, fileName: name, mime: mime, data: data)
                 queued = true
+            } catch {
+                failures.append("Could not attach \(name). \(ErrorMessage.text(for: error))")
             }
         }
+        if !failures.isEmpty { actions.failure = failures.joined(separator: " ") }
         return queued
-    }
-}
-
-/// Screens pushed from a list: a copy of the iOS `RouteDestination`, which lives in the excluded iOS shell.
-struct MacRouteDestination: View {
-    let route: Route
-    let services: AppServices
-
-    var body: some View {
-        switch route {
-        case .project(let localId):
-            let title = (try? services.store.project(localId: localId))?.title ?? "Project"
-            ProjectScreen(services: services, projectLocalId: localId, title: title)
-        case .favorites:
-            TaskListView(services: services, source: .favorites, title: "Favourites")
-        case .label(let localId):
-            let title = (try? services.store.labels())?.first { $0.localId == localId }?.title ?? "Label"
-            TaskListView(services: services, source: .label(localId), title: title)
-        case .task(let localId):
-            TaskDetailView(services: services, taskLocalId: localId)
-        case .inbox:
-            InboxScreen(services: services)
-        case .savedFilter(let serverId):
-            SavedFilterScreen(services: services, serverId: serverId)
-        }
     }
 }

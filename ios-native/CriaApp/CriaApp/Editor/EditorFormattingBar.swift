@@ -39,11 +39,7 @@ struct EditorFormattingBar: View {
             .padding(.horizontal, 4)
         }
         .foregroundStyle(Color(.foreground))
-        // iOS 26 draws the keyboard-style input view see-through, so the form showed behind the buttons. A solid
-        // material capsule keeps them readable over anything.
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color(.mutedForeground).opacity(0.2)))
-        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        .modifier(FormattingBarSurface())
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .frame(height: EditorAccessoryView.barHeight)
@@ -105,12 +101,30 @@ struct EditorFormattingBar: View {
     private func barButton(_ symbol: String, _ label: String, on isOn: Bool? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(minWidth: 40, minHeight: 40)
-                .background(isOn == true ? Color(.primary).opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                .frame(minWidth: 44, minHeight: 44)
+                .background(
+                    isOn == true ? Color(.primary).opacity(0.15) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: Theme.controlRadius)
+                )
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn == true ? .isSelected : [])
         .accessibilityShowsLargeContentViewer()
+    }
+}
+
+/// iOS 26 draws the keyboard-style input view see-through, so the form shows behind the buttons. The glass is tinted
+/// with the cell colour to keep them readable over it; earlier versions use a solid material capsule.
+private struct FormattingBarSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.glassEffect(.regular.tint(Color(.cell).opacity(0.6)), in: Capsule())
+        } else {
+            content
+                .background(.regularMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color(.mutedForeground).opacity(0.2)))
+                .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        }
     }
 }
 

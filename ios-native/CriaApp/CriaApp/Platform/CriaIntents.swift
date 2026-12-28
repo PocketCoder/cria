@@ -5,8 +5,9 @@ import WidgetKit
 // Siri, Shortcuts and Spotlight actions. Shared by iOS and macOS: App Intents run in the app's own process on both.
 // The widget extension has its own tick intent (`CriaWidgets/WidgetIntents.swift`), which is not part of this target.
 
-/// "Add task" for Siri, Shortcuts and the Action button. Files the task in the capture project of the shared
-/// database; the outbox pushes it the next time the app syncs.
+/// "Add task" for Siri, Shortcuts and the Action button. The title is read as quick add reads it (dates, priority,
+/// labels, `+project`). Files the task in the capture project of the shared database; the outbox pushes it the next
+/// time the app syncs.
 struct AddTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Add task"
     static let description = IntentDescription("Adds a task to Cria.")
@@ -23,7 +24,7 @@ struct AddTaskIntent: AppIntent {
         if title.isEmpty { return .result(dialog: "A task needs a title.") }
         guard SignedInFlag.isSignedIn() else { return .result(dialog: "Sign in to Cria first.") }
         let store = CriaStore(database: try CriaPaths.openDatabase())
-        guard try store.captureTask(title: title) != nil else {
+        guard try store.captureTask(line: title) != nil else {
             return .result(dialog: "Open Cria and sign in first.")
         }
         // The running app hears this and pushes the task; the widget shows it at once.

@@ -52,35 +52,54 @@ public func quickAddNeedsQuoting(_ name: String) -> Bool {
     name.range(of: "^\(bareName)$", options: .regularExpression) == nil
 }
 
+/// How a quick-add line is read. `detectDates` off (Settings > Customise) leaves dates in the title. A date typed
+/// without a time takes `defaultDueTime` (Vikunja-web's `default_due_time`, see `QuickAddDefaults`); a phrase that
+/// names a time keeps it. With `expanded` on (Settings > Quick add) the line may also use `p1` to `p4`, `every!`,
+/// `{deadline}`, `9-10am` and `for 1h`; see `QuickAddExpanded.swift`. It is off for lines Vikunja-web would read, such
+/// as Ramble's.
+public struct QuickAddOptions: Sendable {
+    public var now: Date
+    public var mode: QuickAddMagicMode
+    public var calendar: Calendar
+    public var detectDates: Bool
+    public var defaultDueTime: DefaultDueTime?
+    public var expanded: Bool
+
+    public init(
+        now: Date = Date(), mode: QuickAddMagicMode = .default, calendar: Calendar = .cria, detectDates: Bool = true,
+        defaultDueTime: DefaultDueTime? = nil, expanded: Bool = false
+    ) {
+        self.now = now
+        self.mode = mode
+        self.calendar = calendar
+        self.detectDates = detectDates
+        self.defaultDueTime = defaultDueTime
+        self.expanded = expanded
+    }
+}
+
 /// Parses a quick-add line the way Vikunja-web's Quick Add Magic does: `Buy milk tomorrow at 5pm *groceries !2 @alice +Personal`.
 /// The steps and their order follow Vikunja-web's `parseTaskText` (labels, project, priority, assignees, repeats,
 /// then the date); see `QuickAddSymbols.swift` and `QuickAddMagicDate.swift` for where Cria differs on purpose.
 /// Input wrapped in a matching pair of quotes is a literal title in every mode. A title left empty by the magic stays
-/// empty here; use `parseQuickAddTask` for the line a task is created from. With `detectDates` off (Settings >
-/// Customise) dates stay in the title. A date typed without a time takes `defaultDueTime` (Vikunja-web's
-/// `default_due_time`, see `QuickAddDefaults`); a phrase that names a time keeps it. With `expanded` on (Settings >
-/// Quick add) the line may also use `p1` to `p4`, `every!`, `{deadline}`, `9-10am` and `for 1h`; see
-/// `QuickAddExpanded.swift`. It is off for lines Vikunja-web would read, such as Ramble's.
-public func parseQuickAdd(
-    _ input: String,
-    now: Date = Date(),
-    mode: QuickAddMagicMode = .default,
-    calendar: Calendar = .cria,
-    detectDates: Bool = true,
-    defaultDueTime: DefaultDueTime? = nil,
-    expanded: Bool = false
-) -> QuickAddResult {
+/// empty here; use `parseQuickAddTask` for the line a task is created from.
+public func parseQuickAdd(_ input: String, options: QuickAddOptions = QuickAddOptions()) -> QuickAddResult {
     if let literal = unquoteLiteral(input) { return plainTitle(input, title: literal) }
-    guard let prefixes = mode.prefixes else { return plainTitle(input) }
+    guard let prefixes = options.mode.prefixes else { return plainTitle(input) }
+    let expanded = options.expanded
     var work = QuickAddWorkingText(input)
     var result = plainTitle("")
     scanSymbols(&work, prefixes: prefixes, expanded: expanded, into: &result)
-    let repeats = (expanded ? quickAddCutCompletionRepeat(from: &work) : nil) ?? quickAddCutRepeat(from: &work)
+    let extraRepeat = expanded ? quickAddCutCompletionRepeat(from: &work) ?? expandedCutRepeat(from: &work) : nil
+    let repeats = extraRepeat ?? quickAddCutRepeat(from: &work)
     result.repeatAfter = repeats?.after
     result.repeatMode = repeats?.mode
-    if detectDates {
+    if options.detectDates {
         cutReminders(&work, into: &result)
-        let context = QuickAddDateContext(now: now, calendar: calendar, defaultDueTime: defaultDueTime, rules: CriaRules.current)
+        let context = QuickAddDateContext(
+            now: options.now, calendar: options.calendar, defaultDueTime: options.defaultDueTime, rules: CriaRules.current,
+            expanded: expanded
+        )
         scanDates(&work, expanded: expanded, context: context, into: &result)
     }
     return assemble(work, into: result)
@@ -107,19 +126,8 @@ private func scanDates(
 
 /// The parse a typed line creates its task from: when the magic leaves no title (the line is only tokens, or an
 /// empty quoted pair) the line stays a literal title and nothing parsed from it applies.
-public func parseQuickAddTask(
-    _ input: String,
-    now: Date = Date(),
-    mode: QuickAddMagicMode = .default,
-    calendar: Calendar = .cria,
-    detectDates: Bool = true,
-    defaultDueTime: DefaultDueTime? = nil,
-    expanded: Bool = false
-) -> QuickAddResult {
-    let parsed = parseQuickAdd(
-        input, now: now, mode: mode, calendar: calendar, detectDates: detectDates, defaultDueTime: defaultDueTime,
-        expanded: expanded
-    )
+public func parseQuickAddTask(_ input: String, options: QuickAddOptions = QuickAddOptions()) -> QuickAddResult {
+    let parsed = parseQuickAdd(input, options: options)
     let blank = input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     return parsed.title.isEmpty && !blank ? plainTitle(input) : parsed
 }

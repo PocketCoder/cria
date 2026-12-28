@@ -47,7 +47,7 @@ final class TableCellsTests: XCTestCase {
         XCTAssertNil(TableCells.sortSummary([]))
         XCTAssertEqual(TableCells.sortSummary(TableSort.defaultKeys), "#, highest first")
         XCTAssertEqual(
-            TableCells.sortSummary([TableSortKey(column: .dueDate, direction: .asc)]), "Due Date, earliest first"
+            TableCells.sortSummary([TableSortKey(column: .dueDate, direction: .asc)]), "Deadline, earliest first"
         )
         XCTAssertEqual(TableCells.sortSummary([TableSortKey(column: .title, direction: .desc)]), "Title, Z to A")
     }

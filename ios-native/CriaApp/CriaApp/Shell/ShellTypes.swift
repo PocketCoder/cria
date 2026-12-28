@@ -30,6 +30,8 @@ extension AppTab {
 struct TabCounts: Equatable, Sendable {
     var today = 0
     var inbox = 0
+    /// Open tasks with comments not yet read (the Mac sidebar's Unread row).
+    var unread = 0
 
     static func read(_ store: CriaStore, inboxLocalId: String?) throws -> TabCounts {
         let today = try store.smartGroups(.today).reduce(0) { $0 + $1.items.count }
@@ -39,6 +41,12 @@ struct TabCounts: Equatable, Sendable {
 }
 
 /// A quick-add request from a `cria://add` link. Identifiable so a sheet can bind to it.
+/// A sheet the iPad command palette opens from the shell.
+enum PaletteSheet: String, Identifiable {
+    case ramble, photo, settings
+    var id: String { rawValue }
+}
+
 struct QuickAddRequest: Identifiable {
     let id = UUID()
     let title: String

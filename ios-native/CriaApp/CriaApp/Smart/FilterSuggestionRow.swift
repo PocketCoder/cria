@@ -6,6 +6,8 @@ import SwiftUI
 struct FilterSuggestionRow: View {
     let services: AppServices
     @Binding var query: String
+    /// Label and project titles, read once instead of at every key.
+    @State private var titles = ReadOnce<AutocompleteKind, [String]>()
 
     var body: some View {
         let options = suggestions
@@ -34,8 +36,8 @@ struct FilterSuggestionRow: View {
         let pool: [String]
         switch context.kind {
         case .field: pool = filterFields
-        case .label: pool = ((try? services.store.labels()) ?? []).map(\.title)
-        case .project: pool = ((try? services.store.projects()) ?? []).map(\.title)
+        case .label: pool = titles.value(for: .label) { ((try? services.store.labels()) ?? []).map(\.title) }
+        case .project: pool = titles.value(for: .project) { ((try? services.store.projects()) ?? []).map(\.title) }
         case .assignee: pool = []
         }
         let wanted = context.prefix.lowercased()

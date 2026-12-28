@@ -7,7 +7,7 @@ import UserNotifications
 
 /// The reminder presets relative to the due date, shared by the Reminders section and the inspector's Add menu.
 let reminderPresets: [(title: String, period: Int)] = [
-    ("At due time", 0), ("5 minutes before", -300), ("1 hour before", -3600)
+    ("At the deadline", 0), ("5 minutes before", -300), ("1 hour before", -3600)
 ]
 
 /// The due date, its repeat and the reminders, together. Reminders ride the task update, so each change is queued
@@ -21,11 +21,13 @@ struct ReminderSection: View {
     let task: TaskRecord
     let reminders: [ReminderRecord]
     let state: TaskDetailPresentation
-    let onEditDue: () -> Void
-    let applyRepeat: (TaskPatch) -> Void
+    /// Repeat gets its row once the task has a date or a repeat, or its Add chip was tapped.
+    var showsRepeat = true
+    let onPickDate: (TaskDateField) -> Void
+    let apply: (TaskPatch) -> Void
     let onCustomRepeat: () -> Void
     @State private var custom: Date?
-    @State private var systemDenied = false
+    @State private var permission: UNAuthorizationStatus?
 
     var body: some View {
         Section(Self.sectionTitle) {
@@ -33,23 +35,19 @@ struct ReminderSection: View {
             // The inspector's field box has the due date and repeat; this section keeps the reminders.
             if task.dueDate != nil && !task.done { postponeMenu }
             #else
-            DateValueRow(title: "Due", systemImage: "calendar", iso: task.dueDate, action: onEditDue)
-                .task(id: scenePhase) {
-                    // Read again on coming back from iOS Settings, so the warning clears once notifications are allowed.
-                    systemDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
-                }
-            if task.dueDate != nil && !task.done { postponeMenu }
-            if task.dueDate != nil || task.repeatAfter > 0 || task.repeatMode != 0 {
-                RepeatRow(task: task, apply: applyRepeat, onCustom: onCustomRepeat)
+            if hasDates { datesRow }
+            if !(task.dueDate ?? "").isEmpty && !task.done { postponeMenu }
+            if showsRepeat {
+                RepeatRow(task: task, apply: apply, onCustom: onCustomRepeat)
             }
             #endif
-            // Position as identity: two reminders can read the same ("1 day before due date" twice).
+            // Position as identity: two reminders can read the same ("1 day before deadline" twice).
             ForEach(Array(reminders.enumerated()), id: \.offset) { _, reminder in
                 ReminderRow(services: services, taskLocalId: task.localId, reminder: reminder, state: state)
             }
-            if !reminders.isEmpty && (systemDenied || !preferences.notificationsEnabled) { notificationWarning }
-            #if os(macOS)
-            // The Add row is always here, so it carries the read the iOS due row does.
+            if !reminders.isEmpty && (permission?.allowsDelivery == false || !preferences.notificationsEnabled) { notificationWarning }
+            // The Add row is always here, so it carries the read. Again on coming back from Settings, so the warning
+            // clears once notifications are allowed.
             Group {
                 if let custom {
                     customRows(custom)
@@ -57,25 +55,31 @@ struct ReminderSection: View {
                     addMenu
                 }
             }
-            .task(id: scenePhase) { await readSystemDenied() }
-            #else
-            if let custom {
-                customRows(custom)
-            } else {
-                addMenu
-            }
-            #endif
+            .task(id: scenePhase) { permission = await NotificationPermission.status() }
         }
+    }
+
+    private var hasDates: Bool { [task.dueDate, task.startDate, task.endDate].contains { !($0 ?? "").isEmpty } }
+
+    /// The due date, or the start and end span, or both, in one row whose menu sets any of them.
+    private var datesRow: some View {
+        let summary = TaskDatesSummary.text(task, display: dateDisplay)
+        return Menu {
+            TaskDatesMenuItems(task: task, apply: apply, onPickDate: onPickDate)
+        } label: {
+            HStack {
+                Label("Dates", systemImage: "calendar").foregroundStyle(Color(.foreground))
+                Spacer()
+                Text(summary).foregroundStyle(Color(.primary)).lineLimit(1)
+            }
+        }
+        .accessibilityValue(summary)
     }
 
     #if os(macOS)
     private static var sectionTitle: LocalizedStringKey { "Reminders" }
-
-    private func readSystemDenied() async {
-        systemDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
-    }
     #else
-    private static var sectionTitle: LocalizedStringKey { "Due & reminders" }
+    private static var sectionTitle: LocalizedStringKey { "Deadline & reminders" }
     #endif
 
     /// Reminders are stored on the server either way, but this phone only alerts when the OS and Cria's switch allow it.
@@ -89,12 +93,9 @@ struct ReminderSection: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color(.warning)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text(systemDenied
-                     ? "Notifications are off for Cria on this \(Self.deviceName), so reminders will not alert you."
-                     : "Notifications are switched off in Cria, so reminders will not alert you.")
-                    .font(Theme.caption)
-                Button("Open notification settings") {
-                    ExternalLink.openNotificationSettings()
+                Text(warningText).font(Theme.caption)
+                Button(canAsk ? "Allow notifications" : "Open notification settings") {
+                    if canAsk { askForPermission() } else { ExternalLink.openNotificationSettings() }
                 }
                 .font(Theme.chip)
                 .macPointer()
@@ -102,6 +103,23 @@ struct ReminderSection: View {
         }
         // Borderless, or a tap anywhere in the row would run the button.
         .buttonStyle(.borderless)
+    }
+
+    /// Nobody has answered the system's prompt yet, so Cria can still show it.
+    private var canAsk: Bool { permission == .notDetermined && preferences.notificationsEnabled }
+
+    private var warningText: String {
+        if canAsk { return "Cria needs your permission before reminders can alert you on this \(Self.deviceName)." }
+        return permission == .denied
+            ? "Notifications are off for Cria on this \(Self.deviceName), so reminders will not alert you."
+            : "Notifications are switched off in Cria, so reminders will not alert you."
+    }
+
+    private func askForPermission() {
+        Task {
+            await NotificationPermission.askForReminder()
+            permission = await NotificationPermission.status()
+        }
     }
 
     /// Moves the due date on by a preset. Interval presets count from the later of the due date and today; a due
@@ -131,7 +149,7 @@ struct ReminderSection: View {
                 Section {
                     presetButtons
                 } header: {
-                    if !DueDates.hasTimeOfDay(due) { Text("The due date has no time, so these count from midnight") }
+                    if !DueDates.hasTimeOfDay(due) { Text("The deadline has no time, so these count from midnight") }
                 }
             }
             Button("In one hour") { add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600)))) }
@@ -202,6 +220,7 @@ struct ReminderSection: View {
 
     private func add(_ input: ReminderInput) {
         state.attempt { try services.store.addReminder(taskLocalId: task.localId, input) }
+        askForPermission()
     }
 }
 

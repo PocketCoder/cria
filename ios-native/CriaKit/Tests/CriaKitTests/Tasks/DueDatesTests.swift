@@ -34,6 +34,45 @@ final class DueDatesTests: XCTestCase {
         XCTAssertFalse(DueDates.isOverdue("2026-05-27T20:00:00Z", now: now, calendar: calendar))
     }
 
+    func testDueTodayIgnoresTimeAndOffset() {
+        XCTAssertTrue(DueDates.isDueToday("2026-05-27T00:00:00Z", now: now, calendar: calendar))
+        XCTAssertTrue(DueDates.isDueToday("2026-05-27T12:00:00Z", now: now, calendar: calendar))
+        // 01:30 UTC on the 28th is 21:30 on the 27th in New York.
+        XCTAssertTrue(DueDates.isDueToday("2026-05-28T01:30:00Z", now: now, calendar: calendar))
+        XCTAssertFalse(DueDates.isDueToday("2026-05-28T00:00:00Z", now: now, calendar: calendar))
+        XCTAssertFalse(DueDates.isDueToday("2026-05-26T00:00:00Z", now: now, calendar: calendar))
+    }
+
+    func testDeadlinePressingFromItsDay() {
+        XCTAssertTrue(DueDates.isDeadlinePressing("2026-05-26T00:00:00Z", now: now, calendar: calendar))
+        XCTAssertTrue(DueDates.isDeadlinePressing("2026-05-27T20:00:00Z", now: now, calendar: calendar))
+        XCTAssertFalse(DueDates.isDeadlinePressing("2026-05-28T00:00:00Z", now: now, calendar: calendar))
+    }
+
+    func testEveningIsTimedAndFromSixLocal() {
+        // 22:00 UTC is 18:00 in New York; 21:59 UTC is 17:59.
+        XCTAssertTrue(DueDates.isEvening("2026-05-27T22:00:00Z", calendar: calendar))
+        XCTAssertFalse(DueDates.isEvening("2026-05-27T21:59:00Z", calendar: calendar))
+        XCTAssertTrue(DueDates.isEvening("2026-05-28T01:30:00Z", calendar: calendar))
+        // All day: never evening.
+        XCTAssertFalse(DueDates.isEvening("2026-05-27T00:00:00Z", calendar: calendar))
+    }
+
+    func testEveningFollowsTheSetting() {
+        // 23:00 UTC is 19:00 in New York.
+        XCTAssertFalse(DueDates.isEvening("2026-05-27T23:00:00Z", calendar: calendar, startHour: 20))
+        XCTAssertTrue(DueDates.isEvening("2026-05-27T23:00:00Z", calendar: calendar, startHour: 19))
+        XCTAssertFalse(DueDates.isEvening("2026-05-27T23:00:00Z", calendar: calendar, startHour: nil), "off")
+
+        var custom = Customisation()
+        custom.eveningHour = 0
+        XCTAssertNil(custom.rules.eveningHour)
+        custom.eveningHour = 20
+        XCTAssertEqual(custom.rules.eveningHour, 20)
+        XCTAssertEqual(Customisation(values: custom.values).eveningHour, 20)
+        XCTAssertEqual(Customisation(values: ["eveningHour": .number(5)]).eveningHour, 18, "outside 12 to 23")
+    }
+
     func testLabels() {
         XCTAssertEqual(DueDates.label("2026-05-27T00:00:00Z", now: now, calendar: calendar), "Today")
         XCTAssertEqual(DueDates.label("2026-05-28T00:00:00Z", now: now, calendar: calendar), "Tomorrow")

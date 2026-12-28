@@ -20,6 +20,7 @@ struct RelationsSection: View {
     @State private var subtaskError: String?
     /// Set on the Mac: a related task replaces the one in the task panel rather than pushing inside it.
     @Environment(\.taskOpener) private var openTask
+    @Environment(UndoCenter.self) private var undo: UndoCenter?
     /// Completions per subtask row, so only the row that was completed plays the haptic.
     @State private var completions: [String: Int] = [:]
     @FocusState private var subtaskFocused: Bool
@@ -166,8 +167,11 @@ struct RelationsSection: View {
     /// The typed line as quick add reads it: date, priority, labels, assignees, reminders and `+project`.
     private func parsedSubtask(_ line: String) -> QuickAddResult {
         parseQuickAddTask(
-            line, mode: QuickAddMagicMode(rawValue: magicModeRaw) ?? .default, detectDates: preferences.custom.detectDates,
-            defaultDueTime: QuickAddDefaults.current().dueTime, expanded: preferences.custom.expandedQuickAdd
+            line,
+            options: QuickAddOptions(
+                mode: QuickAddMagicMode(rawValue: magicModeRaw) ?? .default, detectDates: preferences.custom.detectDates,
+                defaultDueTime: QuickAddDefaults.current().dueTime, expanded: preferences.custom.expandedQuickAdd
+            )
         )
     }
 
@@ -215,7 +219,7 @@ struct RelationsSection: View {
     private func toggleSubtask(_ relation: RelationRecord) {
         guard let otherId = relation.otherTaskLocalId else { return }
         if !relation.otherDone { completions[relation.identity, default: 0] += 1 }
-        state.attempt { _ = try services.store.updateTask(localId: otherId, patch: TaskPatch(done: !relation.otherDone)) }
+        state.attempt { try undo.updateTask(services, localId: otherId, patch: TaskPatch(done: !relation.otherDone)) }
     }
 
     /// A subtask that exists locally gets a tappable done toggle; anything else only shows its state.
@@ -229,7 +233,7 @@ struct RelationsSection: View {
                 Image(systemName: symbol)
                     .foregroundStyle(relation.otherDone ? Color(.primary) : Color(.mutedForeground))
                     .frame(minWidth: 28, minHeight: 28)
-                    .contentShape(Rectangle())
+                    .criaHitTarget(drawn: 28, keepsLayout: true)
             }
             .buttonStyle(.borderless)
             .macPointer()
@@ -288,11 +292,7 @@ struct RelationPickerSheet: View {
                 title = read.0
                 candidates = read.1
             }
-            .alert("Could not add relation", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
-            }
+            .failureAlert("Could not add relation", message: $failure)
         }
     }
 

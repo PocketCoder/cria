@@ -13,7 +13,13 @@ public struct HighlightSpan: Equatable, Sendable {
 
 public let filterFields: [String] = [
     "done", "priority", "percentDone", "dueDate", "startDate", "endDate", "doneAt", "created", "updated",
-    "labels", "assignees", "project", "reminders"
+    "labels", "assignees", "project", "reminders", "created_by"
+]
+
+/// Fields the filter accepts but does not suggest: Vikunja's snake_case spellings and its API-only fields.
+public let otherFilterFields: Set<String> = [
+    "due_date", "start_date", "end_date", "done_at", "percent_done", "project_id", "createdBy", "created_by_id",
+    "id", "title", "description", "repeat_after", "hex_color", "position", "bucket_id", "index"
 ]
 
 private let wordOperators: Set<String> = ["in", "like", "not"]
@@ -100,7 +106,7 @@ private struct HighlightLexer {
             push(cursor, .operator)
             fieldPosition = false
         } else if fieldPosition {
-            push(cursor, filterFields.contains(text) ? .field : .unknown)
+            push(cursor, filterFields.contains(text) || otherFilterFields.contains(text) ? .field : .unknown)
             fieldPosition = false
         } else {
             push(cursor, .value)
@@ -120,7 +126,9 @@ public struct AutocompleteContext: Equatable, Sendable {
     public let replaceStart: Int
 }
 
-private let entityFields: [String: AutocompleteKind] = ["labels": .label, "project": .project, "assignees": .assignee]
+private let entityFields: [String: AutocompleteKind] = [
+    "labels": .label, "project": .project, "assignees": .assignee, "created_by": .assignee
+]
 
 private func firstCapture(_ pattern: String, in text: String, options: NSRegularExpression.Options = []) -> [String]? {
     guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { return nil }

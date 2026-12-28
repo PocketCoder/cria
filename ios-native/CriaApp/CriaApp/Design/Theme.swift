@@ -27,16 +27,22 @@ extension Color {
     }
 
     private static func makeThemed(_ token: ThemeToken) -> Color {
-        let pair = token.pair
         #if canImport(UIKit)
         return Color(uiColor: UIColor { traits in
-            let rgb = (traits.userInterfaceStyle == .dark ? pair.dark : pair.light).rgb
+            let rgb = token.spec(
+                isDark: traits.userInterfaceStyle == .dark, highContrast: traits.accessibilityContrast == .high
+            ).rgb
             return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         })
         #else
         return Color(nsColor: NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let rgb = (isDark ? pair.dark : pair.light).rgb
+            let match = appearance.bestMatch(from: [
+                .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua
+            ])
+            let rgb = token.spec(
+                isDark: match == .darkAqua || match == .accessibilityHighContrastDarkAqua,
+                highContrast: match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
+            ).rgb
             return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         })
         #endif
@@ -59,6 +65,16 @@ extension Color {
 enum Theme {
     static let brandFont = "Onest-Bold"
 
+    /// The page behind task lists, boards and the timeline: the Mac window's own colour there, so a board or Gantt
+    /// chart doesn't sit on a second dark beside the sidebar and header.
+    static var canvas: Color {
+        #if os(macOS)
+        MacTheme.window
+        #else
+        Color(.background)
+        #endif
+    }
+
     /// Sideways scrollers (board columns, undated Gantt chips): hidden on iOS, the system's own on the Mac.
     static var horizontalScrollIndicators: ScrollIndicatorVisibility {
         #if os(macOS)
@@ -76,7 +92,8 @@ enum Theme {
     /// Chips that are the main control (quick add's row on iOS).
     static let largeChip = Font.subheadline.weight(.medium)
     static let caption = Font.footnote
-    static let footnote = Font.caption2
+    /// Design system v2: 12pt is the floor, so the smallest tier is caption (12pt), not caption2 (11pt).
+    static let footnote = Font.caption
     static let wordmark = Font.custom(brandFont, size: 34, relativeTo: .largeTitle)
     #if os(macOS)
     /// Ramble's transcript and proposal titles. The Mac quick-add panel keeps its fixed sizes (no Dynamic Type there).
@@ -88,30 +105,42 @@ enum Theme {
     static let rambleTitle = Font.callout
     #endif
 
-    /// Custom cards only (Kanban); inset-grouped sections are drawn by the system.
-    static let radius: CGFloat = 12
-    static let cardRadius: CGFloat = 20
+    /// Design system v2 has three radii: controls, cards and full (`Capsule`/`Circle`). Controls are buttons, inputs,
+    /// menus, list and nav rows, picker rows, segmented tracks and Kanban cards.
+    static let controlRadius: CGFloat = 8
+    /// Cards and sheets: an opened task, Kanban columns, popovers, panels, dialogs. 22 on iOS, concentric with the
+    /// device corners on iOS 26; 14 on the Mac. Inset-grouped sections are drawn by the system.
+    #if os(macOS)
+    static let cardRadius: CGFloat = 14
+    #else
+    static let cardRadius: CGFloat = 22
+    #endif
+    /// Custom cards that sit inside a screen (the project banner, the wide table): the card radius.
+    static let radius: CGFloat = cardRadius
     static let chipHeight: CGFloat = 22
     static let largeChipHeight: CGFloat = 32
     #if os(macOS)
     /// The web's 18px check in a pointer-sized target; touch keeps the larger ring and the 44pt target.
     static let checkSize: CGFloat = 18
+    /// The least a tappable control may measure; the pointer needs no minimum.
+    static let touchTarget: CGFloat = 0
     static let checkTarget: CGFloat = 24
     /// Space between a task row's ring and its title; the 44pt touch target already leaves a margin on iOS.
     static let checkGap: CGFloat = 8
     /// A task row's title inset from the top of the row.
     static let rowTitleTop: CGFloat = 7
-    /// Round icon buttons (quick add's send, Ramble and several-tasks): pointer-sized on the Mac.
+    /// Round icon buttons (quick add's several-tasks): pointer-sized.
     static let roundButton: CGFloat = 30
     /// Where a Kanban card's ring sits: in from the card's edge, and down so it centres on the title's first line.
     static let cardRingInset: CGFloat = 10
     static let cardRingTop: CGFloat = 7
     #else
     static let checkSize: CGFloat = 24
+    /// The least a tappable control may measure (Apple's 44pt).
+    static let touchTarget: CGFloat = 44
     static let checkTarget: CGFloat = 44
     static let checkGap: CGFloat = 0
     static let rowTitleTop: CGFloat = 10
-    static let roundButton: CGFloat = 40
     static let cardRingInset: CGFloat = 0
     static let cardRingTop: CGFloat = 0
     #endif

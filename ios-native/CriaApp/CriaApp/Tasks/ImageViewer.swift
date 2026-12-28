@@ -131,7 +131,7 @@ struct ImageViewer: View {
                 } else if max(value.translation.height, value.predictedEndTranslation.height / 3) > Self.dismissDistance {
                     dismiss()
                 } else {
-                    withAnimation(.snappy) { offset = .zero }
+                    withMotion(.snappy) { offset = .zero }
                 }
             }
     }
@@ -144,7 +144,7 @@ struct ImageViewer: View {
     }
 
     private func toggleZoom() {
-        withAnimation(.snappy) {
+        withMotion(.snappy) {
             if scale > 1 {
                 reset()
             } else {

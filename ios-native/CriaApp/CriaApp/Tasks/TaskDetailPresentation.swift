@@ -15,6 +15,10 @@ import UniformTypeIdentifiers
 final class TaskDetailPresentation {
     var composingComment = false
     var editingComment: CommentRecord?
+    /// The comment a reply quotes, while its composer is open.
+    var replyingTo: CommentRecord?
+    /// The server id of a comment to scroll to (a quote's jump arrow). Cleared once scrolled.
+    var jumpToComment: Int?
     var deletingComment: CommentRecord?
     var choosingPhoto = false
     var photo: PhotosPickerItem?
@@ -67,11 +71,15 @@ final class TaskDetailPresentation {
         }
     }
 
-    func attempt(_ work: () throws -> Void) {
+    /// False (with the error shown) when `work` failed.
+    @discardableResult
+    func attempt(_ work: () throws -> Void) -> Bool {
         do {
             try work()
+            return true
         } catch {
             failure = ErrorMessage.text(for: error)
+            return false
         }
     }
 }
@@ -124,14 +132,15 @@ struct TaskDetailSheets: ViewModifier {
                 CommentComposerSheet(
                     services: services, taskLocalId: taskLocalId, title: "New comment", initialHTML: ""
                 ) { html in
-                    state.attempt { _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html) }
+                    _ = try services.store.createComment(taskLocalId: taskLocalId, comment: html)
                 }
             }
+            .sheet(item: $state.replyingTo) { replySheet($0) }
             .sheet(item: $state.editingComment) { comment in
                 CommentComposerSheet(
                     services: services, taskLocalId: taskLocalId, title: "Edit comment", initialHTML: comment.comment
                 ) { html in
-                    state.attempt { try services.store.updateComment(localId: comment.localId, comment: html) }
+                    try services.store.updateComment(localId: comment.localId, comment: html)
                 }
             }
             .sheet(isPresented: $state.addingRelativeReminder) {
@@ -162,6 +171,17 @@ struct TaskDetailSheets: ViewModifier {
                 .ignoresSafeArea()
             }
             .quickLookPreview($state.preview)
+    }
+
+    /// A reply: the composer with the parent quoted above it; the quote goes in front of the text on send.
+    private func replySheet(_ parent: CommentRecord) -> some View {
+        CommentComposerSheet(
+            services: services, taskLocalId: taskLocalId, title: "Reply", initialHTML: "",
+            quote: CommentComposerQuote(author: parent.authorName ?? "You", html: parent.comment)
+        ) { html in
+            let reply = CommentQuote.reply(quoting: parent.comment, commentId: parent.serverId, body: html)
+            _ = try services.store.createComment(taskLocalId: taskLocalId, comment: reply)
+        }
     }
 
     /// After the sheet has gone, so a failure can show in the screen's alert.

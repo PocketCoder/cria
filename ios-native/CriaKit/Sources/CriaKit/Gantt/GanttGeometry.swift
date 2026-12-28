@@ -195,6 +195,21 @@ public enum GanttGeometry {
     }
 }
 
+extension GanttGeometry {
+    /// What a bar shows while it is dragged: "Thu 31 Dec – Tue 5 Jan · 6 days".
+    public static func readout(start: Int, end: Int, locale: Locale = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = TaskDayCalendar.utc
+        formatter.timeZone = TaskDayCalendar.utc.timeZone
+        formatter.locale = locale
+        formatter.setLocalizedDateFormatFromTemplate("EEEdMMM")
+        func text(_ day: Int) -> String { formatter.string(from: Date(timeIntervalSince1970: Double(day) * 86_400)) }
+        let days = end - start + 1
+        let span = days == 1 ? text(start) : "\(text(start)) \u{2013} \(text(end))"
+        return "\(span) \u{00B7} \(days) \(days == 1 ? "day" : "days")"
+    }
+}
+
 /// A fixed UTC Gregorian calendar for day numbers.
 enum TaskDayCalendar {
     static let utc: Calendar = {

@@ -37,7 +37,6 @@ extension QuickAddSheet {
         .textFieldStyle(.plain)
         .focusEffectDisabled()
         .onExitCommand { closeSheet() }
-        .task { allLabelTitles = ((try? services.store.labels()) ?? []).map(\.title) }
     }
 
     /// The single-line field, with each recognised token's span tinted at 14% behind the typed text. The tint is a
@@ -66,18 +65,18 @@ extension QuickAddSheet {
         for token in parsed.tokens {
             var piece = AttributedString(token.text)
             piece.foregroundColor = .clear
-            if let tint = Self.tokenTint(token.kind) { piece.backgroundColor = tint.opacity(0.14) }
+            if let tint = tokenTint(token.kind) { piece.backgroundColor = tint.opacity(0.14) }
             output += piece
         }
         return output
     }
 
-    static func tokenTint(_ kind: QuickAddTokenKind) -> Color? {
+    private func tokenTint(_ kind: QuickAddTokenKind) -> Color? {
         switch kind {
-        case .label: return Color(.meadow700)
+        case .label(let title): return labelTint(title)
         case .project: return Color(.primary)
-        case .priority: return Color(.marigold700)
-        case .date, .deadline, .duration: return Color(.sky700)
+        case .priority: return Color(.warningText)
+        case .date, .deadline, .duration: return Color(.foreground)
         default: return nil
         }
     }
@@ -94,19 +93,18 @@ extension QuickAddSheet {
     }
 
     private static func hintToken(_ token: String) -> Text {
-        Text(token).font(.system(size: 11, design: .monospaced)).foregroundStyle(Color(.foreground))
+        Text(token).font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(.foreground))
     }
 
     private var panelFooter: some View {
         HStack(spacing: 8) {
-            // The panel swaps itself to the Ramble or photo screen, so it is not closed first.
-            if let onRamble, aiStatus.isOfferable {
-                Button(action: onRamble) { Label("Ramble", systemImage: "mic") }
+            if onRamble != nil, aiStatus.isOfferable {
+                Button { requestHandOff(.ramble) } label: { Label("Ramble", systemImage: "mic") }
                     .macGlassButton()
                     .disabled(aiStatus.notReadyMessage != nil)
             }
-            if let onPhoto {
-                Button(action: onPhoto) { Label("From photo", systemImage: "photo") }
+            if onPhoto != nil {
+                Button { requestHandOff(.photo) } label: { Label("From photo", systemImage: "photo") }
                     .macGlassButton()
             }
             multipleToggle.controlSize(.small)
