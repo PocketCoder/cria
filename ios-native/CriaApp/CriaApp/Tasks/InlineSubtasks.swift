@@ -18,6 +18,7 @@ struct InlineSubtasks: View {
     @State private var closing: Task<Void, Never>?
     @Environment(UndoCenter.self) private var undo: UndoCenter?
     @Environment(NavigationModel.self) private var navigation: NavigationModel?
+    @Environment(\.inlineTaskState) private var inline
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(services: AppServices, parentLocalId: String, expected: Int, onFailure: @escaping (String) -> Void) {
@@ -51,6 +52,14 @@ struct InlineSubtasks: View {
         .padding(.leading, TaskListNesting.indent)
         .padding(.top, -6)
         .task { await live.run() }
+        // Add subtask from the row's press-and-hold menu. The menu takes the keyboard as it closes, so wait for it.
+        .task(id: inline?.addingSubtaskTo) {
+            guard inline?.addingSubtaskTo == parentLocalId else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            adding = true
+            inline?.addingSubtaskTo = nil
+        }
         .modifier(SaveBeforeLeaving(save: { create() }))
     }
 
@@ -79,7 +88,7 @@ struct InlineSubtasks: View {
     private var addButton: some View {
         Button { adding = true } label: {
             HStack(spacing: Theme.checkGap) {
-                plusRing
+                SubtaskPlusRing()
                 Text("Add subtask").font(Theme.rowTitle)
                 Spacer(minLength: 0)
             }
@@ -91,7 +100,7 @@ struct InlineSubtasks: View {
 
     private var field: some View {
         HStack(spacing: Theme.checkGap) {
-            plusRing.foregroundStyle(Color(.primary))
+            SubtaskPlusRing().foregroundStyle(Color(.primary))
             TextField("New subtask", text: $title)
                 .textFieldStyle(.plain)
                 .font(Theme.rowTitle)
@@ -105,16 +114,6 @@ struct InlineSubtasks: View {
                     if focused { closing?.cancel() } else { closeSoon() }
                 }
         }
-    }
-
-    /// A dashed ring where the next subtask's own will be.
-    private var plusRing: some View {
-        Image(systemName: "plus")
-            .font(.system(size: 10, weight: .bold))
-            .frame(width: Theme.subtaskCheckSize, height: Theme.subtaskCheckSize)
-            .overlay { Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 2.5])) }
-            .frame(width: Theme.checkTarget, height: Theme.checkTarget)
-            .accessibilityHidden(true)
     }
 
     private func open(_ subtask: TaskRecord) {

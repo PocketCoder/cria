@@ -11,6 +11,15 @@ final class InlineTaskState {
     @ObservationIgnored var cardFrame: CGRect = .zero
     @ObservationIgnored var cardId: String?
 
+    /// The task whose card should open with its new-subtask field ready (iOS); the card clears it.
+    var addingSubtaskTo: String?
+
+    /// Opens the task's card, ready for a subtask to be typed.
+    func addSubtask(to localId: String) {
+        addingSubtaskTo = localId
+        withMotion(.snappy(duration: 0.25)) { id = localId }
+    }
+
     /// Opens the row, or closes it when it is already the open one.
     func toggle(_ localId: String) {
         id = id == localId ? nil : localId

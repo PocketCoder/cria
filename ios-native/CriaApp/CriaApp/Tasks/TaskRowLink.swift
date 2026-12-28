@@ -1,8 +1,5 @@
 import CriaKit
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// A task row that opens the detail screen. Each swipe does what Settings > Customise > Swipe actions says
 /// (complete and delete by default). Delete goes straight through with an Undo toast (never a full swipe); failed
@@ -188,7 +185,9 @@ struct TaskRowLink: View {
     @ViewBuilder private var iosMenuItems: some View {
         Button(item.task.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") { toggleWithHaptic() }
         Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
-        Button("Add subtask\u{2026}", systemImage: "plus.square.on.square") { quickRequest = .subtask }
+        Button("Add subtask", systemImage: "plus.square.on.square") {
+            if let inline { inline.addSubtask(to: item.task.localId) } else { quickRequest = .subtask }
+        }
         Button("Deadline tomorrow", systemImage: "sunrise") { dueTomorrow() }
         Button("Deadline…", systemImage: "flag") { scheduling = true }
         Menu("Defer", systemImage: "clock.arrow.circlepath") {
