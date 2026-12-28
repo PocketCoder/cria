@@ -55,7 +55,7 @@ extension KanbanColumnView {
                 Button(roles.isDone ? "Stop using as done column" : "Set as done column", systemImage: "checkmark.circle") {
                     onSetRole(.done)
                 }
-                Button(roles.isDefault ? "Stop using as default column" : "Set as default column", systemImage: "flag") {
+                Button(roles.isDefault ? "Stop using as default column" : "Set as default column", systemImage: "tray.and.arrow.down") {
                     onSetRole(.defaultColumn)
                 }
             }
@@ -79,7 +79,8 @@ extension KanbanColumnView {
                 .accessibilityLabel("Done column")
         }
         if roles.isDefault {
-            Image(systemName: "flag.fill")
+            // New tasks land here. Not a flag, which only means a deadline.
+            Image(systemName: "tray.and.arrow.down.fill")
                 .font(Theme.caption)
                 .foregroundStyle(Color(.primary))
                 .accessibilityLabel("Default column")
