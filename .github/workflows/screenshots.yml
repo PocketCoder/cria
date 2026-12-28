@@ -9,7 +9,7 @@ on:
     tags:
       - 'v[0-9]+.[0-9]+.0'
     # Also on dev, but only when the capture itself changes, to prove it still works before a release needs it.
-    branches: [dev]
+    branches: [dev, claude/gallant-maxwell-6j43jy] # TEMPORARY second branch
     paths:
       - .github/workflows/screenshots.yml
       - scripts/screenshots.sh
