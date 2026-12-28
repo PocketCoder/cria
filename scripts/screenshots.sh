@@ -62,12 +62,28 @@ for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=
   xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
   xcrun simctl install "$udid" "$WORK/dd/Build/Products/Debug-iphonesimulator/Cria.app"
 
+  # A system banner ("Ready for Apple Intelligence") can drop over any scene, once, for about 5 seconds. Two pictures 8
+  # seconds apart that agree along the top, where banners show, are free of it.
+  settled_screenshot() { # file
+    local previous="" top
+    for _ in 1 2 3 4 5; do
+      xcrun simctl io "$udid" screenshot "$1"
+      sips -c 420 1320 --cropOffset 1 1 "$1" --out "$WORK/top.png" >/dev/null
+      top="$(shasum "$WORK/top.png" | cut -d' ' -f1)"
+      [ "$top" = "$previous" ] && return 0
+      previous="$top"
+      sleep 8
+    done
+    echo "$1: the top of the screen kept changing" >&2
+    return 1
+  }
+
   shoot() { # file scene appearance
     local ready="$WORK/$1.ready"
     xcrun simctl launch --terminate-running-process "$udid" io.cria.app.swift -MarketingCapture "$2" \
       -MarketingReadyFile "$ready" -MarketingAppearance "$3" -AppleLanguages "(en-GB)" -AppleLocale en_GB >/dev/null
     wait_ready "$ready" "$1"
-    xcrun simctl io "$udid" screenshot "$OUT/$1.png"
+    settled_screenshot "$OUT/$1.png"
   }
   shoot 01-today today light
   shoot 02-quick-add quickadd light

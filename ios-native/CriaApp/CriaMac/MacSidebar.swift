@@ -367,6 +367,8 @@ private struct MacSidebarFooter: View {
             .padding(.horizontal, 14)
             .frame(height: 40)
         }
+        // Solid, or the rows scrolling under it show through its text.
+        .background(MacTheme.sidebar)
         .task { await waiting.run() }
     }
 

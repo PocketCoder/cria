@@ -86,7 +86,7 @@ struct MacGlassCapsuleButton: View {
             .foregroundStyle(Color(.foreground))
             .padding(.horizontal, title == nil ? 0 : 12)
             .frame(minWidth: 32, minHeight: 32)
-            .background { glass }
+            .modifier(MacCapsuleGlass())
             .contentShape(Capsule())
         }
         .buttonStyle(MacPressStyle())
@@ -94,14 +94,20 @@ struct MacGlassCapsuleButton: View {
         .help(help)
         .accessibilityLabel(title ?? help)
     }
+}
 
-    @ViewBuilder private var glass: some View {
+/// On the label itself, not a view behind it: a `GlassEffectContainer` draws its glass above a label's siblings, which
+/// left the capsules blank.
+private struct MacCapsuleGlass: ViewModifier {
+    func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            Color.clear.glassEffect(.regular.interactive(), in: Capsule())
+            content.glassEffect(.regular.interactive(), in: Capsule())
         } else {
-            Capsule().fill(.bar)
-                .overlay(Capsule().strokeBorder(Color(.border), lineWidth: 0.5))
-                .shadow(color: Color.black.opacity(0.1), radius: 8, y: 4)
+            content.background {
+                Capsule().fill(.bar)
+                    .overlay(Capsule().strokeBorder(Color(.border), lineWidth: 0.5))
+                    .shadow(color: Color.black.opacity(0.1), radius: 8, y: 4)
+            }
         }
     }
 }
