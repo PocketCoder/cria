@@ -71,7 +71,8 @@ struct QuickAddTitleField: UIViewRepresentable {
         return CGSize(width: width, height: max(fitted.height, Self.lineHeight))
     }
 
-    /// The text with each token's pill or strikethrough, keeping the caret where it was.
+    /// The text with each token's pill or strikethrough, keeping the caret where it was. Text put into an empty field (a
+    /// draft, or a link's title) leaves the caret after it, ready to carry on typing.
     private func restyle(_ view: UITextView) {
         let styled = NSMutableAttributedString(string: text, attributes: [.font: Self.font, .foregroundColor: UIColor.label])
         let length = styled.length
@@ -87,10 +88,10 @@ struct QuickAddTitleField: UIViewRepresentable {
             }
         }
         guard !view.attributedText.isEqual(to: styled) else { return }
-        let selection = view.selectedRange
+        let caret = view.text.isEmpty ? length : min(view.selectedRange.location, length)
         view.attributedText = styled
         view.typingAttributes = [.font: Self.font, .foregroundColor: UIColor.label]
-        view.selectedRange = NSRange(location: min(selection.location, length), length: 0)
+        view.selectedRange = NSRange(location: caret, length: 0)
     }
 
     private func tint(for kind: QuickAddTokenKind) -> Color? {
