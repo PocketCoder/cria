@@ -37,7 +37,6 @@ extension QuickAddSheet {
         .textFieldStyle(.plain)
         .focusEffectDisabled()
         .onExitCommand { closeSheet() }
-        .task { allLabelTitles = ((try? services.store.labels()) ?? []).map(\.title) }
     }
 
     /// The single-line field, with each recognised token's span tinted at 14% behind the typed text. The tint is a
@@ -66,15 +65,15 @@ extension QuickAddSheet {
         for token in parsed.tokens {
             var piece = AttributedString(token.text)
             piece.foregroundColor = .clear
-            if let tint = Self.tokenTint(token.kind) { piece.backgroundColor = tint.opacity(0.14) }
+            if let tint = tokenTint(token.kind) { piece.backgroundColor = tint.opacity(0.14) }
             output += piece
         }
         return output
     }
 
-    static func tokenTint(_ kind: QuickAddTokenKind) -> Color? {
+    private func tokenTint(_ kind: QuickAddTokenKind) -> Color? {
         switch kind {
-        case .label: return Color(.infoText)
+        case .label(let title): return labelTint(title)
         case .project: return Color(.primary)
         case .priority: return Color(.warningText)
         case .date, .deadline, .duration: return Color(.foreground)

@@ -21,6 +21,7 @@ struct QuickAddSheet: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.preferences) var preferences
     @Environment(\.dateDisplay) var dateDisplay
+    @Environment(\.colorScheme) var colorScheme
     @AppStorage("cria.quickAddMagicMode") private var modeRaw = QuickAddMagicMode.default.rawValue
     @State var line = ""
     @State var projects: [ProjectRecord] = []
@@ -62,8 +63,8 @@ struct QuickAddSheet: View {
     @State var subtasks: [String] = []
     @State var subtaskLine = ""
     @State var addingSubtask = false
-    /// Every label title, for the Mac panel's Labels menu. Loaded off the body.
-    @State var allLabelTitles: [String] = []
+    /// Every label, for the chips' colours and the Mac panel's Labels menu. Loaded off the body.
+    @State var allLabels: [LabelRecord] = []
 
     var mode: QuickAddMagicMode { QuickAddMagicMode(rawValue: modeRaw) ?? .default }
     var parseOptions: QuickAddOptions {
@@ -181,6 +182,7 @@ struct QuickAddSheet: View {
     }
 
     private func load() {
+        allLabels = (try? services.store.labels()) ?? []
         projects = ProjectTree.visible((try? services.store.projects()) ?? [])
         // Offline the server read never answers, so start on the remembered default (Inbox), not the first project.
         if defaultServerId == nil, let remembered = services.rememberedDefaultProjectLocalId() {

@@ -115,20 +115,26 @@ extension QuickAddSheet {
 
     private var panelLabelsMenu: some View {
         Menu {
-            ForEach(allLabelTitles, id: \.self) { title in
+            ForEach(allLabels.map(\.title), id: \.self) { title in
                 Toggle(title, isOn: labelBinding(title))
             }
-            if !allLabelTitles.isEmpty { Divider() }
+            if !allLabels.isEmpty { Divider() }
             Button("More Labels…") { pickerSheet = .labels }
         } label: {
             CriaChip(
                 text: labelTitles.isEmpty ? "Labels" : labelTitles.joined(separator: ", "), systemImage: "tag",
-                tint: labelTitles.isEmpty ? Self.unsetTint : Color(.primary)
+                tint: labelsChipTint
             )
         }
         .macChipMenu()
         .frame(height: 30)
         .accessibilityLabel("Labels")
+    }
+
+    /// One label shows in its own colour; several share the chip, so it takes the accent.
+    private var labelsChipTint: Color {
+        guard let first = labelTitles.first else { return Self.unsetTint }
+        return labelTitles.count == 1 ? labelTint(first) : Color(.primary)
     }
 
     private func labelBinding(_ title: String) -> Binding<Bool> {

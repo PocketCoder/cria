@@ -35,8 +35,8 @@ extension QuickAddSheet {
                 ring
                 VStack(alignment: .leading, spacing: 6) {
                     QuickAddTitleField(
-                        text: $line, tokens: parsed.tokens, overridden: picked, returnKey: multiple ? .next : .done,
-                        focusRequest: titleFocusRequest, onReturn: returnPressed
+                        text: $line, tokens: parsed.tokens, overridden: picked, labelTint: labelTint,
+                        returnKey: multiple ? .next : .done, focusRequest: titleFocusRequest, onReturn: returnPressed
                     )
                     // The field keeps room for a pill's rounded end; its text still lines up with the notes.
                     .padding(.horizontal, -QuickAddTitleField.sideInset)
@@ -148,7 +148,7 @@ extension QuickAddSheet {
             if !reminders.isEmpty { reminderMenu(asIcon: false) }
             ForEach(labelTitles, id: \.self) { title in
                 Button { pickerSheet = .labels } label: {
-                    CriaChip(text: title, systemImage: "tag", tint: Color(.infoText)).touchExpanded(vertical: 6)
+                    CriaChip(text: title, systemImage: "tag", tint: labelTint(title)).touchExpanded(vertical: 6)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Edits the labels")

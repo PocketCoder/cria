@@ -10,6 +10,8 @@ struct QuickAddTitleField: UIViewRepresentable {
     @Binding var text: String
     let tokens: [QuickAddToken]
     let overridden: Set<QuickAddField>
+    /// The colour of the label with a given title.
+    let labelTint: @MainActor (String) -> Color
     var returnKey: UIReturnKeyType = .done
     /// Raised by the sheet to put the caret here (after a picker closes, or for the next task).
     let focusRequest: Int
@@ -79,7 +81,7 @@ struct QuickAddTitleField: UIViewRepresentable {
                 styled.addAttributes([
                     .foregroundColor: UIColor.secondaryLabel, .strikethroughStyle: NSUnderlineStyle.single.rawValue
                 ], range: range)
-            } else if let tint = QuickAddPreview.tint(for: token.kind) {
+            } else if let tint = tint(for: token.kind) {
                 let colour = UIColor(tint)
                 styled.addAttributes([.foregroundColor: colour, .criaPill: colour.withAlphaComponent(0.16)], range: range)
             }
@@ -89,6 +91,11 @@ struct QuickAddTitleField: UIViewRepresentable {
         view.attributedText = styled
         view.typingAttributes = [.font: Self.font, .foregroundColor: UIColor.label]
         view.selectedRange = NSRange(location: min(selection.location, length), length: 0)
+    }
+
+    private func tint(for kind: QuickAddTokenKind) -> Color? {
+        if case .label(let title) = kind { return labelTint(title) }
+        return QuickAddPreview.tint(for: kind)
     }
 
     static let sideInset: CGFloat = 4

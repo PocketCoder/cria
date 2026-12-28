@@ -34,6 +34,13 @@ extension QuickAddSheet {
 }
 
 extension QuickAddSheet {
+    /// The label's own colour, darkened or lightened until it reads, as on task rows. The info blue for a label that has
+    /// no colour or does not exist yet.
+    func labelTint(_ title: String) -> Color {
+        let label = allLabels.first { $0.title.caseInsensitiveCompare(title) == .orderedSame }
+        return LegibleTint.chip(label?.hexColor, scheme: colorScheme) ?? Color(.infoText)
+    }
+
     var addedLine: some View {
         Group {
             if let addedTitle {
