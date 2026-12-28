@@ -67,6 +67,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.cria.app.swift.tests
+        # The app is built as Cria.app. Without this XcodeGen looks for one named after the target, and no test can start.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Cria.app/Cria
         SWIFT_VERSION: "6.0"
         GENERATE_INFOPLIST_FILE: YES
   CriaShare:
