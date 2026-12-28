@@ -9,6 +9,7 @@ struct CriaChip: View {
     var dot: Color?
     var tint: Color = Color(.mutedForeground)
     var filled = false
+    var showsChevron = false // The chip opens a menu to choose from.
     @ScaledMetric(relativeTo: .caption) private var minHeight = Theme.chipHeight
     @ScaledMetric(relativeTo: .subheadline) private var largeMinHeight = Theme.largeChipHeight
     @Environment(\.criaChipSize) private var size
@@ -19,8 +20,9 @@ struct CriaChip: View {
         HStack(spacing: isLarge ? 5 : 4) {
             if let dot { Circle().fill(dot).frame(width: 7, height: 7).accessibilityHidden(true) }
             if let systemImage { Image(systemName: systemImage).imageScale(.small).accessibilityHidden(true) }
-            // Empty text is an icon-only chip (quick add with action labels off).
+            // Empty text is an icon-only chip .
             if !text.isEmpty { Text(text).lineLimit(1).foregroundStyle(textColour) }
+            if showsChevron { Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true) }
         }
         .font(isLarge ? Theme.largeChip : Theme.chip)
         .padding(.horizontal, isLarge ? 12 : 8)

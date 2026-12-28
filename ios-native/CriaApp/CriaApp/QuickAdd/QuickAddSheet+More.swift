@@ -1,7 +1,8 @@
 import CriaKit
 import SwiftUI
 
-/// The "•••" menu holding the quick-add actions the user moved out of the chip row.
+#if !os(macOS)
+/// The "•••" menu: the fields the user left out of the bar, and what is needed less often.
 extension QuickAddSheet {
     var moreMenu: some View {
         Menu {
@@ -11,6 +12,7 @@ extension QuickAddSheet {
                     ForEach(hidden) { hiddenAction($0) }
                 }
             }
+            Toggle("Add several tasks", systemImage: "list.bullet", isOn: $multiple)
             Toggle("Keep open after adding", isOn: $addAnother)
             if onPhoto != nil {
                 Button("List from photo", systemImage: "camera") { requestHandOff(.photo) }
@@ -27,9 +29,8 @@ extension QuickAddSheet {
                 if preferences.custom.detectDates { Text("remind day before at 9am") }
             }
         } label: {
-            CriaChip(text: "•••", tint: Color(.mutedForeground))
+            QuickAddBarIcon(systemImage: "ellipsis")
         }
-        .macChipMenu()
         .accessibilityLabel("More options")
     }
 
@@ -40,7 +41,7 @@ extension QuickAddSheet {
             Button("Deadline", systemImage: "flag") { pickerSheet = .date }
         case .priority:
             Picker(selection: priorityPick) {
-                ForEach(0...5, id: \.self) { Text($0 == 0 ? "No priority" : "Priority \($0)").tag($0) }
+                priorityOptions
             } label: {
                 Label("Priority", systemImage: TaskSymbol.priority)
             }
@@ -61,20 +62,5 @@ extension QuickAddSheet {
         let symbols = "\(prefixes.label)labels, \(prefixes.priority)priority, \(prefixes.project)project, \(prefixes.assignee)people"
         return preferences.custom.detectDates ? "Dates, " + symbols : symbols.prefix(1).uppercased() + symbols.dropFirst()
     }
-
-    /// "New task · Inbox": where the task will go, following a typed `+project` or the picker.
-    var sheetHeader: some View {
-        let target = projectId.isEmpty ? baseProjectId : projectId
-        let name = projects.first { $0.localId == target }?.title
-        return HStack(spacing: 6) {
-            Text("New task").fontWeight(.semibold).foregroundStyle(Color(.foreground))
-            if let name {
-                Text("\u{00B7}").foregroundStyle(Color(.mutedForeground))
-                Text(name).foregroundStyle(Color(.mutedForeground)).lineLimit(1)
-            }
-        }
-        .font(Theme.rowSubtitle)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
 }
+#endif

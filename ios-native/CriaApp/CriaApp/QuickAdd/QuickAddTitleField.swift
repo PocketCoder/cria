@@ -40,7 +40,7 @@ struct QuickAddTitleField: UIViewRepresentable {
         placeholder.text = "Task name"
         placeholder.font = Self.font
         placeholder.adjustsFontForContentSizeCategory = true
-        placeholder.textColor = .placeholderText
+        placeholder.textColor = UIColor(Color(.mutedForeground))
         placeholder.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(placeholder)
         NSLayoutConstraint.activate([
@@ -66,7 +66,7 @@ struct QuickAddTitleField: UIViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         let width = proposal.width ?? uiView.bounds.width
         let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: width, height: max(fitted.height, Self.font.lineHeight + 4))
+        return CGSize(width: width, height: max(fitted.height, Self.lineHeight))
     }
 
     /// The text with each token's pill or strikethrough, keeping the caret where it was.
@@ -92,6 +92,9 @@ struct QuickAddTitleField: UIViewRepresentable {
     }
 
     static let sideInset: CGFloat = 4
+
+    /// One line with the text view's insets: what the ring beside it centres on.
+    static var lineHeight: CGFloat { font.lineHeight + 4 }
 
     static var font: UIFont {
         let base = UIFont.preferredFont(forTextStyle: .title3)

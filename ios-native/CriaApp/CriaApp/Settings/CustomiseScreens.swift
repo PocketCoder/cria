@@ -59,8 +59,8 @@ struct NavigationSettingsView: View {
     }
 }
 
-/// Settings > Customise > Quick Add: which chips the row shows, their order, and whether they carry words. Read by
-/// `QuickAddSheet`; chips left out move to its ••• menu.
+/// Settings > Customise > Quick Add: which fields the bar under the iPhone card shows, and their order. Read by
+/// `QuickAddSheet`; fields left out move to its ••• menu.
 struct QuickAddSettingsView: View {
     @Bindable var prefs: PreferencesModel
 
@@ -69,17 +69,6 @@ struct QuickAddSettingsView: View {
 
     var body: some View {
         List {
-            Section {
-                Toggle("Show action labels", isOn: $prefs.value.custom.quickAddShowsLabels.animation(Motion.isReduced ? nil : .default))
-                HStack(spacing: 6) {
-                    ForEach(custom.quickAddActions.prefix(3)) { action in
-                        CriaChip(text: custom.quickAddShowsLabels ? action.title : "", systemImage: action.symbol, tint: action.tint)
-                    }
-                }
-                .accessibilityHidden(true)
-            } footer: {
-                Text("Example")
-            }
             Section("Included actions") {
                 ForEach(custom.quickAddActions) { action in
                     Label(action.title, systemImage: action.symbol)
@@ -99,7 +88,7 @@ struct QuickAddSettingsView: View {
                 } header: {
                     Text("More actions")
                 } footer: {
-                    Text("Tap to add to the row. Actions not in the row are in quick add’s ••• menu.")
+                    Text("Tap to add to the bar. Actions not in the bar are in quick add’s ••• menu.")
                 }
             }
         }
@@ -198,16 +187,6 @@ extension QuickAddAction {
         case .priority: return TaskSymbol.priority
         case .reminders: return "bell"
         case .labels: return "tag"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        // The colours quick add's chips take once set (design v2).
-        case .date: return Color(.foreground)
-        case .priority: return Color(.warningText)
-        case .reminders: return Color(.primary)
-        case .labels: return Color(.info)
         }
     }
 }

@@ -15,7 +15,7 @@ public enum SwipeAction: String, CaseIterable, Sendable {
     }
 }
 
-/// A chip in quick add's row. Ones left out of the row move to its ••• menu.
+/// A field in the bar under quick add's card on iPhone. Ones left out of the bar are in its ••• menu.
 public enum QuickAddAction: String, CaseIterable, Sendable, Identifiable {
     case date, priority, reminders, labels
     public var id: String { rawValue }
@@ -54,8 +54,7 @@ public struct Customisation: Equatable, Sendable {
     public var showTaskCount = false
     public var swipeRight: SwipeAction = .complete
     public var swipeLeft: SwipeAction = .delete
-    public var quickAddShowsLabels = true
-    public var quickAddActions: [QuickAddAction] = QuickAddAction.allCases
+    public var quickAddActions: [QuickAddAction] = [.date, .priority, .labels]
     /// Quick add reads dates out of the typed title ("tomorrow at 5pm").
     public var detectDates = true
     /// Quick add also reads the expanded syntax (`p1` to `p4`, `every!`, `{deadline}`, `9-10am`, `for 1h`). Off by default.
@@ -106,7 +105,7 @@ public struct Customisation: Equatable, Sendable {
 
     /// Keys that follow the account. `syncHomeView` itself stays on the device, and `homeView` only travels while it is on.
     static let syncedKeys = [
-        "tabs", "showTaskCount", "swipeRight", "swipeLeft", "quickAddShowsLabels", "quickAddActions", "detectDates",
+        "tabs", "showTaskCount", "swipeRight", "swipeLeft", "quickAddActions", "detectDates",
         "expandedQuickAdd", "nextWeekDay", "weekendDay", "resetSubtasksOnRepeat", "openLinksInApp", "completionTone", "kanbanSortByDue",
         "dayReminderMinute", "eveningHour", "projectIcons", "listSections"
     ]
@@ -132,7 +131,6 @@ public struct Customisation: Equatable, Sendable {
         showTaskCount = flag("showTaskCount", base.showTaskCount)
         swipeRight = text("swipeRight").flatMap(SwipeAction.init(rawValue:)) ?? base.swipeRight
         swipeLeft = text("swipeLeft").flatMap(SwipeAction.init(rawValue:)) ?? base.swipeLeft
-        quickAddShowsLabels = flag("quickAddShowsLabels", base.quickAddShowsLabels)
         if let raw = text("quickAddActions") { quickAddActions = Self.list(raw, QuickAddAction.init(rawValue:)) }
         detectDates = flag("detectDates", base.detectDates)
         expandedQuickAdd = flag("expandedQuickAdd", base.expandedQuickAdd)
@@ -190,7 +188,6 @@ public struct Customisation: Equatable, Sendable {
             "showTaskCount": .bool(showTaskCount),
             "swipeRight": .string(swipeRight.rawValue),
             "swipeLeft": .string(swipeLeft.rawValue),
-            "quickAddShowsLabels": .bool(quickAddShowsLabels),
             "quickAddActions": .string(quickAddActions.map(\.rawValue).joined(separator: ",")),
             "detectDates": .bool(detectDates),
             "expandedQuickAdd": .bool(expandedQuickAdd),

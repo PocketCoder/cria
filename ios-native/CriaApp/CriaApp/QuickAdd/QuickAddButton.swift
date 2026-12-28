@@ -53,6 +53,8 @@ private enum AddSheet: Identifiable {
 struct QuickAddButton: ViewModifier {
     let services: AppServices
     var contextProjectId: String?
+    /// Today lists tasks by their deadline, so one added there starts with today's or it would not show.
+    var dueToday = false
     @State private var sheet: AddSheet?
     @Environment(UndoCenter.self) private var undo: UndoCenter?
     /// Nil on screens without multi-select. While selecting, the bulk actions own the bottom of the screen.
@@ -66,7 +68,7 @@ struct QuickAddButton: ViewModifier {
                 switch which {
                 case .quickAdd:
                     QuickAddSheet(
-                        services: services, contextProjectId: contextProjectId,
+                        services: services, contextProjectId: contextProjectId, initialDueDate: dueToday ? Date() : nil,
                         onRamble: { handOff(.ramble) }, onPhoto: { handOff(.photo) }
                     )
                 case .ramble:
@@ -114,7 +116,7 @@ struct QuickAddButton: ViewModifier {
 }
 
 extension View {
-    func quickAdd(services: AppServices, contextProjectId: String? = nil) -> some View {
-        modifier(QuickAddButton(services: services, contextProjectId: contextProjectId))
+    func quickAdd(services: AppServices, contextProjectId: String? = nil, dueToday: Bool = false) -> some View {
+        modifier(QuickAddButton(services: services, contextProjectId: contextProjectId, dueToday: dueToday))
     }
 }
