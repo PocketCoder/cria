@@ -7,6 +7,8 @@
 #   DEVICE picks the simulator; the default is the 6.9-inch iPhone the App Store asks for.
 #   The Mac run adds a virtual Retina screen (virtual-display.m), makes it the main one until it is done, and needs
 #   Screen Recording permission for the terminal.
+#   screenshots.yml runs this for a vX.N.0 tag, and on dev only when a capture file such as this one changes: a change to
+#   a screen alone does not retake its picture.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
