@@ -3,7 +3,7 @@ name: Release
 # Triggered by tag pushes matching v*. Builds the native Swift apps (ios-native/) and attaches them to a GitHub Release:
 # - iOS: an UNSIGNED .ipa. There is no paid Apple Developer account, and SideStore re-signs it with a free Apple ID.
 # - Mac: "Cria" (io.cria.app), signed with the same stable self-signed certificate as the nightly and not notarised,
-#   so the first launch needs right-click > Open. The highest stable tag also writes appcast.xml on gh-pages, the
+#   so the first launch needs Privacy & Security > Open Anyway. The highest stable tag also writes appcast.xml on gh-pages, the
 #   Sparkle feed the stable app reads.
 # Rolling iOS and Mac builds come from ci.yml (the `ios`, `mac` and `publish` jobs), which owns the SideStore source and
 # the nightly Sparkle feed.

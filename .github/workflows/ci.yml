@@ -452,7 +452,7 @@ jobs:
           git tag -f nightly "$GITHUB_SHA"
           git push -f origin refs/tags/nightly
           title="Nightly (dev @ ${GITHUB_SHA::7})"
-          notes="Automated build of \`dev\` at ${GITHUB_SHA}. The Mac app (**Cria (Nightly)**, DMG or zip; not notarised, so right-click > Open the first time; it updates itself through Sparkle) and the unsigned iOS .ipa for SideStore are each rebuilt when their code changes. Unstable."
+          notes="Automated build of \`dev\` at ${GITHUB_SHA}. The Mac app (**Cria (Nightly)**, DMG or zip; not notarised, so after the first blocked launch use System Settings > Privacy & Security > Open Anyway; it updates itself through Sparkle) and the unsigned iOS .ipa for SideStore are each rebuilt when their code changes. Unstable."
           if gh release view nightly >/dev/null 2>&1; then
             gh release edit nightly --prerelease --title "$title" --notes "$notes"
           else

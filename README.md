@@ -4,16 +4,16 @@ Native iOS and macOS clients for [Vikunja](https://vikunja.io): an offline-first
 
 ## Screenshots
 
-<img src="screenshots/mac/03-board.png" alt="The Mac app showing a project board" width="100%">
+<a href="https://github.com/PocketCoder/cria/blob/main/screenshots/mac/03-board.png"><img src="https://raw.githubusercontent.com/PocketCoder/cria/main/screenshots/mac/03-board.png" alt="The Mac app showing a project board" width="100%"></a>
 
 <p>
-<img src="screenshots/ios/01-today.png" alt="Today on iPhone, with a This Evening group" width="24%">
-<img src="screenshots/ios/02-quick-add.png" alt="Quick add recognising a date, label, project, and priority" width="24%">
-<img src="screenshots/ios/03-board.png" alt="A project board with cover images" width="24%">
-<img src="screenshots/ios/04-task.png" alt="A task with formatted notes" width="24%">
+<a href="https://github.com/PocketCoder/cria/blob/main/screenshots/ios/01-today.png"><img src="https://raw.githubusercontent.com/PocketCoder/cria/main/screenshots/ios/01-today.png" alt="Today on iPhone, with a This Evening group" width="24%"></a>
+<a href="https://github.com/PocketCoder/cria/blob/main/screenshots/ios/02-quick-add.png"><img src="https://raw.githubusercontent.com/PocketCoder/cria/main/screenshots/ios/02-quick-add.png" alt="Quick add recognising a date, label, project, and priority" width="24%"></a>
+<a href="https://github.com/PocketCoder/cria/blob/main/screenshots/ios/03-board.png"><img src="https://raw.githubusercontent.com/PocketCoder/cria/main/screenshots/ios/03-board.png" alt="A project board with cover images" width="24%"></a>
+<a href="https://github.com/PocketCoder/cria/blob/main/screenshots/ios/04-task.png"><img src="https://raw.githubusercontent.com/PocketCoder/cria/main/screenshots/ios/04-task.png" alt="A task with formatted notes" width="24%"></a>
 </p>
 
-More in [`screenshots/`](screenshots/). The people and tasks are invented.
+More in [`screenshots/`](https://github.com/PocketCoder/cria/tree/main/screenshots). The people and tasks are invented.
 
 ## Features
 
@@ -28,7 +28,7 @@ More in [`screenshots/`](screenshots/). The people and tasks are invented.
 
 ## Install
 
-- **macOS:** download `Cria-Nightly-macOS.dmg` from the rolling [`nightly` release](https://github.com/PocketCoder/cria/releases/tag/nightly). It isn't notarised, so right-click the app and choose **Open** the first time. It updates itself through Sparkle.
+- **macOS:** download `Cria-Nightly-macOS.dmg` from the rolling [`nightly` release](https://github.com/PocketCoder/cria/releases/tag/nightly). It isn't notarised, so macOS blocks the first launch: try to open it once, then go to **System Settings > Privacy & Security**, scroll to **Security** and click **Open Anyway** (the button is there for about an hour after the attempt). Needs macOS 15 or later. It updates itself through Sparkle.
 - **iOS:** sideload with SideStore. Add `https://pocketcoder.github.io/cria/sidestore.json` as a source to install and get updates. Each release also attaches its unsigned `.ipa`.
 
 ## Building
@@ -54,6 +54,6 @@ The version lives in [`VERSION`](VERSION). Bump it with `scripts/bump.sh <patch|
 
 The earlier Tauri 2 and React app (desktop, and a deprecated iOS build) is kept on the [`archive/tauri`](https://github.com/PocketCoder/cria/tree/archive/tauri) branch. It is no longer built or updated.
 
-## License
+## Licence
 
-MIT
+[AGPL-3.0-or-later](LICENSE), the same as Vikunja. The bundled Onest and Newsreader fonts are under the SIL Open Font License.

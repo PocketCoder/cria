@@ -140,11 +140,21 @@ struct TaskQuickPrompts: ViewModifier {
     @Binding var request: TaskQuickRequest?
     /// Told about a new subtask, so a board can put it in its parent's column.
     var onSubtask: (TaskRecord) -> Void = { _ in }
+    #if os(macOS)
     @State private var subtaskTitle = ""
+    #endif
     @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     func body(content: Content) -> some View {
         content
+            #if os(iOS)
+            .sheet(isPresented: showing(.subtask)) {
+                SubtaskSheet(
+                    services: services, parentLocalId: target.localId, parentTitle: target.title, onSubtask: onSubtask,
+                    onFailure: { request = .failed($0) }
+                )
+            }
+            #else
             .alert("Add subtask", isPresented: showing(.subtask)) {
                 TextField("Subtask", text: $subtaskTitle)
                 Button("Add") { addSubtask() }
@@ -152,6 +162,7 @@ struct TaskQuickPrompts: ViewModifier {
             } message: {
                 Text("Under \u{2018}\(target.title)\u{2019}")
             }
+            #endif
             .sheet(isPresented: showing(.date)) {
                 DateSheet(title: "Deadline", iso: target.dueDate) { iso, _ in
                     attempt { try undo.updateTask(services, localId: target.localId, patch: TaskPatch(dueDate: iso)) }
@@ -174,6 +185,7 @@ struct TaskQuickPrompts: ViewModifier {
         if let request, matches(request) { self.request = nil }
     }
 
+    #if os(macOS)
     /// Read as quick add reads it: "Icing tomorrow !2" gets its date and priority.
     private func addSubtask() {
         let line = subtaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -183,6 +195,7 @@ struct TaskQuickPrompts: ViewModifier {
             onSubtask(try services.store.createSubtask(parentLocalId: target.localId, parsed: parseQuickAddLine(line)))
         }
     }
+    #endif
 
     private func attempt(_ work: () throws -> Void) {
         do {

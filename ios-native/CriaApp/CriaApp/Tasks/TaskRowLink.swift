@@ -1,8 +1,5 @@
 import CriaKit
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// A task row that opens the detail screen. Each swipe does what Settings > Customise > Swipe actions says
 /// (complete and delete by default). Delete goes straight through with an Undo toast (never a full swipe); failed
@@ -14,8 +11,7 @@ struct TaskRowLink: View {
     var tree = TaskRowTree()
     /// Optional so a row shown inside a sheet (no shell environment) still deletes, without the Undo toast.
     @Environment(UndoCenter.self) private var undo: UndoCenter?
-    /// Nil on screens that do not offer multi-select (Search).
-    @Environment(TaskSelection.self) private var selection: TaskSelection?
+    @Environment(TaskSelection.self) private var selection: TaskSelection? // Nil where multi-select is not offered.
     @Environment(\.preferences) private var preferences
     /// Set by the Mac shell: opens the task in the floating inspector (All details) instead of pushing it.
     @Environment(\.taskOpener) private var openTask
@@ -58,6 +54,7 @@ struct TaskRowLink: View {
         }
         .sensoryFeedback(.success, trigger: completions)
         .criaTaskListRow()
+        .modifier(TaskRowInsets(isOpenCard: selection?.isActive != true && inline?.id == item.task.localId))
         #if os(macOS)
         // Undo (the toast or ⌘Z) reopened a task this screen kept struck through: let the row show it open again.
         .onChange(of: item.task.done) { _, done in
@@ -188,7 +185,9 @@ struct TaskRowLink: View {
     @ViewBuilder private var iosMenuItems: some View {
         Button(item.task.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") { toggleWithHaptic() }
         Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
-        Button("Add subtask\u{2026}", systemImage: "plus.square.on.square") { quickRequest = .subtask }
+        Button("Add subtask", systemImage: "plus.square.on.square") {
+            if let inline { inline.addSubtask(to: item.task.localId) } else { quickRequest = .subtask }
+        }
         Button("Deadline tomorrow", systemImage: "sunrise") { dueTomorrow() }
         Button("Deadline…", systemImage: "flag") { scheduling = true }
         Menu("Defer", systemImage: "clock.arrow.circlepath") {

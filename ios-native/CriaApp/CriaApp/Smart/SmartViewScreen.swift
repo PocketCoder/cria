@@ -28,9 +28,9 @@ struct SmartViewScreen: View {
     @AppStorage(GeneralSettings.weekStartDefaultsKey) var weekStart = GeneralSettings.defaultWeekStart
     #endif
     @State private var failure: String?
-    /// Parents whose subtasks are showing, for this screen only.
     /// Parents whose subtasks show; read by `tree(for:edges:)` in SmartViewScreen+Tree.swift.
     @State var expanded: Set<String> = []
+    @Environment(\.inlineTaskState) var inline
 
     init(services: AppServices, view: SmartView, title: String) {
         self.services = services
@@ -168,7 +168,7 @@ struct SmartViewScreen: View {
         // Built once the first read is in, so rows do not draw title-high and then grow (see TaskListView).
         .id(live.value.loaded)
         #endif
-        .publishesTaskOrder(visible(displayed).flatMap { live.value.nesting.rows(for: $0.items, expanded: expanded).map(\.id) })
+        .publishesTaskOrder(visible(displayed).flatMap { rows($0.items).map(\.id) })
         .criaTaskList()
         // The default top margin and section gaps left a band of empty space under the title.
         .contentMargins(.top, 0, for: .scrollContent)
@@ -283,7 +283,7 @@ extension SmartViewScreen {
 
     private func groupSection(_ group: DisplaySection) -> some View {
         Section {
-            let rows = live.value.nesting.rows(for: group.items, expanded: expanded)
+            let rows = self.rows(group.items)
             let edges = TaskGroupEdges(rows)
             ForEach(rows) { row in
                 TaskRowLink(

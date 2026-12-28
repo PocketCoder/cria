@@ -68,6 +68,10 @@ Boards, chart and table (December 2026):
 - Quick add on iPhone: drawn as the open task card (ring, name, notes, subtasks). Only set fields show as chips; the rest
   are icons in the bar, with one round button that is Ramble on an empty card and send after that. Opened from Today it
   starts with today as the deadline. Not yet seen on a device: check the room between the chips and the bar.
+- Task rows on iPhone: 44pt tall with no added list padding, subtasks joined to their parent by one line, and the open
+  card lists its subtasks with "Add subtask" under them. Not yet seen on a device: check section spacing, larger text
+  sizes and the keyboard over a card low on the screen.
+  Press and hold, Add subtask opens the same card; on a board or the Gantt chart it is a small sheet (`SubtaskSheet`).
 - Press and hold on a card, a Gantt bar or a list row (a right-click on the Mac): complete, add subtask, deadline,
   priority, move, duplicate, copy link and delete.
 

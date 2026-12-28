@@ -19,6 +19,9 @@ struct TaskSelectableRow: View {
                 TaskRowView(item: item, showProject: showProject, tree: tree) {}
                     .allowsHitTesting(false)
             }
+            #if os(iOS)
+            .padding(.leading, 16)
+            #endif
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

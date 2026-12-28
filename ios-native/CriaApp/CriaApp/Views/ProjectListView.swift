@@ -26,6 +26,7 @@ struct ProjectListView: View {
     @State private var reorders = 0
     /// Parents whose subtasks are hidden, for this screen only.
     @State private var collapsed: Set<String> = []
+    @Environment(\.inlineTaskState) private var inline
     #if os(macOS)
     /// The label chosen in the project info rail; nil shows every task.
     @State private var railLabel: String?
@@ -112,7 +113,9 @@ struct ProjectListView: View {
     }
 
     private func rows(_ items: [TaskListItem]) -> [NestedTaskItem] {
-        TaskListNesting.rows(items, children: live.value.snapshot.children, collapsed: collapsed)
+        TaskListNesting.underOpenCard(
+            TaskListNesting.rows(items, children: live.value.snapshot.children, collapsed: collapsed), inline
+        )
     }
 
     var body: some View {

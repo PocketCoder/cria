@@ -11,6 +11,15 @@ final class InlineTaskState {
     @ObservationIgnored var cardFrame: CGRect = .zero
     @ObservationIgnored var cardId: String?
 
+    /// The task whose card should open with its new-subtask field ready (iOS); the card clears it.
+    var addingSubtaskTo: String?
+
+    /// Opens the task's card, ready for a subtask to be typed.
+    func addSubtask(to localId: String) {
+        addingSubtaskTo = localId
+        withMotion(.snappy(duration: 0.25)) { id = localId }
+    }
+
     /// Opens the row, or closes it when it is already the open one.
     func toggle(_ localId: String) {
         id = id == localId ? nil : localId
@@ -52,7 +61,7 @@ extension EnvironmentValues {
 }
 
 /// The open card: the ring and an editable title at the top (the chevron closes it), the notes in the reading face, the
-/// When, Deadline and label chips, and a bar of quick fields. Each field opens on its own (a popover on the Mac, a
+/// When, Deadline and label chips, the subtasks (iOS), and a bar of quick fields. Each field opens on its own (a popover on the Mac, a
 /// sheet on iPhone); every other field is in All details (⌘I), the full task screen. Esc closes it on the Mac
 /// (`MacShellView`).
 struct InlineTaskCard: View {
@@ -88,6 +97,10 @@ struct InlineTaskCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+                #if os(iOS)
+                // The 44pt ring already leaves room under the title.
+                .padding(.bottom, -8)
+                #endif
             if let summary = item.summary {
                 Text(summary)
                     .font(ReadingType.body)
@@ -97,6 +110,9 @@ struct InlineTaskCard: View {
             }
             chips.padding(.leading, Self.contentInset)
             TaskTimeTotals(services: services, task: task).padding(.leading, Self.contentInset)
+            #if os(iOS)
+            InlineSubtasks(services: services, parentLocalId: task.localId, expected: tree.progress?.total ?? 0) { failure = $0 }
+            #endif
             InlineActivityRow(services: services, taskLocalId: task.localId, onAllDetails: onAllDetails) { failure = $0 }
                 .padding(.leading, Self.contentInset)
             fieldBar.padding(.leading, Self.contentInset)
@@ -126,7 +142,7 @@ struct InlineTaskCard: View {
     /// The ring completes the task, the title edits in place, and only the chevron closes the card (or a tap outside
     /// it, or on its row in the list).
     private var header: some View {
-        HStack(alignment: Self.headerAlignment, spacing: Self.headerGap) {
+        HStack(alignment: .rowTitleMid, spacing: Self.headerGap) {
             PriorityCheck(priority: task.priority, isDone: task.done || completing) {
                 onToggleDone()
                 return true
@@ -140,10 +156,8 @@ struct InlineTaskCard: View {
                 .font(Self.titleFont)
                 #if os(macOS)
                 .frame(minHeight: 18)
-                .alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
-                #else
-                .padding(.top, Theme.rowTitleTop)
                 #endif
+                .alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
                 .strikethrough(task.done || completing)
                 .foregroundStyle(task.done || completing ? Color(.mutedForeground) : Color(.foreground))
                 .focused($titleFocused)
@@ -160,8 +174,8 @@ struct InlineTaskCard: View {
                     .touchExpanded(horizontal: 4, vertical: 4)
                     #if os(macOS)
                     .padding(.vertical, -4)
-                    .alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
                     #endif
+                    .alignmentGuide(.rowTitleMid) { $0[VerticalAlignment.center] }
             }
             .buttonStyle(.plain)
             .macPointer()
@@ -194,17 +208,15 @@ struct InlineTaskCard: View {
     private static let rowTop: CGFloat = 8
     private static let rowLeading: CGFloat = 9
     private static let headerGap: CGFloat = 7
-    private static let headerAlignment = VerticalAlignment.rowTitleMid
     private static let titleFont = Font.system(size: 13)
     #else
     private static let padding: CGFloat = 14
     private static let contentInset: CGFloat = Theme.checkTarget
     private static let fill = Color(.cell)
-    // The iOS row: the ring's 44pt target at the top-left of the row, the title 10 down beside it.
+    // The iOS row: the ring's 44pt target at the top-left of the row, the title centred on it.
     private static let rowTop: CGFloat = 0
     private static let rowLeading: CGFloat = 0
     private static let headerGap: CGFloat = Theme.checkGap
-    private static let headerAlignment = VerticalAlignment.top
     private static let titleFont = Theme.rowTitle
     #endif
 
