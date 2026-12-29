@@ -104,10 +104,13 @@ struct QuickAddSheet: View {
         }
         // Relative reminders follow the due date, so they go when it does.
         .onChange(of: dueISO) { old, new in
+            let defaults = QuickAddDefaults.current()
+            let untouched = reminders == defaults.reminders(forDue: old)
             if new.isEmpty { reminders.removeAll { $0.needsDueDate } }
-            // Settings > General > Default reminders (Vikunja-web's quick_add_default_reminders): a task that gains a
-            // due date gets them, as in Vikunja-web, unless reminders were already chosen. They show in the chip.
-            if old.isEmpty, !new.isEmpty, reminders.isEmpty { reminders = QuickAddDefaults.current().reminders }
+            // Settings > New tasks > Reminders (Vikunja-web's quick_add_default_reminders): a task that gains a
+            // due date gets them, as in Vikunja-web, unless reminders were already chosen. They show in the chip. Worked
+            // out again when the date moves, as ones already past are left out.
+            if untouched, !new.isEmpty { reminders = defaults.reminders(forDue: new) }
         }
         .sheet(item: $pickerSheet, onDismiss: { focusTitle() }, content: { which in
             QuickAddPickerSheetView(
@@ -178,7 +181,7 @@ struct QuickAddSheet: View {
     var startingDueISO: String {
         guard let initialDueDate else { return "" }
         let day = DueDates.allDayISO(for: initialDueDate)
-        return defaultDueTime?.applying(to: day) ?? day
+        return defaultDueTime?.applyingToDeadline(day) ?? day
     }
 
     private func load() {

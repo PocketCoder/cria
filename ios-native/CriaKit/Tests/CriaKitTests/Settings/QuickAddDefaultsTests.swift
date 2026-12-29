@@ -13,7 +13,11 @@ final class QuickAddDefaultsTests: XCTestCase {
         ))
         XCTAssertEqual(defaults.dueTime, DefaultDueTime(hour: 17, minute: 30))
         XCTAssertEqual(defaults.reminderPeriods, [-3600, 0])
-        XCTAssertEqual(defaults.reminders, [.beforeDue(seconds: 3600), .beforeDue(seconds: 0)])
+        let now = try XCTUnwrap(DueDates.parse("2026-05-27T10:00:00Z"))
+        XCTAssertEqual(
+            defaults.reminders(forDue: "2026-05-28T17:30:00Z", now: now, calendar: utcCalendar),
+            [.beforeDue(seconds: 3600), .beforeDue(seconds: 0)]
+        )
     }
 
     func testMissingOrMalformedValuesReadAsNone() throws {
@@ -56,6 +60,37 @@ final class QuickAddDefaultsTests: XCTestCase {
         let time = DefaultDueTime(hour: 14, minute: 30)
         XCTAssertEqual(time?.applying(to: "2026-05-28T00:00:00Z", calendar: utcCalendar), "2026-05-28T14:30:00Z")
         XCTAssertEqual(time?.applying(to: "2026-05-28T09:00:00Z", calendar: utcCalendar), "2026-05-28T09:00:00Z")
+    }
+
+    func testTodayStaysAllDayOnceTheDefaultTimeHasPassed() throws {
+        let time = try XCTUnwrap(DefaultDueTime(hour: 9, minute: 0))
+        let morning = try XCTUnwrap(DueDates.parse("2026-05-27T08:59:00Z"))
+        let onTheDot = try XCTUnwrap(DueDates.parse("2026-05-27T09:00:00Z"))
+        let afternoon = try XCTUnwrap(DueDates.parse("2026-05-27T15:00:00Z"))
+        let today = "2026-05-27T00:00:00Z", tomorrow = "2026-05-28T00:00:00Z"
+        func due(_ iso: String, _ now: Date) -> String { time.applyingToDeadline(iso, now: now, calendar: utcCalendar) }
+        XCTAssertEqual(due(today, morning), "2026-05-27T09:00:00Z")
+        XCTAssertEqual(due(today, onTheDot), today)
+        XCTAssertEqual(due(today, afternoon), today)
+        XCTAssertEqual(due(tomorrow, afternoon), "2026-05-28T09:00:00Z")
+        // A time already on the date is kept, passed or not.
+        XCTAssertEqual(due("2026-05-27T11:00:00Z", afternoon), "2026-05-27T11:00:00Z")
+
+        let options = QuickAddOptions(now: afternoon, calendar: utcCalendar, defaultDueTime: time)
+        XCTAssertFalse(DueDates.hasTimeOfDay(parseQuickAdd("Buy milk today", options: options).dueDate))
+        XCTAssertEqual(utcParts(parseQuickAdd("Buy milk tomorrow", options: options).dueDate)?.hour, 9)
+        XCTAssertEqual(QuickAddDatePreset.today.iso(now: afternoon, calendar: utcCalendar, defaultDueTime: time), today)
+    }
+
+    func testDefaultRemindersAlreadyPastAreLeftOut() throws {
+        let defaults = QuickAddDefaults(reminderPeriods: [0, -3600, -86_400])
+        let now = try XCTUnwrap(DueDates.parse("2026-05-27T15:00:00Z"))
+        func reminders(_ due: String) -> [QuickAddReminder] { defaults.reminders(forDue: due, now: now, calendar: utcCalendar) }
+        XCTAssertEqual(reminders(""), [])
+        XCTAssertEqual(reminders("2026-05-27T00:00:00Z"), [])
+        XCTAssertEqual(reminders("2026-05-27T15:30:00Z"), [.beforeDue(seconds: 0)])
+        XCTAssertEqual(reminders("2026-05-28T09:00:00Z"), [.beforeDue(seconds: 0), .beforeDue(seconds: 3600)])
+        XCTAssertEqual(reminders("2026-05-29T09:00:00Z").count, 3)
     }
 
     func testParserGivesATypedDateTheDefaultTime() {

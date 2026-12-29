@@ -105,7 +105,10 @@ struct DateSheet: View {
         return Button {
             day = presetDay
             // As Vikunja-web's shortcuts do: the account's default due time, unless a time is already chosen here.
-            if time == nil, let defaultTime = QuickAddDefaults.current().dueTime { time = defaultTime.date(on: presetDay) }
+            // Not for today once that time has gone by, which would make the task overdue at once.
+            if time == nil, let defaultTime = QuickAddDefaults.current().dueTime, !defaultTime.hasPassed(on: presetDay) {
+                time = defaultTime.date(on: presetDay)
+            }
             finish(composedISO)
         } label: {
             HStack {

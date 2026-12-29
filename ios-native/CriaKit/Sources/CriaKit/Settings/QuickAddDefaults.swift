@@ -28,6 +28,19 @@ public struct DefaultDueTime: Equatable, Sendable {
         return DueDates.timedISO(timed)
     }
 
+    /// Whether this time has already gone by on `day`, which only today can answer yes to.
+    public func hasPassed(on day: Date, now: Date = Date(), calendar: Calendar = .cria) -> Bool {
+        calendar.isDate(day, inSameDayAs: now) && date(on: day, calendar: calendar) <= now
+    }
+
+    /// `applying(to:)` for a deadline being set at `now`: a deadline of today stays all-day once this time has gone by,
+    /// or the task would be overdue the moment it is made.
+    public func applyingToDeadline(_ iso: String, now: Date = Date(), calendar: Calendar = .cria) -> String {
+        guard let day = DueDates.calendarDate(iso, calendar: calendar),
+              !hasPassed(on: day, now: now, calendar: calendar) else { return iso }
+        return applying(to: iso, calendar: calendar)
+    }
+
     /// This time on `day` (today by default), for a time picker that starts from the account's default.
     public func date(on day: Date = Date(), calendar: Calendar = .cria) -> Date {
         calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
@@ -69,9 +82,13 @@ public struct QuickAddDefaults: Equatable, Sendable {
         reminderPeriods = (frontend[Self.remindersKey]?.arrayValue ?? []).compactMap { $0["relative_period"]?.intValue }
     }
 
-    /// The reminders to give a quick-add task that has a due date, relative to it.
-    public var reminders: [QuickAddReminder] {
-        reminderPeriods.map { .beforeDue(seconds: -$0) }
+    /// The reminders to give a quick-add task due at `dueISO`, relative to it: none without a due date, and none whose
+    /// moment has already gone by at `now`, which would never go off.
+    public func reminders(forDue dueISO: String, now: Date = Date(), calendar: Calendar = .cria) -> [QuickAddReminder] {
+        guard let due = DueDates.pickerDate(dueISO, calendar: calendar) else { return [] }
+        return reminderPeriods
+            .filter { due.addingTimeInterval(TimeInterval($0)) > now }
+            .map { .beforeDue(seconds: -$0) }
     }
 
     // MARK: Writing

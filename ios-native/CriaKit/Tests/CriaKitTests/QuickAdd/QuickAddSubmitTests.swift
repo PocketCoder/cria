@@ -226,11 +226,11 @@ final class QuickAddSubmitTests: XCTestCase {
     }
 
     func testDatePresetsTakeTheDefaultDueTime() throws {
-        let time = try XCTUnwrap(DefaultDueTime(text: "09:30"))
+        let time = try XCTUnwrap(DefaultDueTime(text: "14:30"))
         for preset in QuickAddDatePreset.allCases {
             let plain = preset.iso(now: quickAddNow, calendar: utcCalendar)
             let timed = preset.iso(now: quickAddNow, calendar: utcCalendar, defaultDueTime: time)
-            XCTAssertEqual(timed, String(plain.prefix(11)) + "09:30:00Z", preset.title)
+            XCTAssertEqual(timed, String(plain.prefix(11)) + "14:30:00Z", preset.title)
             XCTAssertTrue(DueDates.hasTimeOfDay(timed))
         }
         // No default time: the preset stays all-day.

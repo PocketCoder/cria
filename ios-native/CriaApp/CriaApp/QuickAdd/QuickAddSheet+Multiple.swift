@@ -128,7 +128,7 @@ extension QuickAddSheet {
         whenISO = ""
         labelTitles = []
         // Set here too: the deadline may not change, and then nothing else brings the default ones back.
-        reminders = startingDueISO.isEmpty ? [] : QuickAddDefaults.current().reminders
+        reminders = QuickAddDefaults.current().reminders(forDue: startingDueISO)
         picked.subtract([.due, .priority])
         errorMessage = nil
         note = ""

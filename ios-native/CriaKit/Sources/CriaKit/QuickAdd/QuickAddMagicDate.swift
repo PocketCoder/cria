@@ -13,7 +13,7 @@ import Foundation
 // - "next monday" on a Monday is a week on (upstream's arithmetic gives today).
 // - A year-first date (2026-13-01) is never read with its month and day swapped.
 // - A time outside 00:00 to 23:59 is left in the title; upstream wraps it into the next day.
-// - "this weekend" and "next week" follow Settings > Customise > Dates (the same days as upstream by default).
+// - "this weekend" and "next week" follow Settings > Dates and time (the same days as upstream by default).
 
 private let monthsGroup = "(?:january|february|march|april|june|july|august|september|october|november|december"
     + "|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
@@ -52,7 +52,7 @@ struct QuickAddFoundDate {
 func applyMagicDate(to work: inout QuickAddWorkingText, context: QuickAddDateContext) -> String? {
     let before = work.tokenCount
     guard let found = magicDate(&work, context) else { return nil }
-    let iso = context.defaultDueTime?.applying(to: found, calendar: context.calendar) ?? found
+    let iso = context.defaultDueTime?.applyingToDeadline(found, now: context.now, calendar: context.calendar) ?? found
     work.retag(from: before, as: .date(iso: iso))
     return iso
 }

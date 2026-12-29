@@ -89,7 +89,7 @@ extension QuickAddSheet {
     /// The day as a due date, with the account's default due time when it has one (as Vikunja-web's shortcuts do).
     private func presetISO(for day: Date) -> String {
         let iso = DueDates.allDayISO(for: day)
-        return QuickAddDefaults.current().dueTime?.applying(to: iso) ?? iso
+        return QuickAddDefaults.current().dueTime?.applyingToDeadline(iso) ?? iso
     }
 
     private func dayFromToday(_ days: Int) -> Date {

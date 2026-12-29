@@ -200,7 +200,7 @@ extension QuickAddSheet {
 
     // MARK: Bar
 
-    /// An icon for each field without a value, in the order Settings > Customise > Quick Add sets, and one round button.
+    /// An icon for each field without a value, in the order Settings > New tasks > Quick add buttons sets, and one round button.
     private var bar: some View {
         HStack(spacing: 0) {
             if whenISO.isEmpty { barButton("Set when", systemImage: TaskSymbol.when) { pickerSheet = .when } }
