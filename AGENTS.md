@@ -229,7 +229,8 @@ no personal info); otherwise they fall back to ad-hoc.
 1. On `dev`: `scripts/bump.sh <patch|minor|major|X.Y.Z>`. Commit and push.
 2. Merge `dev` into `main` and push `main`.
 3. On `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`. The `v*` tag triggers `.github/workflows/release.yml`, which
-   checks `VERSION` against the tag, builds the unsigned iOS `.ipa` and the Mac app, creates the GitHub Release and,
+   checks `VERSION` against the tag, waits for CI on `main` to pass for that commit (all three jobs, not skipped; if it
+   did not, run CI by hand on `main` and re-run the release), builds the unsigned iOS `.ipa` and the Mac app, creates the GitHub Release and,
    for the highest version without a `-` suffix, writes `appcast.xml` on gh-pages (releasing an older tag again leaves
    the feed alone, or Sparkle would downgrade everyone).
    **Push tags standalone** (`git push origin vX.Y.Z` only): GitHub can drop the tag event when branch and tag refs

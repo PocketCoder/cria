@@ -344,8 +344,13 @@ jobs:
   publish:
     name: Publish nightly
     needs: [kit, ios, mac]
+    # The lint and tests must have passed, and each app must have built or had nothing to build. A job GitHub found no
+    # runner for ends as "cancelled", not "failure", so results are checked against what is allowed.
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/dev' && !cancelled() && !contains(needs.*.result, 'failure')
+      github.event_name == 'push' && github.ref == 'refs/heads/dev' && !cancelled()
+      && needs.kit.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.ios.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.mac.result)
       && (needs.mac.result == 'success' || needs.ios.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
