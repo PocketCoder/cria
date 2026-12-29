@@ -32,7 +32,6 @@ What Cria doesn't do yet. There are no dates; order within a list means nothing.
 - **Sync is a regular poll, not live.** Vikunja's WebSocket only sends notifications and timers, not task changes.
 - **Stored notifications can be marked read but not cleared.** Vikunja has no endpoint for it.
 - **Quick add can't read "every weekday" or "every mon, fri".** Vikunja can't store a set of weekdays.
-- **Attachments need a connection to upload** ([#43](https://github.com/PocketCoder/cria/issues/43)).
 - **A first sync can miss links between tasks** until they sync again
   ([#127](https://github.com/PocketCoder/cria/issues/127)).
 
