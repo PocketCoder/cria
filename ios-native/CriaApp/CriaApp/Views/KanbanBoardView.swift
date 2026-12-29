@@ -17,9 +17,11 @@ struct KanbanBoardView: View {
     @State private var draggedId: String?
     @State private var dragStartedAt: Date?
     @State private var expandedCards: Set<String> = []
-    /// iPhone: the column in view, which the tabs above the board follow and set.
+    @State private var prompts = KanbanPrompts()
+    #if os(iOS)
+    /// The column in view, which the tabs above the board follow and set.
     @State private var shownColumn: String?
-    #if os(macOS)
+    #else
     /// Comment counts by task server id, read once from the server when the board opens (the cards' comment signal).
     @State private var commentCounts: [Int: Int] = [:]
     #endif
@@ -97,7 +99,7 @@ struct KanbanBoardView: View {
             #if os(macOS)
             if groupsByParent {
                 MacKanbanLanes(
-                    services: services, columns: columns,
+                    services: services, prompts: prompts, columns: columns,
                     lanes: KanbanLanes.plan(columns: columns, children: live.value.children, shows: shows),
                     labels: live.value.labels, subtaskInfo: live.value.subtaskInfo, assignees: live.value.assignees,
                     readOnly: readOnly,
@@ -133,6 +135,7 @@ struct KanbanBoardView: View {
                 filter: Binding(get: { filter }, set: { filterText = $0.stored }), labels: live.value.allLabels
             )
         }
+        .modifier(KanbanPromptHost(services: services, prompts: prompts))
         .task { await live.run() }
         #if os(macOS)
         .environment(\.commentCounts, commentCounts)
@@ -184,6 +187,7 @@ extension KanbanBoardView {
                 ForEach(columns, id: \.bucket.localId) { column in
                     KanbanColumnView(
                         services: services,
+                        prompts: prompts,
                         view: view,
                         column: column,
                         columns: columns,
@@ -213,11 +217,16 @@ extension KanbanBoardView {
                 }
                 if !readOnly { addBucketButton }
             }
+            #if os(iOS)
             .scrollTargetLayout()
+            #endif
         }
         .contentMargins(.horizontal, 16, for: .scrollContent)
+        #if os(iOS)
+        // Swipes page a column at a time. The Mac scrolls freely.
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $shownColumn, anchor: .leading)
+        #endif
         // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
         .scrollIndicators(Theme.horizontalScrollIndicators)
         .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in endStaleDrag() })
@@ -300,6 +309,7 @@ extension KanbanBoardView {
 // MARK: Drag state
 
 extension KanbanBoardView {
+    #if os(iOS)
     /// One column left (-1) or right (1), from the edge a dragged card is held at.
     private func turnPage(_ step: Int) {
         let ids = columns.map(\.bucket.localId)
@@ -307,6 +317,7 @@ extension KanbanBoardView {
         guard ids.indices.contains(current + step) else { return }
         withMotion(.snappy(duration: 0.3)) { shownColumn = ids[current + step] }
     }
+    #endif
 
     /// The cards a column draws: its own order, or soonest due first when that setting is on.
     private func cards(of column: KanbanColumn, in plan: KanbanBoardPlan) -> [KanbanCardPlan] {

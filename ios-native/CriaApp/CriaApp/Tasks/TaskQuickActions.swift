@@ -136,7 +136,8 @@ struct TaskQuickActions: View {
 /// The prompts a quick menu opens: a subtask's name, the deadline sheet, and an alert when something did not save.
 struct TaskQuickPrompts: ViewModifier {
     let services: AppServices
-    let target: TaskQuickTarget
+    /// Nil until something is asked for, on a board, whose cards share one set of prompts.
+    let target: TaskQuickTarget?
     @Binding var request: TaskQuickRequest?
     /// Told about a new subtask, so a board can put it in its parent's column.
     var onSubtask: (TaskRecord) -> Void = { _ in }
@@ -149,10 +150,12 @@ struct TaskQuickPrompts: ViewModifier {
         content
             #if os(iOS)
             .sheet(isPresented: showing(.subtask)) {
-                SubtaskSheet(
-                    services: services, parentLocalId: target.localId, parentTitle: target.title, onSubtask: onSubtask,
-                    onFailure: { request = .failed($0) }
-                )
+                if let target {
+                    SubtaskSheet(
+                        services: services, parentLocalId: target.localId, parentTitle: target.title, onSubtask: onSubtask,
+                        onFailure: { request = .failed($0) }
+                    )
+                }
             }
             #else
             .alert("Add subtask", isPresented: showing(.subtask)) {
@@ -160,12 +163,14 @@ struct TaskQuickPrompts: ViewModifier {
                 Button("Add") { addSubtask() }
                 Button("Cancel", role: .cancel) { subtaskTitle = "" }
             } message: {
-                Text("Under \u{2018}\(target.title)\u{2019}")
+                Text("Under \u{2018}\(target?.title ?? "")\u{2019}")
             }
             #endif
             .sheet(isPresented: showing(.date)) {
-                DateSheet(title: "Deadline", iso: target.dueDate) { iso, _ in
-                    attempt { try undo.updateTask(services, localId: target.localId, patch: TaskPatch(dueDate: iso)) }
+                if let target {
+                    DateSheet(title: "Deadline", iso: target.dueDate) { iso, _ in
+                        attempt { try undo.updateTask(services, localId: target.localId, patch: TaskPatch(dueDate: iso)) }
+                    }
                 }
             }
             .failureAlert(message: Binding(get: { failure }, set: { if $0 == nil { clear { $0.isFailure } } }))
@@ -190,7 +195,7 @@ struct TaskQuickPrompts: ViewModifier {
     private func addSubtask() {
         let line = subtaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         subtaskTitle = ""
-        guard !line.isEmpty else { return }
+        guard !line.isEmpty, let target else { return }
         attempt {
             onSubtask(try services.store.createSubtask(parentLocalId: target.localId, parsed: parseQuickAddLine(line)))
         }

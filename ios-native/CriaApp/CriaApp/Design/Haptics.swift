@@ -26,4 +26,12 @@ enum Haptics {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         #endif
     }
+
+    /// The error notification haptic, for an alert raised away from the view that failed. Nothing on macOS.
+    @MainActor
+    static func error() {
+        #if canImport(UIKit)
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
+        #endif
+    }
 }

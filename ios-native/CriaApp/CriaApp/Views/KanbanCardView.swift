@@ -13,6 +13,8 @@ struct KanbanCardView: View {
     @Environment(UndoCenter.self) private var undo: UndoCenter?
     let services: AppServices
     let task: TaskRecord
+    /// The board's prompts: the card asks through them and holds no alert or sheet of its own.
+    let prompts: KanbanPrompts
     var labels: [LabelRecord] = []
     /// Shown as initials in small circles at the end of the chips.
     var assignees: [AssigneeRecord] = []
@@ -39,8 +41,6 @@ struct KanbanCardView: View {
     /// same-column ones when the Mac card's count is opened.
     var subtaskPointers: [KanbanSubtaskPointer] = []
     var isExpanded: Binding<Bool> = .constant(false)
-    @State private var quickRequest: TaskQuickRequest?
-    @State private var failure: String?
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
     #if os(macOS)
@@ -112,12 +112,9 @@ struct KanbanCardView: View {
         .contextMenu {
             TaskQuickActions(
                 services: services, target: TaskQuickTarget(task), columns: moveTargets, onMove: onMove, onDelete: onDelete,
-                onRequest: { quickRequest = $0 }
+                onRequest: { prompts.show($0, for: task, onSubtask: onSubtask) }
             )
         }
-        .modifier(TaskQuickPrompts(services: services, target: TaskQuickTarget(task), request: $quickRequest, onSubtask: onSubtask))
-        .errorHaptic(failure)
-        .failureAlert(message: $failure)
     }
 
     /// Ticks or unticks the card's task or one of its subtasks. False when the change was refused (an archived
@@ -127,7 +124,7 @@ struct KanbanCardView: View {
             try undo.updateTask(services, localId: target.localId, patch: TaskPatch(done: !target.done))
             return true
         } catch {
-            failure = ErrorMessage.text(for: error)
+            prompts.fail(error, for: target)
             return false
         }
     }
@@ -201,7 +198,7 @@ struct KanbanCardView: View {
             if !subtaskPointers.isEmpty || !subtasks.isEmpty {
                 Button(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks") { isExpanded.wrappedValue.toggle() }
             }
-            Button("Add subtask") { quickRequest = .subtask }
+            Button("Add subtask") { prompts.show(.subtask, for: task, onSubtask: onSubtask) }
             if let onDelete {
                 Button("Delete") { onDelete() }
             }

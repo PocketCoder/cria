@@ -10,6 +10,8 @@ struct MacKanbanLanes: View {
     private static let spacing: CGFloat = 12
 
     let services: AppServices
+    /// Shared by every card on the board.
+    let prompts: KanbanPrompts
     let columns: [KanbanColumn]
     let lanes: [KanbanLane]
     let labels: [String: [LabelRecord]]
@@ -122,7 +124,7 @@ struct MacKanbanLanes: View {
 
     private func card(_ task: TaskRecord, in column: KanbanColumn) -> some View {
         KanbanCardView(
-            services: services, task: task, labels: labels[task.localId] ?? [],
+            services: services, task: task, prompts: prompts, labels: labels[task.localId] ?? [],
             assignees: assignees[task.localId] ?? [],
             moveTargets: readOnly ? [] : columns.filter { $0.bucket.localId != column.bucket.localId },
             onMove: { onMove(task.localId, $0) },

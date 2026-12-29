@@ -32,6 +32,8 @@ struct KanbanColumnView: View {
     #endif
 
     let services: AppServices
+    /// Shared by every card on the board.
+    let prompts: KanbanPrompts
     let view: ViewRecord
     let column: KanbanColumn
     /// Every column of the board, for the cards' "Move to" menu.
@@ -169,7 +171,7 @@ struct KanbanColumnView: View {
         )
         if readOnly {
             KanbanCardView(
-                services: services, task: task, labels: labels[task.localId] ?? [],
+                services: services, task: task, prompts: prompts, labels: labels[task.localId] ?? [],
                 assignees: assignees[task.localId] ?? [],
                 subtasks: plan.subtasks,
                 parentTitle: plan.parentTitle ?? subtaskInfo.parentTitles[task.localId],
@@ -179,7 +181,7 @@ struct KanbanColumnView: View {
             )
         } else {
             KanbanCardView(
-                services: services, task: task, labels: labels[task.localId] ?? [],
+                services: services, task: task, prompts: prompts, labels: labels[task.localId] ?? [],
                 assignees: assignees[task.localId] ?? [],
                 moveTargets: columns.filter { $0.bucket.localId != column.bucket.localId },
                 onMove: { target in onMoveTo(task.localId, target) },
