@@ -1,7 +1,7 @@
 import CriaKit
 import SwiftUI
 
-/// A task row that opens the detail screen. Each swipe does what Settings > Customise > Swipe actions says
+/// A task row that opens the detail screen. Each swipe does what Settings > Lists and projects says
 /// (complete and delete by default). Delete goes straight through with an Undo toast (never a full swipe); failed
 /// writes show an alert. While the screen is selecting, the row shows a tick circle instead and a tap toggles it.
 struct TaskRowLink: View {

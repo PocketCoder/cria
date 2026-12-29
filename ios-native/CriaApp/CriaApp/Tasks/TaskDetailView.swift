@@ -219,7 +219,7 @@ struct TaskDetailView: View {
             #if os(macOS)
             inspectorFields(task)
             #endif
-            // The order is the user's (Settings > Task layout); the title stays first and Delete last.
+            // The order is the user's (Settings > Lists and projects > Task layout); the title stays first and Delete last.
             // On the Mac the sections wait for the first frame: the title and description show at once, and the rest of
             // the form (a lot of rows to measure) fills in right after, so a click opens the task without a pause.
             if sectionsReady {

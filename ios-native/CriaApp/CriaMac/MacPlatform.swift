@@ -9,7 +9,7 @@ enum MacPrefs {
     static let menuBar = "cria.mac.menuBarExtra"
     static let closeToMenuBar = "cria.mac.closeToMenuBar"
     static let hideDock = "cria.mac.hideDockIcon"
-    /// Settings > Customise > Show favourite projects (read by `MacSidebar`).
+    /// Settings > General > Show favourite projects (read by `MacSidebar`).
     static let showFavourites = "cria.mac.showFavouriteProjects"
 
     static func registerDefaults() {

@@ -101,7 +101,7 @@ struct ShellView: View {
             )
     }
 
-    /// The tabs from Settings > Customise > Navigation, then Browse, plus a search-role tab: on iOS 26 the system
+    /// The tabs from Settings > Navigation, then Browse, plus a search-role tab: on iOS 26 the system
     /// detaches Search into its own glass circle. Tab needs iOS 18; iOS 17 keeps the plain tab items.
     @ViewBuilder private var tabs: some View {
         let shown = custom.barTabs.filter { $0 != .search }

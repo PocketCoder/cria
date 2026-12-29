@@ -1,6 +1,6 @@
 import Foundation
 
-/// The movable sections of the task screen, in the order the user chose (Settings > Task layout). The title and
+/// The movable sections of the task screen, in the order the user chose (Settings > Lists and projects > Task layout). The title and
 /// description stay at the top and Delete at the bottom. Start and end were a section of their own until they joined
 /// the Dates row; a stored order that still names `schedule` loses it, as any unknown name.
 public enum TaskDetailSection: String, CaseIterable, Sendable, Identifiable {

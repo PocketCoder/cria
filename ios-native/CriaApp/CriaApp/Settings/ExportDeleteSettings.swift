@@ -1,57 +1,22 @@
 import CriaKit
 import SwiftUI
 
-/// Data export and account deletion. Ported from `DataTab.tsx`. Both need the account password.
-struct DataSettingsView: View {
+/// Settings > Sync and data > Export: asks the server for a ZIP of everything, then downloads it. Needs the password.
+struct ExportSettingsView: View {
     let services: AppServices
-    @Environment(\.dateDisplay) private var dateDisplay
     @State private var status: ExportStatus?
     @State private var exportPassword = ""
     @State private var exporting = false
     @State private var exportFile: URL?
     @State private var exportError: String?
-    @State private var deletionScheduled: String?
-    /// Shown after a request: Vikunja emails a confirmation link and deletes nothing until it is followed.
-    @State private var deletionNotice: String?
-    @State private var deletePassword = ""
-    @State private var confirmingDelete = false
-    @State private var deleteError: String?
-    /// "Force API v1": talk to the server's v1 API even when it offers v2 (read by `VersionResolver`).
-    @AppStorage(ApiVersionPolicy.forceV1Key) private var forceV1 = false
-
-    init(services: AppServices) {
-        self.services = services
-    }
 
     var body: some View {
-        Form {
-            exportSection
-            apiSection
-            deletionSections
-        }
-        .criaSurface()
-        .tint(Color(.primary))
-        .navigationTitle("Data")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
-        .confirmationDialog(
-            "Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible
-        ) {
-            Button("Delete account", role: .destructive) { Task { await requestDeletion() } }
-        } message: {
-            Text("The server emails you a link to confirm. Nothing is deleted until you follow it, and you stay signed in.")
-        }
-    }
-
-    private var apiSection: some View {
-        Section {
-            Toggle("Force API v1", isOn: $forceV1)
-        } header: {
-            Text("Server API")
-        } footer: {
-            Text("Cria uses Vikunja\u{2019}s v2 API on servers 2.7.0 and newer. Turn this on to use v1 instead if something misbehaves.")
-                .font(Theme.caption)
-        }
+        Form { exportSection }
+            .criaSurface()
+            .tint(Color(.primary))
+            .navigationTitle("Export")
+            .navigationBarTitleDisplayMode(.inline)
+            .task { status = try? await services.api.exportStatus() }
     }
 
     private var exportSection: some View {
@@ -65,52 +30,10 @@ struct DataSettingsView: View {
                 ShareLink(item: exportFile) { Label("Share export", systemImage: "square.and.arrow.up") }
             }
             if let exportError { Text(exportError).font(Theme.caption).foregroundStyle(Color(.destructive)) }
-        } header: {
-            Text("Data export")
         } footer: {
             Text([status?.summary, "Export all your tasks, projects and settings as a ZIP file."]
-                .compactMap { $0 }.joined(separator: "\n")).font(Theme.caption)
+                .compactMap { $0 }.joined(separator: "\n"))
         }
-    }
-
-    @ViewBuilder
-    private var deletionSections: some View {
-        if let deletionScheduled {
-            Section {
-                Text("Deletion scheduled for \(display(deletionScheduled)). Check your email to confirm.")
-                    .foregroundStyle(Color(.warningText))
-                SecureField("Current password", text: $deletePassword)
-                Button("Cancel deletion") { Task { await cancelDeletion() } }
-                    .disabled(deletePassword.isEmpty)
-                if let deleteError { Text(deleteError).font(Theme.caption).foregroundStyle(Color(.destructive)) }
-            }
-        } else {
-            Section {
-                SecureField("Current password", text: $deletePassword)
-                if let deletionNotice { AccountFeedback(message: deletionNotice, succeeded: true) }
-                if let deleteError { Text(deleteError).font(Theme.caption).foregroundStyle(Color(.destructive)) }
-            } header: {
-                Text("Delete account")
-            } footer: {
-                Text("Permanently deletes your account and all data. The server sends a confirmation email.")
-                    .font(Theme.caption)
-            }
-            Section {
-                Button("Request account deletion", role: .destructive) { confirmingDelete = true }
-                    .frame(maxWidth: .infinity)
-                    .disabled(deletePassword.isEmpty)
-            }
-        }
-    }
-
-    private func display(_ stamp: String) -> String {
-        SessionDates.parse(stamp).map { DueDates.fullLabel($0, display: dateDisplay) } ?? stamp
-    }
-
-    private func load() async {
-        status = try? await services.api.exportStatus()
-        let user: JSONValue? = try? await services.api.get("/user")
-        deletionScheduled = normaliseDate(user?["deletion_scheduled_at"]?.stringValue)
     }
 
     private func requestExport() async {
@@ -137,6 +60,70 @@ struct DataSettingsView: View {
         } catch {
             exportError = ErrorMessage.text(for: error)
         }
+    }
+}
+
+/// Settings > Sync and data > Delete account. The server emails a link and deletes nothing until it is followed.
+struct DeleteAccountView: View {
+    let services: AppServices
+    @Environment(\.dateDisplay) private var dateDisplay
+    @State private var deletionScheduled: String?
+    /// Shown after a request: Vikunja emails a confirmation link and deletes nothing until it is followed.
+    @State private var deletionNotice: String?
+    @State private var deletePassword = ""
+    @State private var confirmingDelete = false
+    @State private var deleteError: String?
+
+    var body: some View {
+        Form { deletionSections }
+            .criaSurface()
+            .tint(Color(.primary))
+            .navigationTitle("Delete account")
+            .navigationBarTitleDisplayMode(.inline)
+            .task { await load() }
+            .confirmationDialog(
+                "Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible
+            ) {
+                Button("Delete account", role: .destructive) { Task { await requestDeletion() } }
+            } message: {
+                Text("The server emails you a link to confirm. Nothing is deleted until you follow it, and you stay signed in.")
+            }
+    }
+
+    @ViewBuilder
+    private var deletionSections: some View {
+        if let deletionScheduled {
+            Section {
+                Text("Deletion scheduled for \(display(deletionScheduled)). Check your email to confirm.")
+                    .foregroundStyle(Color(.warningText))
+                SecureField("Current password", text: $deletePassword)
+                Button("Cancel deletion") { Task { await cancelDeletion() } }
+                    .disabled(deletePassword.isEmpty)
+                if let deleteError { Text(deleteError).font(Theme.caption).foregroundStyle(Color(.destructive)) }
+            }
+        } else {
+            Section {
+                SecureField("Current password", text: $deletePassword)
+                if let deletionNotice { AccountFeedback(message: deletionNotice, succeeded: true) }
+                if let deleteError { Text(deleteError).font(Theme.caption).foregroundStyle(Color(.destructive)) }
+            } footer: {
+                Text("Permanently deletes your account and all data. The server sends a confirmation email.")
+            }
+            Section {
+                Button("Request account deletion", role: .destructive) { confirmingDelete = true }
+                    .frame(maxWidth: .infinity)
+                    .disabled(deletePassword.isEmpty)
+            }
+        }
+    }
+
+    private func display(_ stamp: String) -> String {
+        SessionDates.parse(stamp).map { DueDates.fullLabel($0, display: dateDisplay) } ?? stamp
+    }
+
+    private func load() async {
+        let user: JSONValue? = try? await services.api.get("/user")
+        deletionScheduled = normaliseDate(user?["deletion_scheduled_at"]?.stringValue)
     }
 
     private func requestDeletion() async {

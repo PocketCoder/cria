@@ -1,58 +1,60 @@
 import CriaKit
 import SwiftUI
 
-/// Settings > Customise: screens that arrange Cria itself. These are Cria's own settings, kept in
-/// `frontend_settings.cria`, so they follow the account to other Cria installs but not to Vikunja-web.
-struct CustomiseSettingsSection: View {
+/// Settings > Lists and projects: what lists show, swipes, how projects and boards open, and what a task does. All but
+/// "Open projects in" (Vikunja's own default view) are Cria's settings, kept in `frontend_settings.cria`.
+struct ListsProjectsSections: View {
+    let model: SettingsModel
     @Bindable var prefs: PreferencesModel
+    /// False for a link-share session, which has no account settings to save.
+    let serverEditable: Bool
+    @AppStorage("cria.taskList.showDone") private var showDone = true
 
     var body: some View {
-        Section {
-            NavigationLink { NavigationSettingsView(prefs: prefs) } label: {
-                SettingsLabel("Navigation", symbol: "dock.rectangle", token: .sky500)
-            }
-            NavigationLink { QuickAddSettingsView(prefs: prefs) } label: {
-                SettingsLabel("Quick Add", symbol: "plus.circle", token: .coral500)
-            }
-            NavigationLink { TaskLayoutSettingsView(prefs: prefs) } label: {
-                SettingsLabel("Task layout", symbol: "rectangle.grid.1x2", token: .llama500)
-            }
-            NavigationLink { DatesAndTasksSettingsView(prefs: prefs) } label: {
-                SettingsLabel("Dates & tasks", symbol: "calendar.badge.checkmark", token: .meadow500)
-            }
+        Section("Task lists") {
+            Toggle("Show completed", isOn: $showDone)
             #if os(iOS)
-            Picker(selection: $prefs.value.custom.swipeRight) {
+            Picker("Swipe right", selection: $prefs.value.custom.swipeRight) {
                 ForEach(SwipeAction.allCases, id: \.self) { Text($0.title).tag($0) }
-            } label: {
-                SettingsLabel("Swipe right", symbol: "hand.point.right", token: .plum500)
             }
-            Picker(selection: $prefs.value.custom.swipeLeft) {
+            Picker("Swipe left", selection: $prefs.value.custom.swipeLeft) {
                 ForEach(SwipeAction.allCases, id: \.self) { Text($0.title).tag($0) }
-            } label: {
-                SettingsLabel("Swipe left", symbol: "hand.point.left", token: .plum500)
             }
             #endif
-        } header: {
-            Text("Customise")
-        } footer: {
-            Text("Cria-only settings. They follow your account to Cria on your other devices.")
         }
-        Section {
-            Toggle(isOn: $prefs.value.custom.kanbanSortByDue) {
-                SettingsLabel("Sort board cards by deadline", symbol: "calendar.badge.clock", token: .coral500)
+        Section("Projects") {
+            // What a project opens on until a view has been chosen in it.
+            Picker("Open projects in", selection: defaultView) {
+                Text("First view").tag("first")
+                Text("List").tag("list")
+                Text("Gantt").tag("gantt")
+                Text("Table").tag("table")
+                Text("Kanban").tag("kanban")
             }
+            .disabled(!model.loaded || !serverEditable)
             Toggle(isOn: $prefs.value.custom.syncProjectViews) {
-                SettingsLabel("Sync project views", symbol: "arrow.triangle.2.circlepath", token: .sky500)
+                SettingRow("Remember the last view", help: "On every device with this on")
             }
-        } header: {
-            Text("Projects")
-        } footer: {
-            Text(
-                "Sort puts each column's cards in due-date order, soonest first and undated last; dragging then only moves "
-                + "a card between columns. Sync reopens each project on the view you last used on any device that has this "
-                + "on; turned off, this device keeps its own. Vikunja-web does neither."
-            )
+            Toggle(isOn: $prefs.value.custom.kanbanSortByDue) {
+                SettingRow("Sort boards by deadline", help: "Dragging then only changes column")
+            }
         }
+        Section("Tasks") {
+            SettingsLink("Task layout") { TaskLayoutSettingsView(prefs: prefs) }
+            Toggle("Reset subtasks on repeat", isOn: $prefs.value.custom.resetSubtasksOnRepeat)
+            #if os(iOS)
+            // The Mac always uses the browser (`LinkOpener`).
+            Picker("Open web links in", selection: $prefs.value.custom.openLinksInApp) {
+                Text("Cria").tag(true)
+                Text("Default browser").tag(false)
+            }
+            #endif
+        }
+    }
+
+    /// Built outside the view builder (see `NewTasksSections`).
+    private var defaultView: Binding<String> {
+        Binding(get: { model.general.defaultView }, set: { view in Task { await model.setDefaultView(view) } })
     }
 }
 

@@ -4,42 +4,44 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Security: password, email and two-factor authentication. Ported from `SecurityTab.tsx`; sessions live on
-/// their own screen (`SessionsView`).
-struct SecuritySettingsView: View {
+/// Settings > Security: password, email, two-factor authentication and the devices signed in.
+struct SecuritySections: View {
     let services: AppServices
+    let onSignOut: (_ wipeLocalData: Bool) -> Void
+    /// Nil until the server has answered.
+    @State private var twoFactorOn: Bool?
+
+    var body: some View {
+        Section {
+            SettingsLink("Password") { ChangePasswordView(services: services, onSignOut: onSignOut) }
+            SettingsLink("Email address") { ChangeEmailView(services: services) }
+            SettingsLink("Two-factor authentication", value: twoFactorOn.map { $0 ? "On" : "Off" } ?? "") {
+                TwoFactorView(services: services, isOn: $twoFactorOn, onSignOut: onSignOut)
+            }
+            SettingsLink("Sessions") { SessionsView(services: services, onSignOut: onSignOut) }
+        } footer: {
+            Text("Sessions lists every device signed in to your account.")
+        }
+        .task {
+            // No answer is not "Off": the value stays blank.
+            if let status = try? await services.api.totpStatus() { twoFactorOn = status.enabled }
+        }
+    }
+}
+
+private struct TwoFactorView: View {
+    let services: AppServices
+    @Binding var isOn: Bool?
     let onSignOut: (_ wipeLocalData: Bool) -> Void
     @State private var needsSignIn = false
 
-    init(services: AppServices, onSignOut: @escaping (_ wipeLocalData: Bool) -> Void) {
-        self.services = services
-        self.onSignOut = onSignOut
-    }
-
     var body: some View {
         Form {
-            Section {
-                NavigationLink {
-                    ChangePasswordView(services: services, onSignOut: onSignOut)
-                } label: {
-                    SettingsLabel("Change password", symbol: "key", token: .llama800)
-                }
-            } header: {
-                Text("Password")
-            }
-            EmailSections(services: services)
-            TotpSections(services: services, needsSignIn: $needsSignIn)
-            Section {
-                NavigationLink {
-                    SessionsView(services: services, onSignOut: onSignOut)
-                } label: {
-                    SettingsLabel("Sessions", symbol: "iphone.and.arrow.forward", token: .sky500)
-                }
-            }
+            TotpSections(services: services, isOn: $isOn, needsSignIn: $needsSignIn)
         }
         .criaSurface()
         .tint(Color(.primary))
-        .navigationTitle("Security")
+        .navigationTitle("Two-factor authentication")
         .navigationBarTitleDisplayMode(.inline)
         .alert("Two-factor enabled", isPresented: $needsSignIn) {
             Button("OK") { onSignOut(false) }
@@ -61,7 +63,7 @@ struct AccountFeedback: View {
     }
 }
 
-private struct EmailSections: View {
+private struct ChangeEmailView: View {
     let services: AppServices
     @State private var newEmail = ""
     @State private var password = ""
@@ -70,6 +72,14 @@ private struct EmailSections: View {
     @State private var busy = false
 
     var body: some View {
+        Form { fields }
+            .criaSurface()
+            .tint(Color(.primary))
+            .navigationTitle("Email address")
+            .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var fields: some View {
         Section {
             CriaTextField("New email address", text: $newEmail)
                 .keyboardType(.emailAddress)
@@ -81,10 +91,8 @@ private struct EmailSections: View {
             if let message { AccountFeedback(message: message, succeeded: succeeded) }
             Button("Update email") { Task { await submit() } }
                 .disabled(busy || newEmail.isEmpty || password.isEmpty)
-        } header: {
-            Text("Email")
         } footer: {
-            Text("The server may ask you to confirm the new address by email.").font(Theme.caption)
+            Text("The server may ask you to confirm the new address by email.")
         }
     }
 
@@ -115,6 +123,8 @@ private enum TotpPhase {
 
 private struct TotpSections: View {
     let services: AppServices
+    /// The state shown on the Security screen.
+    @Binding var isOn: Bool?
     /// Set once two-factor is on: the server ends every session, so the parent asks the user to sign in again.
     @Binding var needsSignIn: Bool
     @State private var phase = TotpPhase.loading
@@ -129,7 +139,7 @@ private struct TotpSections: View {
     var body: some View {
         Group {
             switch phase {
-            case .loading: Section("Two-factor authentication") { ProgressView() }
+            case .loading: Section { ProgressView() }
             case .notEnrolled: notEnrolledSection
             case .enrolling: enrollingSections
             case .enabled: enabledSections
@@ -143,11 +153,7 @@ private struct TotpSections: View {
 
     private var notEnrolledSection: some View {
         Section {
-            Button { Task { await enrol() } } label: {
-                SettingsLabel("Set up two-factor", symbol: "lock.shield", token: .meadow500)
-            }
-        } header: {
-            Text("Two-factor authentication")
+            Button("Set up two-factor") { Task { await enrol() } }
         } footer: {
             Text("Use an authenticator app such as Google Authenticator or Authy.").font(Theme.caption)
         }
@@ -193,7 +199,7 @@ private struct TotpSections: View {
 
     private var enabledSections: some View {
         Group {
-            Section("Two-factor authentication") {
+            Section {
                 Label("Two-factor authentication is on", systemImage: "checkmark.shield")
                     .foregroundStyle(Color(.successText))
             }
@@ -220,6 +226,7 @@ private struct TotpSections: View {
             let current = try await services.api.totpStatus()
             status = current
             phase = current?.enabled == true ? .enabled : .notEnrolled
+            isOn = phase == .enabled
         } catch {
             phase = .notEnrolled
         }
@@ -241,6 +248,7 @@ private struct TotpSections: View {
         do {
             try await services.api.enableTotp(passcode: passcode)
             phase = .enabled
+            isOn = true
             qrImage = nil
             passcode = ""
             needsSignIn = true
@@ -254,6 +262,7 @@ private struct TotpSections: View {
         do {
             try await services.api.disableTotp(password: disablePassword)
             phase = .notEnrolled
+            isOn = false
             status = nil
             disabling = false
             disablePassword = ""

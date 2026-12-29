@@ -52,9 +52,9 @@ public func quickAddNeedsQuoting(_ name: String) -> Bool {
     name.range(of: "^\(bareName)$", options: .regularExpression) == nil
 }
 
-/// How a quick-add line is read. `detectDates` off (Settings > Customise) leaves dates in the title. A date typed
+/// How a quick-add line is read. `detectDates` off (Settings) leaves dates in the title. A date typed
 /// without a time takes `defaultDueTime` (Vikunja-web's `default_due_time`, see `QuickAddDefaults`); a phrase that
-/// names a time keeps it. With `expanded` on (Settings > Quick add) the line may also use `p1` to `p4`, `every!`,
+/// names a time keeps it. With `expanded` on (Settings > New tasks) the line may also use `p1` to `p4`, `every!`,
 /// `{deadline}`, `9-10am` and `for 1h`; see `QuickAddExpanded.swift`. It is off for lines Vikunja-web would read, such
 /// as Ramble's.
 public struct QuickAddOptions: Sendable {

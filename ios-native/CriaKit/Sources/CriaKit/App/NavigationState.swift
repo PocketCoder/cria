@@ -3,7 +3,7 @@ import Foundation
 /// The four tabs of the iOS shell (`src/features/shell/TabBar.tsx`).
 public enum AppTab: String, CaseIterable, Sendable {
     case today, upcoming, browse, search
-    /// Optional tabs (Settings > Customise > Navigation).
+    /// Optional tabs (Settings > Navigation).
     case inbox, favorites
 }
 

@@ -202,7 +202,7 @@ struct ReminderSection: View {
                 if let when = presetTime(preset.period) { Text(when) }
             }
         }
-        // The day before at the time set in Settings > Customise > Dates & tasks, not 24 hours before.
+        // The day before at the time set in Settings > Dates and time, not 24 hours before.
         if let dayBefore = QuickAddReminder.daysBeforeDue(days: 1, minute: nil).input(dueDate: task.dueDate),
            let period = dayBefore.period {
             Button { add(dayBefore) } label: {

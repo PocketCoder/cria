@@ -205,7 +205,7 @@ private func resolve(_ phrase: String, now: Date, calendar: Calendar) -> Resolve
     case "in": return relative(words, now: now, calendar: calendar)
     default: break
     }
-    // "next week" and "weekend" mean what Settings > Customise > Dates says (same day next week and Saturday unless set).
+    // "next week" and "weekend" mean what Settings > Dates and time says (same day next week and Saturday unless set).
     if words == ["next", "week"] { return shifted(today, days: rules.nextWeekOffset(from: today, calendar: calendar), calendar: calendar) }
     if words == ["this", "weekend"] {
         return shifted(today, days: rules.weekendOffset(from: today, calendar: calendar), calendar: calendar)

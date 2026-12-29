@@ -47,7 +47,7 @@ public struct LocalPreferences: Equatable, Sendable {
     public var appIconBadge: Bool
     /// Order of the task screen's sections. Follows the account (frontend_settings.cria).
     public var taskDetailOrder: [TaskDetailSection]
-    /// Navigation, quick add, swipes, dates and links (Settings > Customise).
+    /// Navigation, quick add, swipes, dates and links (Settings).
     public var custom: Customisation
 
     public static let `default` = LocalPreferences()

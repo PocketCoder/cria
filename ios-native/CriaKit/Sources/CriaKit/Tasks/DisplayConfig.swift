@@ -146,7 +146,7 @@ public struct DisplayFilters: Codable, Equatable, Sendable {
 
 /// One view's display options.
 public struct DisplayConfig: Codable, Equatable, Sendable {
-    /// Nil follows Settings > General > Show completed; a switch in the Display sheet makes it explicit.
+    /// Nil follows Settings > Lists and projects > Show completed; a switch in the Display sheet makes it explicit.
     public var showCompleted: Bool?
     public var groupBy: DisplayGroupBy
     public var sort: DisplaySort

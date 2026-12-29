@@ -259,7 +259,7 @@ private struct MacLabelManager: View {
     }
 }
 
-/// `g m`: the Teams screen from Settings > Account.
+/// `g m`: the Teams screen.
 private struct MacTeamsSheet: View {
     let services: AppServices
     @Environment(\.dismiss) private var dismiss

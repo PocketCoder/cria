@@ -8,7 +8,7 @@ enum MacSelection: Hashable {
     case savedFilter(Int)
     case label(String)
 
-    /// Settings > Customise > Home view. Browse has no Mac counterpart, so it opens Today.
+    /// Settings > General > Start on. Browse has no Mac counterpart, so it opens Today.
     init(home tab: AppTab) {
         switch tab {
         case .upcoming: self = .upcoming

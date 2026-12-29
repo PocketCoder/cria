@@ -87,7 +87,7 @@ struct MacShellView: View {
         // A conflicted change holds up the outbox until it is resolved, so the sheet opens as on iOS.
         .task { await conflictPrompt.run(store: services.store) }
         .task {
-            // The home view from Settings > Customise first, so a link that opened the window still wins.
+            // The home view from Settings > General first, so a link that opened the window still wins.
             actions.selection = MacSelection(home: preferences.custom.homeView)
             openPendingURL()
         }

@@ -74,8 +74,8 @@ public enum DueDates {
         isOverdue(iso, now: now, calendar: calendar) || isDueToday(iso, now: now, calendar: calendar)
     }
 
-    /// Evening (design system v2's This Evening on Today): a timed value at or after `startHour` (Settings > Dates &
-    /// tasks, 18:00 by default) on its day. All-day values are never evening, and nothing is with the group off (nil).
+    /// Evening (design system v2's This Evening on Today): a timed value at or after `startHour` (Settings > Dates and
+    /// time, 18:00 by default) on its day. All-day values are never evening, and nothing is with the group off (nil).
     public static func isEvening(_ iso: String, calendar: Calendar = .cria, startHour: Int? = CriaRules.current.eveningHour) -> Bool {
         guard let startHour, hasTimeOfDay(iso), let date = parse(iso) else { return false }
         return calendar.component(.hour, from: date) >= startHour
@@ -86,7 +86,7 @@ public enum DueDates {
 
     /// Compact row label: Today, Tomorrow, Yesterday, a weekday within the coming week, else "d MMM",
     /// with the time appended when one was set.
-    /// Far dates and times follow `display` (Settings > General); "Today" and the weekday names stay words.
+    /// Far dates and times follow `display` (Settings > Dates and time); "Today" and the weekday names stay words.
     public static func label(_ iso: String, now: Date, calendar: Calendar = .cria, display: DateDisplay = .standard) -> String {
         guard let day = calendarDate(iso, calendar: calendar), let date = parse(iso) else { return "" }
         let today = calendar.startOfDay(for: now)
@@ -168,7 +168,7 @@ public enum DueDates {
     }
 }
 
-/// How dates and times are written, from the Settings > General choices.
+/// How dates and times are written, from the Settings > Dates and time choices.
 public struct DateDisplay: Equatable, Sendable {
     public var dateFormat: DateFormatPreference
     public var timeFormat: TimeFormatPreference

@@ -6,7 +6,7 @@ import SwiftUI
 /// Task, Open Cria, Settings and Quit.
 struct MacMenuBarContent: View {
     let model: AppModel
-    /// The configured global shortcut (Settings > General), read when the popover opens.
+    /// The configured global shortcut (Settings > New tasks), read when the popover opens.
     @State private var quickAddShortcut: String?
 
     var body: some View {

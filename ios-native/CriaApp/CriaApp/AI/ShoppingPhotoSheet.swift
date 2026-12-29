@@ -255,7 +255,7 @@ struct ShoppingPhotoSheet: View {
 }
 
 extension ShoppingPhotoSheet {
-    /// Settings > Photo capture: a chosen project is preselected, blank asks each time.
+    /// Settings > New tasks > Photo project: a chosen project is preselected, blank asks each time.
     func loadDefaults() {
         projects = ProjectTree.visible((try? services.store.projects()) ?? [])
         let defaults = PreferencesStore().load()

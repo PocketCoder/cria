@@ -13,7 +13,7 @@ struct SmartViewScreen: View {
     @Environment(UndoCenter.self) private var undo: UndoCenter?
     /// Holds the empty states back until the first task pull: an empty database after sign-in is not an empty day.
     @Environment(FirstSyncGate.self) private var firstSync: FirstSyncGate?
-    /// Settings > General > Show completed: what a view does until its Display sheet says otherwise.
+    /// Settings > Lists and projects > Show completed: what a view does until its Display sheet says otherwise.
     @AppStorage("cria.taskList.showDone") private var showDone = true
     @State var selectedDay = Calendar.cria.startOfDay(for: Date())
     @State var addPresented = false

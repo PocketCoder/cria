@@ -1,6 +1,6 @@
 import Foundation
 
-// The expanded quick-add syntax (Settings > Quick add > "Expanded quick-add syntax", off by default, kept in
+// The expanded quick-add syntax (Settings > New tasks > "Extra shortcuts", off by default, kept in
 // `frontend_settings.cria.expandedQuickAdd`). Todoist-style extras that Vikunja-web's Quick Add Magic does not read,
 // parsed only when `QuickAddOptions.expanded` and the magic itself is on:
 //

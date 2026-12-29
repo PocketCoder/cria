@@ -60,7 +60,7 @@ struct InlineReminderMenu: View {
         return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) ?? tomorrow
     }
 
-    /// A day picked without a time goes off at the day-reminder time (Settings > Dates & tasks).
+    /// A day picked without a time goes off at the day-reminder time (Settings > Dates and time).
     private static func timed(_ iso: String) -> String {
         let minute = CriaRules.current.dayReminderMinute
         return DefaultDueTime(hour: minute / 60, minute: minute % 60)?.applying(to: iso) ?? iso

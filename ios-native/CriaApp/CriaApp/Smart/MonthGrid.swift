@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Upcoming's month view, which the week strip expands to: a title with previous and next month, the weekdays, then
 /// the month's days with a dot under each that has tasks. Picking a day selects it, as in the strip. Weeks start on
-/// Settings > General > Week start.
+/// Settings > Dates and time > Week starts on.
 struct MonthGrid: View {
     @Binding var selected: Date
     let busyDays: Set<String>

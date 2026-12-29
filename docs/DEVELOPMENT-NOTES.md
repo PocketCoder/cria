@@ -19,7 +19,7 @@ on the code next. What is missing or planned is in [`ROADMAP.md`](../ROADMAP.md)
 
 The design system itself (guide, tokens, and component reference) is in [design-system/](design-system/README.md).
 
-Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a flag icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00 by default; Settings > Dates & tasks moves or turns it off). 
+Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a flag icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00 by default; Settings > Dates and time moves or turns it off). 
 
 Chosen and coded (options board, December 2026): a task opens in place as a card on iPhone and the Mac
 (`InlineTaskCard`; All details, ⌘I, opens the full task: the floating inspector on the Mac, the pushed screen on iOS),
@@ -42,6 +42,15 @@ Options round 2, all option A (December 2026):
 - Filters: both Vikunja's stored form (snake_case fields, label and project ids) and the typed form run on device,
   with the API-only fields (id, title, description, index, hex_color, bucket_id and others). Saved and view filters
   are converted to the stored form on save and back to titles on load.
+
+Settings (December 2026):
+- One list of topics on the iPhone and a sidebar of the same topics in the Mac's window. Each topic's rows are written
+  once (`Settings/*Settings.swift`) and used by both; only General, Teams and the account header are the Mac's own.
+- Only the first iPhone screen has icons: tinted line icons, as in Browse. The Mac's cards are the system's grouped form.
+- Not yet seen on a device or a Mac: reordering tabs by holding a row, the segmented Theme row at large text sizes, the
+  Settings window's hidden title bar, and the menu for default reminders on the Mac.
+- Default deadline time: a deadline of today stays all-day once that time has passed (`applyingToDeadline`), and default
+  reminders already in the past are left out (`QuickAddDefaults.reminders(forDue:)`). Vikunja-web does neither.
 
 Boards, chart and table (December 2026):
 - Gantt: soft tinted bars with the title inside, progress, deadline flags, diamonds for deadline-only tasks, a readout
@@ -84,8 +93,8 @@ iOS; the iPad sidebar for tabs. Check first: the formatting bar's legibility ove
 - iPad palette and shortcuts: Ramble, photo and Settings in the palette; ⌘1 to ⌘9 follow the tab bar.
 - Mac ⌃⌘↑ and ⌃⌘↓ move a task in a manually ordered project list.
 - `created_by` in filters (usernames, matched through the creator ids Cria has seen and assignee rows).
-- Bots (Vikunja 2.4+): list, create, turn off and on, delete, and each bot's own API tokens (Settings > Bots).
-- AI assistants (MCP, Vikunja 2.7+): the server's endpoint and tokens made from its presets (Settings > AI assistants).
+- Bots (Vikunja 2.4+): list, create, turn off and on, delete, and each bot's own API tokens (Settings > Connections > Bots).
+- AI assistants (MCP, Vikunja 2.7+): the server's endpoint and tokens made from its presets (Settings > Connections > AI assistants).
   Token permissions now use the names `/routes` lists, so `mcp` `access` can be granted by hand too.
 - Server-synced default due time and default reminders.
 - Interactive and lock-screen widgets, plus Control Centre add.

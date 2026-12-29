@@ -39,5 +39,7 @@ struct CriaMacApp: App {
         Settings {
             MacSettingsScene(model: model).tint(Color(.primary))
         }
+        // The sidebar runs to the top of the window, behind the traffic lights.
+        .windowStyle(.hiddenTitleBar)
     }
 }

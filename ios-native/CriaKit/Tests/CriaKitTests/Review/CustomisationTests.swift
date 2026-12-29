@@ -1,7 +1,7 @@
 import XCTest
 @testable import CriaKit
 
-/// Settings > Customise: storage, what follows the account, and the behaviour the rules change.
+/// Cria's own settings: storage, what follows the account, and the behaviour the rules change.
 final class CustomisationTests: XCTestCase {
     override func tearDown() {
         CriaRules.current = .standard

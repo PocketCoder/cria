@@ -14,7 +14,7 @@ struct MacSidebarData: Equatable, Sendable {
 /// The sidebar from the macOS design: Inbox, Today and Upcoming, then collapsible Favourites, Projects, Filters and Labels,
 /// with sync status and Settings in the footer. Search is the toolbar's field, not a row. Icons are grey and take the
 /// accent colour only on the selected row; projects show a progress pie or their custom icon in their muted colour. Counts
-/// show on the right when Settings > Customise > Show task count is on. The system draws the glass on macOS 26; no
+/// show on the right when Settings > General > Show task counts is on. The system draws the glass on macOS 26; no
 /// background.
 struct MacSidebar: View {
     let services: AppServices
@@ -28,7 +28,7 @@ struct MacSidebar: View {
     @Environment(\.preferences) private var preferences
     @AppStorage(LinkShareSessionFlag.key) private var isLinkShare = false
     @AppStorage("mac.sidebar.favourites") private var showFavourites = true
-    /// Settings > Customise > Show favourite projects.
+    /// Settings > General > Show favourite projects.
     @AppStorage(MacPrefs.showFavourites) private var showFavouriteProjects = true
     @AppStorage("mac.sidebar.projects") private var showProjects = true
     @AppStorage("mac.sidebar.filters") private var showFilters = true

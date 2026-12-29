@@ -167,7 +167,7 @@ struct MacSettingsScene: View {
                 Text("Sign in to change settings.").foregroundStyle(Color(.mutedForeground)).padding(40)
             }
         }
-        .frame(width: 680, height: 600)
+        .frame(width: 800, height: 680)
         .modifier(MacPreferenceEnvironment())
     }
 }

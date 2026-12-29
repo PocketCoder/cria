@@ -13,7 +13,7 @@ struct TaskListView: View {
     @State private var live: LiveValue<TaskListSnapshot>
     @State private var display: DisplayModel
     @State private var selection = TaskSelection()
-    /// Settings > General > Show completed: what a list does until its Display sheet says otherwise.
+    /// Settings > Lists and projects > Show completed: what a list does until its Display sheet says otherwise.
     @AppStorage("cria.taskList.showDone") private var showDone = true
     @State private var failure: String?
     /// Parents whose subtasks are hidden, for this screen only.

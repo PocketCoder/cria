@@ -19,7 +19,7 @@ struct TableViewScreen: View {
     @State private var pickingColumns = false
     /// Off by default: label, assignee and date cells then open their picker when tapped. Kept on this device.
     @AppStorage("cria.tableViewInlineEdit") private var inlineEdit = false
-    /// Settings > Show completed, as the list views honour it.
+    /// Settings > Lists and projects > Show completed, as the list views honour it.
     @AppStorage("cria.taskList.showDone") private var showDone = true
     @State private var cellEdit: TableCellEdit?
     @State var editFailure: String?

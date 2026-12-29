@@ -4,7 +4,7 @@ import SwiftUI
 /// The month grid that replaces AppKit's graphical date picker in the Mac's date sheets: that one is a fixed-size
 /// mini calendar that a list row measures wrongly (it was clipped), sits at the left and draws a focus ring. This one
 /// fills its row and follows the design system: muted days outside the month, today in primary, the chosen day a
-/// filled primary square. Weeks start on Settings > General > Week start, as the week strip does. Picking a day keeps
+/// filled primary square. Weeks start on Settings > Dates and time > Week starts on, as the week strip does. Picking a day keeps
 /// the selection's time of day, so a reminder's time survives. Arrow keys move the day once it has been clicked.
 struct CriaCalendar: View {
     @Binding var selection: Date

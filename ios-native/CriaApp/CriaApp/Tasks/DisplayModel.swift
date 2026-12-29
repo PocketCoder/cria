@@ -37,7 +37,7 @@ final class DisplayModel {
 
     var hasFilters: Bool { config.filters.isActive }
 
-    /// Whether completed tasks show. Until the Display sheet sets it, Settings > General > Show completed decides.
+    /// Whether completed tasks show. Until the Display sheet sets it, Settings > Lists and projects > Show completed decides.
     /// A saved filter always shows what its query matches.
     func showsCompleted(default fallback: Bool) -> Bool {
         sections.completed ? (config.showCompleted ?? fallback) : true

@@ -59,7 +59,7 @@ public enum ThemeToken: String, CaseIterable, Sendable {
     case priorityLow, priorityMedium, priorityHigh, priorityUrgent, priorityCritical, priorityForeground
     /// Native iOS surfaces: the screen behind inset-grouped lists, and the row/card colour on top of it.
     case grouped, cell
-    /// Supporting accents for Settings icon squares and swipe actions, plus text-safe chip shades.
+    /// Supporting accents for Settings icons and swipe actions, plus text-safe chip shades.
     case sky500, sky700, coral500, meadow500, meadow700, marigold500, marigold700
     case llama500, llama800, plum500, fleece500, heather600
 

@@ -6,7 +6,7 @@ import UIKit
 #endif
 
 /// Opens a link tapped in a description or comment: inside Cria (a Safari view) or in the default browser, as set in
-/// Settings > Customise > Dates & tasks. Mail links always go to the system. On macOS every link opens in the browser.
+/// Settings > Lists and projects. Mail links always go to the system. On macOS every link opens in the browser.
 @MainActor
 enum LinkOpener {
     static func open(_ url: URL) {

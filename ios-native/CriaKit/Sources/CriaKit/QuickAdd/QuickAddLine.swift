@@ -1,6 +1,6 @@
 import Foundation
 
-/// The key quick add's prefix mode is stored under (Settings > Quick add), in the app's standard defaults.
+/// The key quick add's prefix mode is stored under (Settings > New tasks), in the app's standard defaults.
 public let quickAddMagicModeKey = "cria.quickAddMagicMode"
 
 /// Parses a line typed into any add-task field the way quick add's sheet does, with this device's settings: the prefix
