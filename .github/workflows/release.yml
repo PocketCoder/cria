@@ -107,6 +107,8 @@ jobs:
           set -euo pipefail
           APP="$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)"
           [ -n "$APP" ] || { echo "No .app found" >&2; exit 1; }
+          # A tag from before this script, released again, does not have it.
+          if [ -f scripts/add-entitlements.sh ]; then scripts/add-entitlements.sh "$APP"; fi
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
           (cd "$RUNNER_TEMP/ipa" && zip -qr "$GITHUB_WORKSPACE/Cria-iOS-unsigned.ipa" Payload)

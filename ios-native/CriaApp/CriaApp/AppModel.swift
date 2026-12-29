@@ -233,6 +233,7 @@ final class AppModel {
         do {
             let root = Self.dataDirectory()
             launchLog.info("services: opening database")
+            try CriaPaths.moveDataIntoGroup()
             guard let database = try openDatabase(root: root, for: AccountIdentity(credentials)) else { return }
             // Only once the data is known to be this account's: the widget and extensions write to it on this flag. A
             // Keychain that is not readable yet (before first unlock) never clears it, so the widget does not go blank.

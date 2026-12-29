@@ -10,8 +10,11 @@ struct TaskListEntry: TimelineEntry {
     let snapshot: WidgetListSnapshot
     /// False after sign-out: the old account's tasks must not stay on the Home Screen or desktop.
     var signedIn = true
+    /// False when the database could not be read (the app has not created it, or it is out of reach). Not the same as
+    /// an empty list, so the widget must not say "Nothing due".
+    var hasData = true
 
-    /// Reads the list from the shared database. Never throws: a database the app has not created yet shows empty.
+    /// Reads the list from the shared database. Never throws: without one the widget asks for the app to be opened.
     static func load(_ source: WidgetListSource, limit: Int = 12) -> TaskListEntry {
         let now = Date()
         guard SignedInFlag.isSignedIn() else {
@@ -20,7 +23,7 @@ struct TaskListEntry: TimelineEntry {
         guard let database = try? CriaPaths.openDatabase(readOnly: true),
               let snapshot = try? WidgetListSnapshot.load(store: CriaStore(database: database), source: source, limit: limit, now: now)
         else {
-            return TaskListEntry(date: now, source: source, snapshot: empty(source))
+            return TaskListEntry(date: now, source: source, snapshot: empty(source), hasData: false)
         }
         return TaskListEntry(date: now, source: source, snapshot: snapshot)
     }
@@ -96,6 +99,7 @@ struct TaskListWidgetView: View {
     /// Why the list is empty, or nil when it has rows.
     private var message: String? {
         if !entry.signedIn { return "Sign in to Cria to see your tasks." }
+        if !entry.hasData { return "Open Cria to load your tasks." }
         if snapshot.isMissing {
             return entry.source == .inbox
                 ? "Open Cria once to find your inbox."
@@ -164,6 +168,8 @@ struct TaskListWidgetView: View {
             Text(snapshot.title).font(.headline).lineLimit(1)
             if !entry.signedIn {
                 Text("Sign in to Cria").font(.caption)
+            } else if !entry.hasData {
+                Text("Open Cria to load tasks").font(.caption)
             } else if snapshot.entries.isEmpty {
                 Text(entry.source.emptyText).font(.caption)
             }
@@ -179,7 +185,7 @@ struct TaskListWidgetView: View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Text(entry.signedIn ? "\(snapshot.total)" : "-").font(.title2.bold())
+                Text(entry.signedIn && entry.hasData ? "\(snapshot.total)" : "-").font(.title2.bold())
                 Text(entry.source == .today ? "due" : "open").font(.caption)
             }
         }
@@ -190,6 +196,8 @@ struct TaskListWidgetView: View {
         Group {
             if !entry.signedIn {
                 Text("Sign in to Cria")
+            } else if !entry.hasData {
+                Text("Open Cria to load tasks")
             } else if let first = snapshot.entries.first {
                 Text("\(snapshot.total) \(entry.source == .today ? "due" : "open"): \(first.title)")
             } else {

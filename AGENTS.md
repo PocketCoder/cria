@@ -49,6 +49,9 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
 
 - **Migrations** live in `CriaKit/Sources/CriaKit/Resources/Migrations/`. Forward-only: never edit a shipped file, add a
   new one.
+- **App Group:** a build with `CODE_SIGNING_ALLOWED=NO` carries no entitlements, and SideStore only creates the App Groups
+  it finds in them, so CI runs `scripts/add-entitlements.sh` on the `.app` before zipping it. SideStore then renames the
+  group (`group.io.cria.app.<team id>`): use `CriaPaths.dataDirectory()` and `sharedDefaults()`, never the literal name.
 - **Dates:** all date maths use `Calendar.cria` (Gregorian in the device zone), never `Calendar.current`. Server and
   local timestamps can carry different offsets, so compare instants (`DueDates.parse`, `julianday()` in SQL),
   never ISO text.

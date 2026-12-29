@@ -225,6 +225,7 @@ jobs:
           # SideStore refuses the install if these differ from the source entry.
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "${{ steps.ver.outputs.short }}"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "${{ github.run_number }}"
+          scripts/add-entitlements.sh "$APP"
           mkdir -p "$RUNNER_TEMP/ipa/Payload" ipa-out
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
           (cd "$RUNNER_TEMP/ipa" && zip -qr "$GITHUB_WORKSPACE/ipa-out/Cria-iOS-Nightly-unsigned.ipa" Payload)
