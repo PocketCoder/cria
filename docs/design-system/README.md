@@ -40,10 +40,10 @@ v2 moves the system from Todoist parity toward the restraint of Things 3 and the
 2. **Reading face.** Newsreader (`--font-reading`, OFL) for task descriptions, project descriptions and comments: 17px on iOS, 15px on the Mac, line height about 1.55, measure 64ch. Headings and code inside notes stay in the UI face.
 3. **Type scale.** Fewer, larger steps: 34 / 21 / 16 (iOS body) / 14.5 (Mac body) / 12.5 metadata. Nothing below 12px: the 11, 10 and 9px tiers are retired.
 4. **Three radii.** `radius-control` 8, `radius-card` 14 (Mac) or `radius-card-ios` 22, and `radius-full`.
-5. **When and Deadline.** Marigold means planned (`color-when`, the start date); coral means due (`color-deadline`, the due date) once it is today or past. A future deadline stays muted, with a flag icon. Heather and Plum are label and project colours only.
+5. **Due and Starts.** The due date decides the day, so its chip leads: a calendar in the accent, coral (`color-deadline`) once it is today or past, and it always says "Due". The start date is optional, muted, and says "Starts". The two are edited in one Dates sheet. Heather and Plum are label and project colours only.
 6. **Glass on floating chrome only.** Tab bar, plus button, toolbar circles, Quick Find and popovers. The Mac sidebar is a solid, slightly darker Fleece.
 7. **Quieter completion.** The check pops and the tick draws; the ring burst and sparks are gone. The row waits about a second before it leaves, and a second tap in that time takes it back.
-8. **Components.** Added: TaskCard (a task opened in place), SectionHeading (15px semibold in the accent, hairline under), ProgressPie (project progress, filled clockwise), WhenChip, DeadlineChip, MagicPlus (tap, or drag to insert), QuickFind. Retired for task lists: InsetList. The Mac floating inspector becomes an option rather than the default detail view.
+8. **Components.** Added: TaskCard (a task opened in place), SectionHeading (15px semibold in the accent, hairline under), ProgressPie (project progress, filled clockwise), DueChip, StartsChip, MagicPlus (tap, or drag to insert), QuickFind. Retired for task lists: InsetList. The Mac floating inspector becomes an option rather than the default detail view.
 9. **Today.** Today splits into Today and **This Evening** (timed tasks due from 18:00, `color-evening` moon). Today's title carries the filled marigold star (`color-today`).
 
 Mockups: the "Cria redesign mockups (iOS and Mac)" design canvas.

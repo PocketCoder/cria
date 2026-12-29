@@ -19,13 +19,13 @@ on the code next. What is missing or planned is in [`ROADMAP.md`](../ROADMAP.md)
 
 The design system itself (guide, tokens, and component reference) is in [design-system/](design-system/README.md).
 
-Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a flag icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00 by default; Settings > Dates and time moves or turns it off). 
+Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a calendar icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00 by default; Settings > Dates and time moves or turns it off). 
 
 Chosen and coded (options board, December 2026): a task opens in place as a card on iPhone and the Mac
 (`InlineTaskCard`; All details, ⌘I, opens the full task: the floating inspector on the Mac, the pushed screen on iOS),
 a Liquid Glass plus on iOS 26, flat hairline board cards, sidebar progress pies (Mac), When chips for start dates in
 rows, and Cria colours in widgets. Kept: the Completed fold (no Logbook) and tap-only add (no drag to insert). The card
-edits dates (repeat is in the Deadline sheet), star, priority, reminders (presets and a custom time),
+edits dates (repeat is in the Dates sheet), star, priority, reminders (presets and a custom time),
 labels and assignees in place, shows file and comment counts, and takes a quick comment. Progress pies show in the Mac sidebar and iOS
 Browse.
 
@@ -49,7 +49,7 @@ Settings (December 2026):
 - Only the first iPhone screen has icons: tinted line icons, as in Browse. The Mac's cards are the system's grouped form.
 - Not yet seen on a device or a Mac: reordering tabs by holding a row, the segmented Theme row at large text sizes, the
   Settings window's hidden title bar, and the menu for default reminders on the Mac.
-- Default deadline time: a deadline of today stays all-day once that time has passed (`applyingToDeadline`), and default
+- Default due time: a due date of today stays all-day once that time has passed (`applyingToDeadline`), and default
   reminders already in the past are left out (`QuickAddDefaults.reminders(forDue:)`). Vikunja-web does neither.
 
 Boards, chart and table (December 2026):
@@ -59,16 +59,16 @@ Boards, chart and table (December 2026):
   a row to another section does not change its section.
 - Board: When chips, avatars, unread dots, "full" beside a full column's count, and a dashed landing slot. On iPhone a
   card drags to another column over its tab, at the screen's edge (the board turns), or straight onto the column in view.
-- Table: no card behind the grid, hairlines, the list's own cell styles, When and Deadline columns, and an accent
+- Table: no card behind the grid, hairlines, the list's own cell styles, Start date and Due date columns, and an accent
   outline on the editable cell under the pointer.
 - Quick add on iPhone: drawn as the open task card (ring, name, notes, subtasks). Only set fields show as chips; the rest
   are icons in the bar, with one round button that is Ramble on an empty card and send after that. Opened from Today it
-  starts with today as the deadline. Not yet seen on a device: check the room between the chips and the bar.
+  starts with today as the due date. Not yet seen on a device: check the room between the chips and the bar.
 - Task rows on iPhone: 44pt tall with no added list padding, subtasks joined to their parent by one line, and the open
   card lists its subtasks with "Add subtask" under them. Not yet seen on a device: check section spacing, larger text
   sizes and the keyboard over a card low on the screen.
   Press and hold, Add subtask opens the same card; on a board or the Gantt chart it is a small sheet (`SubtaskSheet`).
-- Press and hold on a card, a Gantt bar or a list row (a right-click on the Mac): complete, add subtask, deadline,
+- Press and hold on a card, a Gantt bar or a list row (a right-click on the Mac): complete, add subtask, due date,
   priority, move, duplicate, copy link and delete.
 
 Liquid Glass review (December 2026), not yet seen on a device or a Mac: glass toasts, sync banner and formatting bar;
