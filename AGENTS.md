@@ -43,7 +43,7 @@ design decisions and device checks still to do are in [docs/DEVELOPMENT-NOTES.md
 
 `CriaKit/` is a Swift package with all logic (data, API, sync, parsers) and `swift test` coverage; `CriaApp/` is the
 SwiftUI app, generated with XcodeGen, with a small unit-test target of its own (`CriaAppTests/`). CI ([ci.yml](.github/workflows/ci.yml)) runs `swiftlint lint --strict`,
-`swift test`, a simulator build and the app tests; pushes to `dev` build an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
+`swift test`, the app tests and a Mac build on each push to `dev`; once a day it builds an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
 job attaches it to the rolling `nightly` release (which also holds the Mac build) and writes the SideStore source
 (`sidestore.json`). Tagged releases attach the `.ipa` and the Mac app (release.yml `build-ios`, `build-mac`).
 
@@ -83,7 +83,7 @@ The desktop app (what is left: [ROADMAP.md](ROADMAP.md)). Same XcodeGen
 project and `CriaKit` as iOS; the `CriaMac` target compiles `CriaMac/` plus the iOS app's `CriaApp/` sources (see the
 `excludes` in `project.yml`). Minimum macOS 15. Not sandboxed; no app group, so the database is in
 `Application Support/<bundle id>/Native/`. Nothing here compiles on Linux and nobody has run it on a Mac in this
-repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only compiler.
+repo's history: CI (the `test` job in `ci.yml`) is the only compiler.
 
 - **Shared code, one rule:** a change to `CriaApp/CriaApp/` must keep iOS identical. Prefer `Platform/PlatformTypes.swift`
   (`PlatformImage`, `Pasteboard`, `ExternalLink`, `Haptics`) and `Platform/MacShims.swift` (macOS-only stand-ins for
@@ -112,16 +112,21 @@ repo's history: CI (the `mac`, `ios` and `kit` jobs in `ci.yml`) is the only com
 - **Reading CI failures:** `get_job_logs` output is huge; save it to a file and grep for ` error: `. A Swift compiler
   crash (`IRGenRequest`, `report_fatal_error`) names the file in "While evaluating request"; rewrite the construct
   (a `Binding(get:set:)` in `MacSettingsView` did it once).
-- **CI layout:** one workflow, [ci.yml](.github/workflows/ci.yml). A `changes` job (path filters) decides which jobs run:
-  `kit` (SwiftLint plus CriaKit tests), `ios` and `mac`; a change to `VERSION` rebuilds both apps. The filters are in
-  `.github/path-filters.yml`. On `dev` each app is compared with the commit it was last published from (the tags
-  `nightly-ios` and `nightly-mac`, moved by `publish`; delete one to force that app's build).
-  A push to `dev` makes `ios` and `mac` build the real thing (unsigned `.ipa`; signed, packaged, launch-checked
-  `Cria (Nightly)` DMG and zip, with the update zip signed for Sparkle) and the single `publish` job then writes the
-  rolling `nightly` release, `nightly-appcast.xml` (Sparkle) and `sidestore.json`.
-  A Mac-only change does not rebuild the `.ipa`, and the other way round. Shared setup lives in
-  `.github/actions/apple-setup`. Tag releases are `release.yml`, with `screenshots.yml` for milestone tags;
-  `pr-label.yml` is separate. Actions are pinned by commit SHA with the version in a comment, which Dependabot updates.
+- **CI layout:** [ci.yml](.github/workflows/ci.yml) does two things. GitHub often has no Mac free, so it uses few.
+  - **Tests:** a push to `dev` or a pull request runs one Mac job, `test` (SwiftLint, CriaKit tests, iOS app tests, Mac
+    build). The `changes` job (filters in `.github/path-filters.yml`) skips what the change cannot affect, comparing with
+    the last push whose run was green, so a green run means everything up to that commit is tested. `main` has no run.
+  - **Nightly:** at 03:17 UTC, or by hand (`gh workflow run ci.yml --ref dev -f nightly=true`), `ready` checks that
+    `dev` has passed, `ios` and `mac` build the real thing (unsigned `.ipa`; signed, packaged, launch-checked
+    `Cria (Nightly)` DMG and zip, signed for Sparkle), and `publish` writes the rolling `nightly` release,
+    `nightly-appcast.xml` and `sidestore.json`. Each app is built only if it changed since the commit it was last
+    published from (the tags `nightly-ios` and `nightly-mac`, moved by `publish`; delete one to force that app's build).
+    It must stay in `ci.yml`: the build number is that workflow's run number, and a lower one would break updates.
+  - `retry.yml` starts a run again when GitHub had no runner for a job. It and the schedule are read from `main`, so a
+    change to them does nothing until `main` has it.
+  - Shared setup lives in `.github/actions/apple-setup`. Tag releases are `release.yml`, with `screenshots.yml` for
+    milestone tags; `pr-label.yml` is separate. Actions are pinned by commit SHA with the version in a comment, which
+    Dependabot updates.
 
 ## Sync rules
 
@@ -205,9 +210,9 @@ them since.
 
 ### Branching
 
-All development happens on `dev`. Feature work uses `feature/<name>` branches, fixes use `fix/<name>`. PRs target
-`dev`; `main` is released-only. Always branch off `dev`, never off `main`. To release, merge `dev` into `main` and tag
-the merge commit **on `main`**. CI-only fixes made on `main` must be merged back into `dev`.
+Work happens on `dev`: the maintainer's own changes, AI sessions included, are committed straight to it unless they say
+otherwise. Contributors use `feature/<name>` or `fix/<name>` branches off `dev`, and PRs target `dev`. `main` is only
+ever fast-forwarded to a commit of `dev` that CI has passed, so the two never diverge.
 
 ### Settings
 
@@ -227,10 +232,9 @@ no personal info); otherwise they fall back to ad-hoc.
 ## Cutting a release
 
 1. On `dev`: `scripts/bump.sh <patch|minor|major|X.Y.Z>`. Commit and push.
-2. Merge `dev` into `main` and push `main`.
-3. On `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`. The `v*` tag triggers `.github/workflows/release.yml`, which
-   checks `VERSION` against the tag, waits for CI on `main` to pass for that commit (all three jobs, not skipped; if it
-   did not, run CI by hand on `main` and re-run the release), builds the unsigned iOS `.ipa` and the Mac app, creates the GitHub Release and,
+2. When CI is green, move `main` to it: `git push origin dev:main`.
+3. On that commit: `git tag vX.Y.Z && git push origin vX.Y.Z`. The `v*` tag triggers `.github/workflows/release.yml`, which
+   checks `VERSION` against the tag, waits for CI to have passed for that commit, builds the unsigned iOS `.ipa` and the Mac app, creates the GitHub Release and,
    for the highest version without a `-` suffix, writes `appcast.xml` on gh-pages (releasing an older tag again leaves
    the feed alone, or Sparkle would downgrade everyone).
    **Push tags standalone** (`git push origin vX.Y.Z` only): GitHub can drop the tag event when branch and tag refs

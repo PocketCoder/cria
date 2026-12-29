@@ -30,12 +30,12 @@ permissions:
   contents: write
 
 jobs:
-  # Gate, before anything is built: VERSION must match the tag, the tag must be on main, and CI must have passed there.
+  # Gate, before anything is built: VERSION must match the tag, the tag must be on main, and CI must have passed.
   verify-version:
     name: Verify version and CI
     runs-on: ubuntu-latest
-    # Long enough to wait for a CI run on main that started just before the tag.
-    timeout-minutes: 90
+    # Long enough to wait for a CI run that started just before the tag.
+    timeout-minutes: 120
     permissions:
       contents: read
       actions: read
@@ -48,7 +48,7 @@ jobs:
         run: |
           git fetch origin main
           if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::Tagged commit $(git rev-parse --short HEAD) is not on main. Merge dev into main and tag the merge commit."
+            echo "::error::Tagged commit $(git rev-parse --short HEAD) is not on main. Move main to dev, then tag that commit."
             exit 1
           fi
       - name: Check VERSION equals the tag
@@ -57,45 +57,17 @@ jobs:
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
           HAVE="$(tr -d '[:space:]' < VERSION)"
           if [ "$HAVE" != "${TAG#v}" ]; then
-            echo "::error::VERSION is $HAVE but the tag is $TAG. Run scripts/bump.sh on dev, merge into main, then tag."
+            echo "::error::VERSION is $HAVE but the tag is $TAG. Run scripts/bump.sh on dev, move main to dev, then tag."
             exit 1
           fi
-      # Only a run on main counts: a run on dev skips the iOS app tests. All three jobs must have passed, because a run
-      # that skipped them (a docs change) is green too. The names are those of the jobs in ci.yml.
-      - name: Check CI passed on main for this commit
+      # Waits for a run that is still going. The script comes from the commit this workflow file came from, because an older
+      # tag that is released again does not have it.
+      - name: Check CI passed for this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          sha="$(git rev-parse HEAD)"
-          hint="Run the CI workflow by hand on main (it must still be at this commit), then re-run this release."
-          # Prints one word: passed, waiting, none or failed.
-          ci_state() {
-            local runs id ok
-            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&branch=main&per_page=50" \
-              --jq '.workflow_runs[] | "\(.id) \(.status) \(.conclusion)"')" || { echo waiting; return; }
-            [ -n "$runs" ] || { echo none; return; }
-            for id in $(awk '$3 == "success" { print $1 }' <<< "$runs"); do
-              ok="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[]
-                | select(.conclusion == "success") | .name
-                | select(IN("Swift lint and CriaKit tests", "iOS app", "Mac app"))] | unique | length')" || { echo waiting; return; }
-              if [ "$ok" = 3 ]; then echo passed; return; fi
-            done
-            if awk '$2 != "completed" { found = 1 } END { exit !found }' <<< "$runs"; then echo waiting; else echo failed; fi
-          }
-          for i in $(seq 1 85); do
-            state="$(ci_state)"
-            echo "CI on main for ${sha::7}: $state"
-            case "$state" in
-              passed) exit 0 ;;
-              failed) echo "::error::CI has not fully passed on main for ${sha::7}. $hint"; exit 1 ;;
-              # A run can take a moment to appear after a push.
-              none) if [ "$i" -ge 5 ]; then echo "::error::No CI run on main for ${sha::7}. $hint"; exit 1; fi ;;
-            esac
-            sleep 60
-          done
-          echo "::error::Gave up waiting for CI on main for ${sha::7}. $hint"
-          exit 1
+          git show "$GITHUB_SHA:scripts/ci-passed.sh" > "$RUNNER_TEMP/ci-passed.sh"
+          bash "$RUNNER_TEMP/ci-passed.sh" "$(git rev-parse HEAD)"
 
   # ------------------------------------------------------------------
   # Build the native Swift iOS app as an unsigned .ipa for sideloading

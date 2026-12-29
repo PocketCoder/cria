@@ -1,22 +1,36 @@
 name: CI
 
-# One workflow for everything that runs on a push or pull request.
+# Two things in one workflow, because the nightly's build number is this workflow's run number and must only ever grow.
 #
-#   changes   works out which parts of the repo the change touches, so each job below only runs when it matters
-#   kit       SwiftLint over all Swift, then the CriaKit tests
-#   ios       the iOS app: a simulator build and the app tests, and on a push to dev the unsigned .ipa
-#   mac       the Mac app: a build, and on a push to dev the signed, packaged "Cria (Nightly)" with a launch check
-#   publish   push to dev only: the one place that updates the rolling `nightly` release, the Sparkle feed
-#             (nightly-appcast.xml) and the SideStore source (sidestore.json)
+# Tests, on a push to dev or a pull request (or by hand):
+#   changes   works out which parts of the repo the change touches
+#   test      one Mac: SwiftLint, the CriaKit tests, the iOS app tests and a Mac app build, each only when it matters
 #
-# Release builds for tags are in release.yml.
+# The nightly, once a day from dev (or by hand with "nightly" ticked), for each app that changed since its last nightly:
+#   changes   as above, comparing with the last nightly
+#   ready     waits for the tests of that commit to have passed
+#   ios       the unsigned .ipa
+#   mac       the signed, packaged "Cria (Nightly)" with a launch check
+#   publish   the one place that updates the rolling `nightly` release, the Sparkle feed (nightly-appcast.xml) and the
+#             SideStore source (sidestore.json)
+#
+# main has no run of its own: it is moved to a commit dev has already tested. Release builds for tags are in release.yml,
+# and retry.yml starts a run again when GitHub had no Mac for it.
 
 on:
   push:
-    branches: [main, dev]
+    branches: [dev]
   pull_request:
     branches: [main, dev]
+  # GitHub reads the schedule from main. The jobs build dev.
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      nightly:
+        description: Build and publish the nightly from dev (otherwise run every test on the chosen branch)
+        type: boolean
+        default: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -25,36 +39,49 @@ permissions:
   contents: read
   pull-requests: read
 
-# A newer pull request push supersedes the older run. A push to dev is never cancelled halfway (it may be publishing);
-# a newer one waits its turn.
+# A newer push supersedes the older run. A nightly is never cancelled halfway (it may be publishing).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ (github.event_name == 'schedule' || inputs.nightly) && 'nightly' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 jobs:
   changes:
     name: What changed
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    env:
+      NIGHTLY: ${{ github.event_name == 'schedule' || inputs.nightly == true }}
     outputs:
-      kit: ${{ steps.decide.outputs.kit }}
+      nightly: ${{ env.NIGHTLY }}
+      sha: ${{ steps.base.outputs.sha }}
+      any: ${{ steps.decide.outputs.any }}
       ios: ${{ steps.decide.outputs.ios }}
       mac: ${{ steps.decide.outputs.mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # What each app is compared with. A push to dev compares with the commit that app was last PUBLISHED from (the tags
-      # nightly-ios and nightly-mac, moved by the publish job), not with the push before it: a run that was superseded
-      # while it waited, or that failed, published nothing, so its changes must still count for the next one. A push to
-      # main compares with the previous push. Pull requests ignore this and compare with their base.
+        with:
+          ref: ${{ (github.event_name == 'schedule' || inputs.nightly) && 'dev' || '' }}
+      # What each app is compared with. A push compares with the last push whose run was green, not with the push before
+      # it: a run that failed or was superseded proved nothing, so its changes still count. The nightly compares with the
+      # commit each app was last PUBLISHED from (the tags nightly-ios and nightly-mac, moved by the publish job). Pull
+      # requests ignore this and compare with their base. An empty answer means "build it".
       - id: base
-        if: github.event_name == 'push'
         env:
-          BRANCH: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          green=""
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=$GITHUB_REF_NAME&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""')" || green=""
+          fi
           for app in ios mac; do
-            base="$BRANCH"
-            if [ "$BRANCH" = dev ]; then
-              # Empty when the tag does not exist yet or cannot be read: that app is then built.
+            base="$green"
+            if [ "$NIGHTLY" = true ]; then
               base="$(git ls-remote origin "refs/tags/nightly-$app" | cut -f1)" || base=""
             fi
             echo "$app=$base"
@@ -64,6 +91,7 @@ jobs:
         if: github.event_name == 'pull_request' || steps.base.outputs.ios != ''
         with:
           base: ${{ steps.base.outputs.ios }}
+          ref: ${{ steps.base.outputs.sha }}
           filters: .github/path-filters.yml
           # The default would read a "!" pattern as "any file but these", which matches nearly everything.
           predicate-quantifier: some-with-excludes
@@ -72,72 +100,48 @@ jobs:
         if: github.event_name == 'pull_request' || steps.base.outputs.mac != ''
         with:
           base: ${{ steps.base.outputs.mac }}
+          ref: ${{ steps.base.outputs.sha }}
           filters: .github/path-filters.yml
           predicate-quantifier: some-with-excludes
-      # Editing this workflow, or running it by hand, runs everything. So does an app with nothing to compare with.
+      # Editing the CI files counts as a change to everything. So does having nothing to compare with, which is also how a
+      # run started by hand gets every test.
       - id: decide
         env:
-          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
           APPLE: ${{ steps.ios.outputs.apple == 'true' || steps.mac.outputs.apple == 'true' }}
-          IOS: ${{ steps.ios.outcome == 'skipped' || steps.ios.outputs.ios == 'true' }}
-          MAC: ${{ steps.mac.outcome == 'skipped' || steps.mac.outputs.mac == 'true' }}
-          CI_FILES: ${{ steps.ios.outputs.ci == 'true' || steps.mac.outputs.ci == 'true' }}
+          IOS: ${{ steps.ios.outcome == 'skipped' || steps.ios.outputs.ios == 'true' || steps.ios.outputs.ci == 'true' }}
+          MAC: ${{ steps.mac.outcome == 'skipped' || steps.mac.outputs.mac == 'true' || steps.mac.outputs.ci == 'true' }}
         run: |
-          all=false
-          if [ "$MANUAL" = true ] || [ "$CI_FILES" = true ]; then all=true; fi
-          # An app is never built without the lint and tests.
-          if [ "$IOS" = true ] || [ "$MAC" = true ]; then APPLE=true; fi
-          pick() { if [ "$all" = true ] || [ "$1" = true ]; then echo true; else echo false; fi; }
-          {
-            echo "kit=$(pick "$APPLE")"
-            echo "ios=$(pick "$IOS")"
-            echo "mac=$(pick "$MAC")"
-          } | tee -a "$GITHUB_OUTPUT"
+          any=false
+          if [ "$APPLE" = true ] || [ "$IOS" = true ] || [ "$MAC" = true ]; then any=true; fi
+          printf 'any=%s\nios=%s\nmac=%s\n' "$any" "$IOS" "$MAC" | tee -a "$GITHUB_OUTPUT"
 
-  kit:
-    name: Swift lint and CriaKit tests
+  # One job, so a push needs one Mac. scripts/ci-passed.sh knows this job by its name.
+  test:
+    name: Lint, tests and builds
     needs: changes
-    if: needs.changes.outputs.kit == 'true'
+    if: needs.changes.outputs.nightly != 'true' && needs.changes.outputs.any == 'true'
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/apple-setup
+        id: setup
         with:
           swiftlint: 'true'
-          generate: 'false'
+
+      # The checks do not depend on each other, so one failing does not hide the rest.
       - name: Lint
         working-directory: ios-native
         run: swiftlint lint --strict
+
       - name: Unit tests (CriaKit)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         working-directory: ios-native/CriaKit
         run: swift test
 
-  ios:
-    name: iOS app
-    needs: changes
-    if: needs.changes.outputs.ios == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 45
-    env:
-      NIGHTLY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/apple-setup
-
-      - name: Build app for simulator
-        if: env.NIGHTLY != 'true'
-        working-directory: ios-native/CriaApp
-        run: |
-          xcodebuild build \
-            -project CriaApp.xcodeproj \
-            -scheme CriaApp \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO
-
       # On whichever iPhone simulator this runner image has, so a new Xcode does not break the name.
-      - name: App tests
-        if: env.NIGHTLY != 'true'
+      - name: Build the iOS app and run its tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
         working-directory: ios-native/CriaApp
         run: |
           set -euo pipefail
@@ -150,16 +154,57 @@ jobs:
             -destination "id=$DEVICE" \
             CODE_SIGNING_ALLOWED=NO
 
+      - name: Build the Mac app
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.mac == 'true' }}
+        working-directory: ios-native/CriaApp
+        run: |
+          xcodebuild build \
+            -project CriaApp.xcodeproj \
+            -scheme CriaMac \
+            -destination 'generic/platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO
+
+  # ── The nightly ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  # Nothing is built from a commit whose tests have not passed.
+  ready:
+    name: Tests have passed
+    needs: changes
+    if: needs.changes.outputs.nightly == 'true' && needs.changes.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+      - run: scripts/ci-passed.sh "$SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.changes.outputs.sha }}
+
+  ios:
+    name: Nightly iOS app
+    needs: [changes, ready]
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+      - uses: ./.github/actions/apple-setup
+
       # SideStore only offers an update when the marketing version changes, so each run gets MAJOR.MINOR.RUN and the same
       # value goes into the source entry (see publish). Passed on the command line, so Info.plist matches.
       - name: Set version
-        if: env.NIGHTLY == 'true'
         id: ver
         run: echo "short=$(tr -d '[:space:]' < VERSION | cut -d. -f1,2).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       # Unsigned device build, which also proves the app compiles. SideStore re-signs the .ipa with the user's Apple ID.
       - name: Build unsigned device app
-        if: env.NIGHTLY == 'true'
         working-directory: ios-native/CriaApp
         run: |
           xcodebuild build \
@@ -173,7 +218,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Package unsigned .ipa
-        if: env.NIGHTLY == 'true'
         run: |
           set -euo pipefail
           APP="$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)"
@@ -186,7 +230,6 @@ jobs:
           (cd "$RUNNER_TEMP/ipa" && zip -qr "$GITHUB_WORKSPACE/ipa-out/Cria-iOS-Nightly-unsigned.ipa" Payload)
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.NIGHTLY == 'true'
         with:
           name: ios-dist
           path: ipa-out/*
@@ -194,32 +237,20 @@ jobs:
           retention-days: 3
 
   mac:
-    name: Mac app
-    needs: changes
+    name: Nightly Mac app
+    needs: [changes, ready]
     if: needs.changes.outputs.mac == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
-    env:
-      NIGHTLY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
       - uses: ./.github/actions/apple-setup
 
-      - name: Build macOS app
-        if: env.NIGHTLY != 'true'
-        working-directory: ios-native/CriaApp
-        run: |
-          xcodebuild build \
-            -project CriaApp.xcodeproj \
-            -scheme CriaMac \
-            -destination 'generic/platform=macOS' \
-            CODE_SIGNING_ALLOWED=NO
-
-      # From here on: a push to dev builds the real thing, "Cria (Nightly)".
       # Stable self-signed identity so the keychain "Always Allow" survives updates (scripts/make-signing-cert.sh).
       # Imported into a temporary keychain; with no secrets the build is ad-hoc signed.
       - name: Configure macOS code signing
-        if: env.NIGHTLY == 'true'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -243,7 +274,6 @@ jobs:
           echo "SIGN_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
 
       - name: Archive (universal)
-        if: env.NIGHTLY == 'true'
         working-directory: ios-native/CriaApp
         run: |
           set -euo pipefail
@@ -265,7 +295,6 @@ jobs:
             DEVELOPMENT_TEAM=""
 
       - name: Package DMG and zip
-        if: env.NIGHTLY == 'true'
         run: |
           set -euo pipefail
           APP="$(find "$RUNNER_TEMP/Cria.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)"
@@ -287,7 +316,6 @@ jobs:
       # key (the SPARKLE_PRIVATE_KEY secret). The signature line travels in out/ for the publish job's appcast and is not
       # uploaded to the release.
       - name: Sign update (Sparkle)
-        if: env.NIGHTLY == 'true'
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
@@ -306,7 +334,6 @@ jobs:
       # any window opens). Launches the packaged binary and fails if it is no longer running after 8 seconds, or on a
       # dyld error.
       - name: Launch check
-        if: env.NIGHTLY == 'true'
         run: |
           set -u
           BIN="stage/Cria (Nightly).app/Contents/MacOS/Cria"
@@ -330,25 +357,21 @@ jobs:
           ls -lh out
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.NIGHTLY == 'true'
         with:
           name: mac-dist
           path: out/*
           if-no-files-found: error
           retention-days: 3
 
-  # ── Publishing (push to dev only) ──────────────────────────────────────────────────────────────────────────────
-
   # The one place the rolling `nightly` release, the Sparkle feed and the SideStore source are written, so the Mac and
   # iOS builds can never race each other. A platform whose code did not change keeps its previous assets and entry.
   publish:
     name: Publish nightly
-    needs: [kit, ios, mac]
-    # The lint and tests must have passed, and each app must have built or had nothing to build. A job GitHub found no
-    # runner for ends as "cancelled", not "failure", so results are checked against what is allowed.
+    needs: [changes, ios, mac]
+    # Each app must have built or had nothing to build. A job GitHub found no runner for ends as "cancelled", not
+    # "failure", so results are checked against what is allowed. If the tests had not passed, neither app was built.
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/dev' && !cancelled()
-      && needs.kit.result == 'success'
+      !cancelled()
       && contains(fromJSON('["success", "skipped"]'), needs.ios.result)
       && contains(fromJSON('["success", "skipped"]'), needs.mac.result)
       && (needs.mac.result == 'success' || needs.ios.result == 'success')
@@ -363,8 +386,12 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HAVE_MAC: ${{ needs.mac.result == 'success' }}
       HAVE_IOS: ${{ needs.ios.result == 'success' }}
+      # The commit of dev that was built. GITHUB_SHA is main's when the schedule started this.
+      SHA: ${{ needs.changes.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: env.HAVE_MAC == 'true'
@@ -398,7 +425,7 @@ jobs:
             <channel>
               <title>Cria Nightly</title>
               <item>
-                <title>Nightly (dev @ ${GITHUB_SHA::7})</title>
+                <title>Nightly (dev @ ${SHA::7})</title>
                 <pubDate>$(date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
                 <sparkle:version>${{ github.run_number }}</sparkle:version>
                 <sparkle:shortVersionString>${version}</sparkle:shortVersionString>
@@ -426,7 +453,7 @@ jobs:
             --arg v "$short" \
             --arg b "${{ github.run_number }}" \
             --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg notes "${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}" \
+            --arg notes "dev @ ${SHA::7}" \
             --arg repo "${{ github.repository }}" \
             --arg url "https://github.com/${{ github.repository }}/releases/download/nightly/Cria-iOS-Nightly-unsigned.ipa" \
             --argjson size "$(stat -c %s dist/ios/Cria-iOS-Nightly-unsigned.ipa)" \
@@ -439,7 +466,7 @@ jobs:
                    bundleIdentifier: "io.cria.app.swift",
                    developerName: "Cria",
                    subtitle: "Native iOS client for Vikunja",
-                   localizedDescription: "Automated build of the native iOS app from the latest dev push. Prerelease.",
+                   localizedDescription: "Automated build of the native iOS app of the latest development version. Prerelease.",
                    iconURL: "https://raw.githubusercontent.com/\($repo)/dev/ios-native/CriaApp/CriaApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
                    # The second key is the older spelling, for SideStore versions that do not know the first.
                    screenshots: ($shots | map("https://raw.githubusercontent.com/\($repo)/dev/\(.)")),
@@ -450,14 +477,14 @@ jobs:
           cat gh-pages-out/sidestore.json
 
       # One rolling prerelease. Updated in place, so assets from a platform that was not rebuilt survive. The tag moves
-      # to the latest push.
+      # to the commit that was built.
       - name: Update the nightly release
         run: |
           set -euo pipefail
-          git tag -f nightly "$GITHUB_SHA"
+          git tag -f nightly "$SHA"
           git push -f origin refs/tags/nightly
-          title="Nightly (dev @ ${GITHUB_SHA::7})"
-          notes="Automated build of \`dev\` at ${GITHUB_SHA}. The Mac app (**Cria (Nightly)**, DMG or zip; not notarised, so after the first blocked launch use System Settings > Privacy & Security > Open Anyway; it updates itself through Sparkle) and the unsigned iOS .ipa for SideStore are each rebuilt when their code changes. Unstable."
+          title="Nightly (dev @ ${SHA::7})"
+          notes="Automated build of \`dev\` at ${SHA}. The Mac app (**Cria (Nightly)**, DMG or zip; not notarised, so after the first blocked launch use System Settings > Privacy & Security > Open Anyway; it updates itself through Sparkle) and the unsigned iOS .ipa for SideStore are rebuilt once a day, each when its code has changed. Unstable."
           if gh release view nightly >/dev/null 2>&1; then
             gh release edit nightly --prerelease --title "$title" --notes "$notes"
           else
@@ -484,12 +511,12 @@ jobs:
           publish_branch: gh-pages
           publish_dir: gh-pages-out
           keep_files: true
-          commit_message: 'nightly feeds: ${{ github.sha }}'
+          commit_message: 'nightly feeds: ${{ needs.changes.outputs.sha }}'
 
       # Last, so a publish that failed half way is built again. One tag per app: publishing only the Mac app must not mark
       # an iOS change as published.
       - name: Record what was published
         run: |
           set -euo pipefail
-          if [ "$HAVE_MAC" = true ]; then git push -f origin "$GITHUB_SHA:refs/tags/nightly-mac"; fi
-          if [ "$HAVE_IOS" = true ]; then git push -f origin "$GITHUB_SHA:refs/tags/nightly-ios"; fi
+          if [ "$HAVE_MAC" = true ]; then git push -f origin "$SHA:refs/tags/nightly-mac"; fi
+          if [ "$HAVE_IOS" = true ]; then git push -f origin "$SHA:refs/tags/nightly-ios"; fi

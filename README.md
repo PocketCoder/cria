@@ -79,7 +79,7 @@ The source follows the nightly builds. To stay on a stable version, sideload `Cr
 
 ### Nightly builds
 
-The [`nightly` release](https://github.com/PocketCoder/cria/releases/tag/nightly) has the newest build of both apps. The Mac one installs separately, as
+The [`nightly` release](https://github.com/PocketCoder/cria/releases/tag/nightly) has the newest build of both apps, made once a day when something has changed. The Mac one installs separately, as
 "Cria (Nightly)". Expect bugs.
 
 ## Building
