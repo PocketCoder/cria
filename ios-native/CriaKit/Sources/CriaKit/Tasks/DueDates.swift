@@ -88,22 +88,28 @@ public enum DueDates {
     /// with the time appended when one was set.
     /// Far dates and times follow `display` (Settings > Dates and time); "Today" and the weekday names stay words.
     public static func label(_ iso: String, now: Date, calendar: Calendar = .cria, display: DateDisplay = .standard) -> String {
-        guard let day = calendarDate(iso, calendar: calendar), let date = parse(iso) else { return "" }
-        let today = calendar.startOfDay(for: now)
-        let offset = calendar.dateComponents([.day], from: today, to: day).day ?? 0
+        guard let date = parse(iso) else { return "" }
+        let day = dayLabel(iso, now: now, calendar: calendar, display: display)
+        return hasTimeOfDay(iso) ? day + " " + timeLabel(date, calendar: calendar, display: display) : day
+    }
+
+    /// The day of `label`, without the time.
+    static func dayLabel(_ iso: String, now: Date, calendar: Calendar = .cria, display: DateDisplay = .standard) -> String {
+        guard let day = calendarDate(iso, calendar: calendar) else { return "" }
         let locale = calendar.locale ?? .current
-        var text: String
-        switch offset {
-        case 0: text = "Today"
-        case 1: text = "Tomorrow"
-        case -1: text = "Yesterday"
-        case 2...6: text = format(day, "EEEE", calendar: calendar, locale: locale)
-        default: text = format(day, display.datePattern, calendar: calendar, locale: locale)
+        switch dayOffset(iso, now: now, calendar: calendar) {
+        case 0: return "Today"
+        case 1: return "Tomorrow"
+        case -1: return "Yesterday"
+        case .some(2...6): return format(day, "EEEE", calendar: calendar, locale: locale)
+        default: return format(day, display.datePattern, calendar: calendar, locale: locale)
         }
-        if hasTimeOfDay(iso) {
-            text += " " + format(date, display.timePattern, calendar: calendar, locale: locale)
-        }
-        return text
+    }
+
+    /// Calendar days from today to the value's day: 0 today, 1 tomorrow, -1 yesterday.
+    static func dayOffset(_ iso: String, now: Date, calendar: Calendar = .cria) -> Int? {
+        guard let day = calendarDate(iso, calendar: calendar) else { return nil }
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: day).day
     }
 
     /// Full date and time of an instant (reminders, timestamps): "2026-10-11 14:30", "11 Oct 2026 2:30 PM".

@@ -62,7 +62,7 @@ final class QuickAddReminderPhraseTests: XCTestCase {
         let thursday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 9)))
         XCTAssertEqual(
             ReminderText.dayBased(period: -15 * 3_600, anchor: "due_date", fires: thursday, calendar: calendar),
-            "1 day before deadline at \(DueDates.timeLabel(thursday, calendar: calendar))"
+            "1 day before it's due, at \(DueDates.timeLabel(thursday, calendar: calendar))"
         )
         XCTAssertNil(ReminderText.dayBased(period: -3_600, anchor: "due_date", fires: thursday, calendar: calendar))
         XCTAssertNil(ReminderText.dayBased(period: -86_400, anchor: "due_date", fires: thursday, calendar: calendar))

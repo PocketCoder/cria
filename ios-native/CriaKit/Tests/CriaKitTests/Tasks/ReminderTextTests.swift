@@ -12,8 +12,8 @@ final class ReminderTextTests: XCTestCase {
     }
 
     func testRelativeText() {
-        XCTAssertEqual(ReminderText.relative(period: -86_400, anchor: "due_date"), "1 day before deadline")
+        XCTAssertEqual(ReminderText.relative(period: -86_400, anchor: "due_date"), "1 day before it's due")
         XCTAssertEqual(ReminderText.relative(period: 1_800, anchor: "start_date"), "30 min after start date")
-        XCTAssertEqual(ReminderText.relative(period: 0, anchor: "due_date"), "at deadline")
+        XCTAssertEqual(ReminderText.relative(period: 0, anchor: "due_date"), "when it's due")
     }
 }

@@ -11,7 +11,7 @@ public enum DisplayGroupBy: String, Codable, CaseIterable, Sendable {
         switch self {
         case .none: return "None"
         case .priority: return "Priority"
-        case .dueDate: return "Deadline"
+        case .dueDate: return "Due date"
         case .project: return "Project"
         case .label: return "Label"
         }

@@ -10,6 +10,7 @@ public struct QuickAddDraft: Codable, Equatable, Sendable {
     public var subtasks: [String] = []
     public var subtaskLine = ""
     public var dueISO = ""
+    /// The start date. Named as stored, so a draft kept by an earlier version still reads.
     public var whenISO = ""
     public var priority = 0
     public var labelTitles: [String] = []

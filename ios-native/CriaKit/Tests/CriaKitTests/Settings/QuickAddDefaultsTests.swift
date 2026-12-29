@@ -116,7 +116,7 @@ final class QuickAddDefaultsTests: XCTestCase {
     }
 
     func testTitles() {
-        XCTAssertEqual(QuickAddDefaults.title(forPeriod: 0), "At the deadline")
+        XCTAssertEqual(QuickAddDefaults.title(forPeriod: 0), "When it's due")
         XCTAssertEqual(QuickAddDefaults.title(forPeriod: -3600), "1 hour before")
         XCTAssertEqual(QuickAddDefaults.title(forPeriod: -172_800), "2 days before")
         XCTAssertEqual(QuickAddDefaults.title(forPeriod: -604_800), "1 week before")
