@@ -1,5 +1,5 @@
 # Categorises GitHub's auto-generated release notes (enabled via
-# `generate_release_notes: true` in .github/workflows/release.yml).
+# `generate_release_notes: true` in .github/workflows/ci.yml).
 #
 # Each merged PR is bucketed by its labels. PRs labelled
 # `skip-changelog` (or authored by dependabot) are excluded entirely.

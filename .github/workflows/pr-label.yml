@@ -9,7 +9,7 @@ name: Auto-label PRs from title
 
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize]
+    types: [opened, edited]
 
 permissions:
   pull-requests: write

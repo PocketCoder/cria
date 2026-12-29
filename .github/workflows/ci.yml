@@ -1,126 +1,130 @@
 name: CI
 
-# Two things in one workflow, because the nightly's build number is this workflow's run number and must only ever grow.
+# Tests, nightlies and releases. GitHub often has no Mac free, so every run needs at most ONE Mac job:
 #
-# Tests, on a push to dev or a pull request (or by hand):
-#   changes   works out which parts of the repo the change touches
-#   test      one Mac: SwiftLint, the CriaKit tests, the iOS app tests and a Mac app build, each only when it matters
+#   push to dev, pull request   plan -> test
+#   00:00 UTC, or by hand       plan -> build -> publish-nightly   (always from dev; nothing else may start one)
+#   tag v*                      plan -> build -> publish-release
 #
-# The nightly, always from dev, at 00:00 UTC or by hand with "nightly" ticked (nothing else may start one), for each app
-# that changed since its last nightly:
-#   changes   as above, comparing with the last nightly
-#   ready     waits for the tests of that commit to have passed
-#   ios       the unsigned .ipa
-#   mac       the signed, packaged "Cria (Nightly)" with a launch check
-#   publish   the one place that updates the rolling `nightly` release, the Sparkle feed (nightly-appcast.xml) and the
-#             SideStore source (sidestore.json)
+# plan decides on Linux what has to be done, and waits for the tests of a commit before it is built, so no Mac is taken
+# for nothing. retry.yml starts a run again when GitHub had no Mac for it.
 #
-# main has no run of its own: it is moved to a commit dev has already tested. Release builds for tags are in release.yml,
-# and retry.yml starts a run again when GitHub had no Mac for it.
+# Build numbers are this workflow's run number and must only ever grow, so keep it all in this file, under this name.
 
 on:
   push:
     branches: [dev]
+    tags: ['v*']
   pull_request:
-    branches: [main, dev]
+    branches: [dev]
   # GitHub reads the schedule from main. The jobs build dev.
   schedule:
     - cron: '0 0 * * *'
+  # With neither input: run every test on the chosen branch.
   workflow_dispatch:
     inputs:
       nightly:
-        description: Build and publish the nightly from dev (otherwise run every test on the chosen branch)
+        description: Build and publish the nightly from dev
         type: boolean
         default: false
+      tag:
+        description: Release this existing tag again, e.g. v0.17.0
+        type: string
+        default: ''
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 permissions:
   contents: read
-  pull-requests: read
 
-# A newer push supersedes the older run. A nightly is never cancelled halfway (it may be publishing).
+# A newer push supersedes the older tests. A nightly or a release is never cancelled halfway (it may be publishing).
 concurrency:
-  group: ci-${{ (github.event_name == 'schedule' || inputs.nightly) && 'nightly' || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+  group: ci-${{ inputs.tag || ((github.event_name == 'schedule' || inputs.nightly) && 'nightly') || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
 
 jobs:
-  changes:
-    name: What changed
+  plan:
+    name: Plan
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Long enough to wait for tests that are still running or being retried.
+    timeout-minutes: 120
     permissions:
       actions: read
       contents: read
-      pull-requests: read
     env:
-      NIGHTLY: ${{ github.event_name == 'schedule' || inputs.nightly == true }}
+      GH_TOKEN: ${{ github.token }}
+      KIND: ${{ (inputs.tag || github.ref_type == 'tag') && 'release' || (github.event_name == 'schedule' || inputs.nightly) && 'nightly' || 'test' }}
     outputs:
-      nightly: ${{ env.NIGHTLY }}
-      sha: ${{ steps.base.outputs.sha }}
-      any: ${{ steps.decide.outputs.any }}
-      ios: ${{ steps.decide.outputs.ios }}
-      mac: ${{ steps.decide.outputs.mac }}
+      kind: ${{ env.KIND }}
+      sha: ${{ steps.what.outputs.sha }}
+      ios: ${{ steps.what.outputs.ios }}
+      mac: ${{ steps.what.outputs.mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ (github.event_name == 'schedule' || inputs.nightly) && 'dev' || '' }}
-      # What each app is compared with. A push compares with the last push whose run was green, not with the push before
-      # it: a run that failed or was superseded proved nothing, so its changes still count. The nightly compares with the
-      # commit each app was last PUBLISHED from (the tags nightly-ios and nightly-mac, moved by the publish job). Pull
-      # requests ignore this and compare with their base. An empty answer means "build it".
-      - id: base
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          green=""
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=$GITHUB_REF_NAME&event=push&status=success&per_page=1" \
-              --jq '.workflow_runs[0].head_sha // ""')" || green=""
-          fi
-          for app in ios mac; do
-            base="$green"
-            if [ "$NIGHTLY" = true ]; then
-              base="$(git ls-remote origin "refs/tags/nightly-$app" | cut -f1)" || base=""
-            fi
-            echo "$app=$base"
-          done | tee -a "$GITHUB_OUTPUT"
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: ios
-        if: github.event_name == 'pull_request' || steps.base.outputs.ios != ''
-        with:
-          base: ${{ steps.base.outputs.ios }}
-          ref: ${{ steps.base.outputs.sha }}
-          filters: .github/path-filters.yml
-          # The default would read a "!" pattern as "any file but these", which matches nearly everything.
-          predicate-quantifier: some-with-excludes
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: mac
-        if: github.event_name == 'pull_request' || steps.base.outputs.mac != ''
-        with:
-          base: ${{ steps.base.outputs.mac }}
-          ref: ${{ steps.base.outputs.sha }}
-          filters: .github/path-filters.yml
-          predicate-quantifier: some-with-excludes
-      # Editing the CI files counts as a change to everything. So does having nothing to compare with, which is also how a
-      # run started by hand gets every test.
-      - id: decide
-        env:
-          APPLE: ${{ steps.ios.outputs.apple == 'true' || steps.mac.outputs.apple == 'true' }}
-          IOS: ${{ steps.ios.outcome == 'skipped' || steps.ios.outputs.ios == 'true' || steps.ios.outputs.ci == 'true' }}
-          MAC: ${{ steps.mac.outcome == 'skipped' || steps.mac.outputs.mac == 'true' || steps.mac.outputs.ci == 'true' }}
-        run: |
-          any=false
-          if [ "$APPLE" = true ] || [ "$IOS" = true ] || [ "$MAC" = true ]; then any=true; fi
-          printf 'any=%s\nios=%s\nmac=%s\n' "$any" "$IOS" "$MAC" | tee -a "$GITHUB_OUTPUT"
+          ref: ${{ inputs.tag || ((github.event_name == 'schedule' || inputs.nightly) && 'dev') || '' }}
+          fetch-depth: 0
 
-  # One job, so a push needs one Mac. scripts/ci-passed.sh knows this job by its name.
+      - name: Check the tag is on main and matches VERSION
+        if: env.KIND == 'release'
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$TAG is not on main. Move main to dev, then tag that commit."
+            exit 1
+          fi
+          have="$(tr -d '[:space:]' < VERSION)"
+          if [ "$have" != "${TAG#v}" ]; then
+            echo "::error::VERSION is $have but the tag is $TAG. Run scripts/bump.sh on dev, move main to dev, then tag."
+            exit 1
+          fi
+
+      # Each app counts as changed when its files differ from:
+      #   a pull request   its base
+      #   a push           the last push whose run was green (a run that failed or was superseded proved nothing)
+      #   a nightly        the commit that app was last published from (tags nightly-ios and nightly-mac)
+      # A release, a test run by hand, or nothing to compare with means everything.
+      - name: Work out what changed
+        id: what
+        run: |
+          set -euo pipefail
+          ios_base="" mac_base=""
+          case "$KIND:$GITHUB_EVENT_NAME" in
+            nightly:*) ios_base=refs/tags/nightly-ios mac_base=refs/tags/nightly-mac ;;
+            test:pull_request) ios_base=HEAD^1 mac_base=HEAD^1 ;;
+            test:push)
+              ios_base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=dev&event=push&status=success&per_page=1" \
+                --jq '.workflow_runs[0].head_sha // ""')" || ios_base=""
+              mac_base="$ios_base" ;;
+          esac
+          # A base git cannot find is an error to git diff, so it counts as changed too.
+          changed() { # base paths...
+            local base="$1"; shift
+            if [ -n "$base" ] && git diff --quiet "$base" HEAD -- "$@" \
+              VERSION .github/workflows/ci.yml .github/actions ':!*.md'; then echo false; else echo true; fi
+          }
+          app=ios-native/CriaApp
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "ios=$(changed "$ios_base" ios-native scripts/add-entitlements.sh ":!$app/CriaMac")"
+            echo "mac=$(changed "$mac_base" ios-native/CriaKit $app/CriaMac $app/CriaApp $app/CriaWidgets $app/project.yml)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      # The script comes from the commit of this workflow file, because an old tag released again may not have it.
+      - name: Wait for the tests of this commit to have passed
+        if: env.KIND != 'test' && (steps.what.outputs.ios == 'true' || steps.what.outputs.mac == 'true')
+        run: |
+          git show "$GITHUB_SHA:scripts/ci-passed.sh" > "$RUNNER_TEMP/ci-passed.sh"
+          bash "$RUNNER_TEMP/ci-passed.sh" "$(git rev-parse HEAD)"
+
+  # scripts/ci-passed.sh knows this job by its name.
   test:
     name: Lint, tests and builds
-    needs: changes
-    if: needs.changes.outputs.nightly != 'true' && needs.changes.outputs.any == 'true'
+    needs: plan
+    if: needs.plan.outputs.kind == 'test' && (needs.plan.outputs.ios == 'true' || needs.plan.outputs.mac == 'true')
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -142,7 +146,7 @@ jobs:
 
       # On whichever iPhone simulator this runner image has, so a new Xcode does not break the name.
       - name: Build the iOS app and run its tests
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.ios == 'true' }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.plan.outputs.ios == 'true' }}
         working-directory: ios-native/CriaApp
         run: |
           set -euo pipefail
@@ -156,7 +160,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Build the Mac app
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.mac == 'true' }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.plan.outputs.mac == 'true' }}
         working-directory: ios-native/CriaApp
         run: |
           xcodebuild build \
@@ -165,101 +169,82 @@ jobs:
             -destination 'generic/platform=macOS' \
             CODE_SIGNING_ALLOWED=NO
 
-  # ── The nightly ────────────────────────────────────────────────────────────────────────────────────────────────
-
-  # Nothing is built from a commit whose tests have not passed.
-  ready:
-    name: Tests have passed
-    needs: changes
-    if: needs.changes.outputs.nightly == 'true' && needs.changes.outputs.any == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.changes.outputs.sha }}
-      - run: scripts/ci-passed.sh "$SHA"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ needs.changes.outputs.sha }}
-
-  ios:
-    name: Nightly iOS app
-    needs: [changes, ready]
-    if: needs.changes.outputs.ios == 'true'
+  # Both apps on one Mac, for a nightly (each app only if it changed) or a release (always both).
+  #   iOS   an UNSIGNED .ipa: there is no paid Apple Developer account, and SideStore re-signs it with a free Apple ID
+  #   Mac   self-signed, not notarised, so the first launch needs Privacy & Security > Open Anyway
+  build:
+    name: Build the apps
+    needs: plan
+    if: needs.plan.outputs.kind != 'test' && (needs.plan.outputs.ios == 'true' || needs.plan.outputs.mac == 'true')
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
+    env:
+      BUILD: ${{ github.run_number }}
+      KIND: ${{ needs.plan.outputs.kind }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.changes.outputs.sha }}
+          ref: ${{ needs.plan.outputs.sha }}
       - uses: ./.github/actions/apple-setup
 
-      # SideStore only offers an update when the marketing version changes, so each run gets MAJOR.MINOR.RUN and the same
-      # value goes into the source entry (see publish). Passed on the command line, so Info.plist matches.
-      - name: Set version
-        id: ver
-        run: echo "short=$(tr -d '[:space:]' < VERSION | cut -d. -f1,2).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
-
-      # Unsigned device build, which also proves the app compiles. SideStore re-signs the .ipa with the user's Apple ID.
-      - name: Build unsigned device app
-        working-directory: ios-native/CriaApp
+      # Everything that differs between the two. SideStore only offers an update when the marketing version changes, so a
+      # nightly .ipa is MAJOR.MINOR.RUN. A nightly Mac app says which one it is: "0.15.0-nightly.380".
+      - name: Set names and versions
         run: |
+          set -euo pipefail
+          mkdir -p out
+          version="$(tr -d '[:space:]' < VERSION)"
+          if [ "$KIND" = nightly ]; then
+            echo "IOS_VERSION=$(cut -d. -f1,2 <<< "$version").$BUILD"
+            echo "MAC_VERSION=$version-nightly.$BUILD"
+            echo "IPA=Cria-iOS-Nightly-unsigned.ipa"
+            echo "MAC_FILE=Cria-Nightly-macOS"
+            echo "MAC_NAME=Cria (Nightly)"
+          else
+            echo "IOS_VERSION=$version"
+            echo "MAC_VERSION=$version"
+            echo "IPA=Cria-iOS-unsigned.ipa"
+            echo "MAC_FILE=Cria-macOS"
+            echo "MAC_NAME=Cria"
+          fi | tee -a "$GITHUB_ENV"
+
+      - name: Build the iOS app
+        if: needs.plan.outputs.ios == 'true'
+        run: |
+          set -euo pipefail
           xcodebuild build \
-            -project CriaApp.xcodeproj \
+            -project ios-native/CriaApp/CriaApp.xcodeproj \
             -scheme CriaApp \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/dd" \
-            MARKETING_VERSION=${{ steps.ver.outputs.short }} \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION="$IOS_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD" \
             CODE_SIGNING_ALLOWED=NO
-
-      - name: Package unsigned .ipa
-        run: |
-          set -euo pipefail
           APP="$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)"
           [ -n "$APP" ] || { echo "No .app found" >&2; exit 1; }
           # SideStore refuses the install if these differ from the source entry.
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "${{ steps.ver.outputs.short }}"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "${{ github.run_number }}"
-          scripts/add-entitlements.sh "$APP"
-          mkdir -p "$RUNNER_TEMP/ipa/Payload" ipa-out
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "$IOS_VERSION"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "$BUILD"
+          # A tag from before this script, released again, does not have it.
+          if [ -f scripts/add-entitlements.sh ]; then scripts/add-entitlements.sh "$APP"; fi
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
-          (cd "$RUNNER_TEMP/ipa" && zip -qr "$GITHUB_WORKSPACE/ipa-out/Cria-iOS-Nightly-unsigned.ipa" Payload)
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-dist
-          path: ipa-out/*
-          if-no-files-found: error
-          retention-days: 3
-
-  mac:
-    name: Nightly Mac app
-    needs: [changes, ready]
-    if: needs.changes.outputs.mac == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.changes.outputs.sha }}
-      - uses: ./.github/actions/apple-setup
+          (cd "$RUNNER_TEMP/ipa" && zip -qr "$GITHUB_WORKSPACE/out/$IPA" Payload)
+          # Room for the Mac build.
+          rm -rf "$RUNNER_TEMP/dd"
 
       # Stable self-signed identity so the keychain "Always Allow" survives updates (scripts/make-signing-cert.sh).
       # Imported into a temporary keychain; with no secrets the build is ad-hoc signed.
       - name: Configure macOS code signing
+        if: needs.plan.outputs.mac == 'true'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
           if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$APPLE_SIGNING_IDENTITY" ]; then
-            echo "No signing cert configured; using ad-hoc signing."
+            echo "::warning::No signing cert configured; using ad-hoc signing."
             exit 0
           fi
           KC="$RUNNER_TEMP/cria-signing.keychain-db"
@@ -275,49 +260,54 @@ jobs:
           security find-identity -p codesigning "$KC"
           echo "SIGN_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
 
-      - name: Archive (universal)
-        working-directory: ios-native/CriaApp
+      # sparkle:version is CFBundleVersion, the run number. A release uses the bundle id and feed in project.yml.
+      - name: Build the Mac app (universal)
+        if: needs.plan.outputs.mac == 'true'
         run: |
           set -euo pipefail
-          # "0.15.0-nightly.380": nightlies differ only by build, so the version shown in About and in Sparkle's update
-          # window says which one it is (the same text goes in the appcast).
-          version="$(tr -d '[:space:]' < ../../VERSION)-nightly.${{ github.run_number }}"
+          channel=()
+          if [ "$KIND" = nightly ]; then
+            channel=(CRIA_BUNDLE_ID=io.cria.app.nightly CRIA_FEED_URL=https://pocketcoder.github.io/cria/nightly-appcast.xml)
+          fi
+          # The odd expansion: macOS bash 3.2 calls an empty array unbound.
           xcodebuild archive \
-            -project CriaApp.xcodeproj \
+            -project ios-native/CriaApp/CriaApp.xcodeproj \
             -scheme CriaMac \
             -configuration Release \
             -archivePath "$RUNNER_TEMP/Cria.xcarchive" \
             ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
-            CRIA_BUNDLE_ID=io.cria.app.nightly \
-            MARKETING_VERSION="$version" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            CRIA_FEED_URL=https://pocketcoder.github.io/cria/nightly-appcast.xml \
+            MARKETING_VERSION="$MAC_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD" \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" \
-            DEVELOPMENT_TEAM=""
+            DEVELOPMENT_TEAM="" \
+            ${channel[@]+"${channel[@]}"}
 
+      # The DMG and zip are for people; the zip is also the Sparkle update.
       - name: Package DMG and zip
+        if: needs.plan.outputs.mac == 'true'
         run: |
           set -euo pipefail
           APP="$(find "$RUNNER_TEMP/Cria.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)"
           [ -n "$APP" ] || { echo "No .app in the archive" >&2; exit 1; }
           # Holds for self-signed and ad-hoc builds too (it checks the seal, not who signed), so a failure is a broken bundle.
           codesign --verify --deep --strict --verbose=2 "$APP"
-          # PRODUCT_NAME is not overridden at build time (a command-line override reaches every target, including
-          # package resource bundles, and two outputs then share a name). The app is renamed here instead.
-          mkdir -p out dmg stage
-          ditto "$APP" "stage/Cria (Nightly).app"
-          ditto -c -k --keepParent "stage/Cria (Nightly).app" out/Cria-Nightly-macOS.zip
+          # The nightly is renamed here: a PRODUCT_NAME override at build time would reach every target, including package
+          # resource bundles, and two outputs would then share a name.
+          mkdir -p dmg stage
+          ditto "$APP" "stage/$MAC_NAME.app"
+          ditto -c -k --keepParent "stage/$MAC_NAME.app" "out/$MAC_FILE.zip"
           # Symbols, so a `sample` of the app can be read by name.
-          [ -d "$RUNNER_TEMP/Cria.xcarchive/dSYMs" ] && ditto -c -k --keepParent "$RUNNER_TEMP/Cria.xcarchive/dSYMs" out/Cria-Nightly-macOS-dSYMs.zip || true
-          ditto "stage/Cria (Nightly).app" "dmg/Cria (Nightly).app"
+          [ -d "$RUNNER_TEMP/Cria.xcarchive/dSYMs" ] && ditto -c -k --keepParent "$RUNNER_TEMP/Cria.xcarchive/dSYMs" "out/$MAC_FILE-dSYMs.zip" || true
+          ditto "stage/$MAC_NAME.app" "dmg/$MAC_NAME.app"
           ln -s /Applications dmg/Applications
-          hdiutil create -volname "Cria Nightly" -srcfolder dmg -ov -format UDZO out/Cria-Nightly-macOS.dmg
+          hdiutil create -volname "$MAC_NAME" -srcfolder dmg -ov -format UDZO "out/$MAC_FILE.dmg"
 
-      # Sparkle verifies every update against the public key in the app, so the zip is signed with the matching private
-      # key (the SPARKLE_PRIVATE_KEY secret). The signature line travels in out/ for the publish job's appcast and is not
-      # uploaded to the release.
+      # Sparkle verifies every update against the public key in the app. The signature line travels in out/ for the
+      # appcast. Run nothing else in this step, least of all a tool fetched on the spot: it holds the key every installed
+      # Mac app trusts.
       - name: Sign update (Sparkle)
+        if: needs.plan.outputs.mac == 'true'
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
@@ -329,16 +319,17 @@ jobs:
           TOOL="$(find "$HOME/Library/Developer/Xcode/DerivedData" -path '*artifacts/sparkle/Sparkle/bin/sign_update' -print -quit)"
           [ -n "$TOOL" ] || { echo "::error::sign_update not found in the resolved Sparkle package"; exit 1; }
           printf '%s' "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle.key"
-          "$TOOL" out/Cria-Nightly-macOS.zip --ed-key-file "$RUNNER_TEMP/sparkle.key" | tee out/sparkle-sig.txt
+          "$TOOL" "out/$MAC_FILE.zip" --ed-key-file "$RUNNER_TEMP/sparkle.key" | tee out/sparkle-sig.txt
           rm -f "$RUNNER_TEMP/sparkle.key"
 
       # A build that cannot start must never reach the release (a missing or unloadable framework aborts in dyld before
       # any window opens). Launches the packaged binary and fails if it is no longer running after 8 seconds, or on a
       # dyld error.
       - name: Launch check
+        if: needs.plan.outputs.mac == 'true'
         run: |
           set -u
-          BIN="stage/Cria (Nightly).app/Contents/MacOS/Cria"
+          BIN="stage/$MAC_NAME.app/Contents/MacOS/Cria"
           "$BIN" >launch.log 2>&1 &
           pid=$!
           sleep 8
@@ -360,51 +351,36 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mac-dist
+          name: dist
           path: out/*
           if-no-files-found: error
-          retention-days: 3
+          overwrite: true
+          retention-days: 14
 
-  # The one place the rolling `nightly` release, the Sparkle feed and the SideStore source are written, so the Mac and
-  # iOS builds can never race each other. A platform whose code did not change keeps its previous assets and entry.
-  publish:
+  # Updates the rolling `nightly` release, the Sparkle feed (nightly-appcast.xml) and the SideStore source
+  # (sidestore.json). An app whose code did not change keeps its previous files and entry.
+  publish-nightly:
     name: Publish nightly
-    needs: [changes, ios, mac]
-    # Each app must have built or had nothing to build. A job GitHub found no runner for ends as "cancelled", not
-    # "failure", so results are checked against what is allowed. If the tests had not passed, neither app was built.
-    if: >-
-      !cancelled()
-      && contains(fromJSON('["success", "skipped"]'), needs.ios.result)
-      && contains(fromJSON('["success", "skipped"]'), needs.mac.result)
-      && (needs.mac.result == 'success' || needs.ios.result == 'success')
+    needs: [plan, build]
+    if: needs.plan.outputs.kind == 'nightly'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
-    concurrency:
-      group: nightly-publish
-      cancel-in-progress: false
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      HAVE_MAC: ${{ needs.mac.result == 'success' }}
-      HAVE_IOS: ${{ needs.ios.result == 'success' }}
+      GH_TOKEN: ${{ github.token }}
+      HAVE_IOS: ${{ needs.plan.outputs.ios }}
+      HAVE_MAC: ${{ needs.plan.outputs.mac }}
       # The commit of dev that was built. GITHUB_SHA is main's when the schedule started this.
-      SHA: ${{ needs.changes.outputs.sha }}
+      SHA: ${{ needs.plan.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.changes.outputs.sha }}
-
+          ref: ${{ needs.plan.outputs.sha }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: env.HAVE_MAC == 'true'
         with:
-          name: mac-dist
-          path: dist/mac
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: env.HAVE_IOS == 'true'
-        with:
-          name: ios-dist
-          path: dist/ios
+          name: dist
+          path: dist
 
       # SUFeedURL in the Mac app is nightly-appcast.xml on gh-pages. sparkle:version is the build number the app was
       # built with (the run number), so it only ever grows.
@@ -412,7 +388,7 @@ jobs:
         if: env.HAVE_MAC == 'true'
         run: |
           set -euo pipefail
-          if [ ! -f dist/mac/sparkle-sig.txt ]; then
+          if [ ! -f dist/sparkle-sig.txt ]; then
             echo "::warning::no Sparkle signature, so the update feed is not written"
             exit 0
           fi
@@ -420,7 +396,7 @@ jobs:
           version="$(tr -d '[:space:]' < VERSION)-nightly.${{ github.run_number }}"
           # A name that is unique to this build: the file at a URL never changes, so a signature cannot meet other bytes.
           url="https://github.com/${{ github.repository }}/releases/download/nightly/Cria-Nightly-macOS-${{ github.run_number }}.zip"
-          sig="$(tr -d '\n' < dist/mac/sparkle-sig.txt)"
+          sig="$(tr -d '\n' < dist/sparkle-sig.txt)"
           cat > gh-pages-out/nightly-appcast.xml <<XML
           <?xml version="1.0" encoding="utf-8"?>
           <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -458,7 +434,7 @@ jobs:
             --arg notes "dev @ ${SHA::7}" \
             --arg repo "${{ github.repository }}" \
             --arg url "https://github.com/${{ github.repository }}/releases/download/nightly/Cria-iOS-Nightly-unsigned.ipa" \
-            --argjson size "$(stat -c %s dist/ios/Cria-iOS-Nightly-unsigned.ipa)" \
+            --argjson size "$(stat -c %s dist/Cria-iOS-Nightly-unsigned.ipa)" \
             --slurpfile old existing.json '
               ($old[0].apps // []) as $apps
               | {name: "Cria", identifier: "io.cria.source", news: [],
@@ -493,16 +469,16 @@ jobs:
             gh release create nightly --verify-tag --prerelease --title "$title" --notes "$notes"
           fi
           if [ "$HAVE_MAC" = true ]; then
-            gh release upload nightly dist/mac/Cria-Nightly-macOS.dmg dist/mac/Cria-Nightly-macOS.zip --clobber
+            gh release upload nightly dist/Cria-Nightly-macOS.dmg dist/Cria-Nightly-macOS.zip --clobber
             # The update zip under this build's own name, then the older ones go (the last two stay for clients mid-update).
-            cp dist/mac/Cria-Nightly-macOS.zip "dist/mac/Cria-Nightly-macOS-${{ github.run_number }}.zip"
-            gh release upload nightly "dist/mac/Cria-Nightly-macOS-${{ github.run_number }}.zip" --clobber
+            cp dist/Cria-Nightly-macOS.zip "dist/Cria-Nightly-macOS-${{ github.run_number }}.zip"
+            gh release upload nightly "dist/Cria-Nightly-macOS-${{ github.run_number }}.zip" --clobber
             gh release view nightly --json assets --jq '.assets[].name' | grep -E '^Cria-Nightly-macOS-[0-9]+\.zip$' \
               | sort -t- -k4 -n | head -n -2 | while read -r old; do gh release delete-asset nightly "$old" --yes; done || true
-            [ -f dist/mac/Cria-Nightly-macOS-dSYMs.zip ] && gh release upload nightly dist/mac/Cria-Nightly-macOS-dSYMs.zip --clobber || true
+            [ -f dist/Cria-Nightly-macOS-dSYMs.zip ] && gh release upload nightly dist/Cria-Nightly-macOS-dSYMs.zip --clobber || true
           fi
           if [ "$HAVE_IOS" = true ]; then
-            gh release upload nightly dist/ios/Cria-iOS-Nightly-unsigned.ipa --clobber
+            gh release upload nightly dist/Cria-iOS-Nightly-unsigned.ipa --clobber
           fi
 
       - name: Publish the feeds to gh-pages
@@ -513,7 +489,7 @@ jobs:
           publish_branch: gh-pages
           publish_dir: gh-pages-out
           keep_files: true
-          commit_message: 'nightly feeds: ${{ needs.changes.outputs.sha }}'
+          commit_message: 'nightly feeds: ${{ needs.plan.outputs.sha }}'
 
       # Last, so a publish that failed half way is built again. One tag per app: publishing only the Mac app must not mark
       # an iOS change as published.
@@ -522,3 +498,95 @@ jobs:
           set -euo pipefail
           if [ "$HAVE_MAC" = true ]; then git push -f origin "$SHA:refs/tags/nightly-mac"; fi
           if [ "$HAVE_IOS" = true ]; then git push -f origin "$SHA:refs/tags/nightly-ios"; fi
+
+  # Creates the GitHub Release, then (highest stable tag only) writes appcast.xml, the stable Mac app's Sparkle feed.
+  publish-release:
+    name: Publish release
+    needs: [plan, build]
+    if: needs.plan.outputs.kind == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # First, because a checkout empties the folder. The gh-pages step needs it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      # `latest`: this is the highest stable version, so it may write the feed. sparkle:version is the run number, so an
+      # older tag released again would look newest to Sparkle and downgrade everyone. Tags with a suffix never count.
+      - name: Determine tag
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          highest="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref' \
+            | sed 's#^refs/tags/##' | { grep -E '^v[0-9]+(\.[0-9]+)*$' || true; } | sort -V | tail -n 1)"
+          latest=false
+          if [ "$TAG" = "$highest" ]; then latest=true; fi
+          echo "Tag $TAG, highest stable $highest, latest=$latest"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ${{ steps.version.outputs.tag }}
+          draft: false
+          prerelease: ${{ contains(steps.version.outputs.tag, '-') }}
+          make_latest: ${{ steps.version.outputs.latest }}
+          generate_release_notes: true
+          files: |
+            dist/Cria-iOS-unsigned.ipa
+            dist/Cria-macOS.dmg
+            dist/Cria-macOS.zip
+            dist/Cria-macOS-dSYMs.zip
+
+      # appcast.xml: the stable app's Sparkle feed (SUFeedURL in project.yml's Release configuration).
+      # A prerelease, or an older tag released again, does not write it, so neither reaches installed apps.
+      - name: Write the update feed
+        if: ${{ steps.version.outputs.latest == 'true' }}
+        run: |
+          set -euo pipefail
+          mkdir -p feeds
+          tag="${{ steps.version.outputs.tag }}"
+          version="${tag#v}"
+          base="https://github.com/${{ github.repository }}/releases/download/${tag}"
+          notes="https://github.com/${{ github.repository }}/releases/tag/${tag}"
+          if [ -f dist/sparkle-sig.txt ]; then
+            sig="$(tr -d '\n' < dist/sparkle-sig.txt)"
+            cat > feeds/appcast.xml <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Cria</title>
+              <item>
+                <title>Cria ${version}</title>
+                <link>${notes}</link>
+                <pubDate>$(date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
+                <sparkle:version>${{ github.run_number }}</sparkle:version>
+                <sparkle:shortVersionString>${version}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+                <enclosure url="${base}/Cria-macOS.zip" ${sig} type="application/octet-stream"/>
+              </item>
+            </channel>
+          </rss>
+          XML
+            cat feeds/appcast.xml
+          fi
+
+      # keep_files: the nightly feed and the SideStore source on gh-pages stay as they are.
+      - name: Publish the feed to gh-pages
+        if: ${{ steps.version.outputs.latest == 'true' && hashFiles('feeds/*') != '' }}
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: feeds
+          keep_files: true

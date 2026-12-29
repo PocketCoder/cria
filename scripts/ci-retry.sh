@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Runs a workflow run's jobs again when GitHub had no runner for them ("The job was not acquired by Runner..."), and waits
-# for the result, up to 4 attempts in all. A run where something really failed is left alone.
+# for the result, up to 10 attempts in all. A run where something really failed is left alone.
 # Usage: ci-retry.sh <run id>   (needs gh with GH_TOKEN, and GITHUB_REPOSITORY)
 set -euo pipefail
 
 run="$1"
 repo="repos/$GITHUB_REPOSITORY"
-max=4
+max=10
 
 while true; do
   read -r status attempt event workflow number branch < <(gh api "$repo/actions/runs/$run" \

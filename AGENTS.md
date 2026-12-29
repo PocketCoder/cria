@@ -43,9 +43,9 @@ design decisions and device checks still to do are in [docs/DEVELOPMENT-NOTES.md
 
 `CriaKit/` is a Swift package with all logic (data, API, sync, parsers) and `swift test` coverage; `CriaApp/` is the
 SwiftUI app, generated with XcodeGen, with a small unit-test target of its own (`CriaAppTests/`). CI ([ci.yml](.github/workflows/ci.yml)) runs `swiftlint lint --strict`,
-`swift test`, the app tests and a Mac build on each push to `dev`; once a day it builds an unsigned `.ipa` (`io.cria.app.swift`) and the `publish`
+`swift test`, the app tests and a Mac build on each push to `dev`; once a day it builds an unsigned `.ipa` (`io.cria.app.swift`) and the `publish-nightly`
 job attaches it to the rolling `nightly` release (which also holds the Mac build) and writes the SideStore source
-(`sidestore.json`). Tagged releases attach the `.ipa` and the Mac app (release.yml `build-ios`, `build-mac`).
+(`sidestore.json`). Tagged releases attach the `.ipa` and the Mac app (the same `build` job).
 
 - **Migrations** live in `CriaKit/Sources/CriaKit/Resources/Migrations/`. Forward-only: never edit a shipped file, add a
   new one.
@@ -118,21 +118,23 @@ repo's history: CI (the `test` job in `ci.yml`) is the only compiler.
 - **Reading CI failures:** `get_job_logs` output is huge; save it to a file and grep for ` error: `. A Swift compiler
   crash (`IRGenRequest`, `report_fatal_error`) names the file in "While evaluating request"; rewrite the construct
   (a `Binding(get:set:)` in `MacSettingsView` did it once).
-- **CI layout:** [ci.yml](.github/workflows/ci.yml) does two things. GitHub often has no Mac free, so it uses few.
-  - **Tests:** a push to `dev` or a pull request runs one Mac job, `test` (SwiftLint, CriaKit tests, iOS app tests, Mac
-    build). The `changes` job (filters in `.github/path-filters.yml`) skips what the change cannot affect, comparing with
-    the last push whose run was green, so a green run means everything up to that commit is tested. `main` has no run.
-  - **Nightly:** at 00:00 UTC, or by hand (`gh workflow run ci.yml --ref dev -f nightly=true`) and never from anything else, `ready` checks that
-    `dev` has passed, `ios` and `mac` build the real thing (unsigned `.ipa`; signed, packaged, launch-checked
-    `Cria (Nightly)` DMG and zip, signed for Sparkle), and `publish` writes the rolling `nightly` release,
-    `nightly-appcast.xml` and `sidestore.json`. Each app is built only if it changed since the commit it was last
-    published from (the tags `nightly-ios` and `nightly-mac`, moved by `publish`; delete one to force that app's build).
-    It must stay in `ci.yml`: the build number is that workflow's run number, and a lower one would break updates.
+- **CI layout:** [ci.yml](.github/workflows/ci.yml) does tests, nightlies and releases. GitHub often has no Mac free, so
+  each run has at most one Mac job; keep it that way. `plan` (Linux) decides what to do and what changed.
+  - **Tests:** a push to `dev` or a pull request runs `test` (SwiftLint, CriaKit tests, iOS app tests, Mac build). It
+    skips what the change cannot affect, comparing with the last push whose run was green, so a green run means
+    everything up to that commit is tested. `main` has no run.
+  - **Nightly:** at 00:00 UTC, or by hand (`gh workflow run ci.yml --ref dev -f nightly=true`) and never from anything
+    else. `plan` checks that `dev` has passed, `build` makes the real thing (unsigned `.ipa`; signed, packaged,
+    launch-checked `Cria (Nightly)` DMG and zip, signed for Sparkle), and `publish-nightly` writes the rolling `nightly`
+    release, `nightly-appcast.xml` and `sidestore.json`. Each app is built only if it changed since the commit it was
+    last published from (the tags `nightly-ios` and `nightly-mac`; delete one to force that app's build).
+  - **Release:** a `v*` tag runs the same `build` job for the stable apps, then `publish-release`. To release a tag
+    again: `gh workflow run ci.yml --ref main -f tag=vX.Y.Z`.
+  - Build numbers are that workflow's run number, and a lower one would break updates, so never rename or split `ci.yml`.
   - `retry.yml` starts a run again when GitHub had no runner for a job. It and the schedule are read from `main`, so a
     change to them does nothing until `main` has it.
-  - Shared setup lives in `.github/actions/apple-setup`. Tag releases are `release.yml`, with `screenshots.yml` for
-    milestone tags; `pr-label.yml` is separate. Actions are pinned by commit SHA with the version in a comment, which
-    Dependabot updates.
+  - Shared setup lives in `.github/actions/apple-setup`. `screenshots.yml` (milestone tags, or by hand) and
+    `pr-label.yml` are separate. Actions are pinned by commit SHA with the version in a comment, which Dependabot updates.
 
 ## Sync rules
 
@@ -239,15 +241,15 @@ no personal info); otherwise they fall back to ad-hoc.
 
 1. On `dev`: `scripts/bump.sh <patch|minor|major|X.Y.Z>`. Commit and push.
 2. When CI is green, move `main` to it: `git push origin dev:main`.
-3. On that commit: `git tag vX.Y.Z && git push origin vX.Y.Z`. The `v*` tag triggers `.github/workflows/release.yml`, which
+3. On that commit: `git tag vX.Y.Z && git push origin vX.Y.Z`. The `v*` tag triggers `.github/workflows/ci.yml`, which
    checks `VERSION` against the tag, waits for CI to have passed for that commit, builds the unsigned iOS `.ipa` and the Mac app, creates the GitHub Release and,
    for the highest version without a `-` suffix, writes `appcast.xml` on gh-pages (releasing an older tag again leaves
    the feed alone, or Sparkle would downgrade everyone).
    **Push tags standalone** (`git push origin vX.Y.Z` only): GitHub can drop the tag event when branch and tag refs
    are pushed together.
 
-A milestone tag (`vX.N.0`, not a patch or a prerelease) also runs `.github/workflows/screenshots.yml`, as does a push to
-`dev` that changes the capture code. It attaches marketing screenshots of the iPhone and Mac apps to its own run, apart
+A milestone tag (`vX.N.0`, not a patch or a prerelease) also runs `.github/workflows/screenshots.yml`. Run it by hand
+after changing the capture code. It attaches marketing screenshots of the iPhone and Mac apps to its own run, apart
 from the release so it can never block one. `scripts/screenshots.sh <ios|mac>` lists the scenes. A Debug build started
 with `-MarketingCapture <scene>` (`CriaApp/Marketing/MarketingCapture.swift`) runs on `DemoServer` (`CriaKit/Demo/`),
 which answers the app's requests from invented data. The SideStore source (`ci.yml`) lists whatever is in

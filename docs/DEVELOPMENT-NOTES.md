@@ -10,7 +10,7 @@ on the code next. What is missing or planned is in [`ROADMAP.md`](../ROADMAP.md)
   to Section); dragging reorders within a section.
 - The Mac has no share extension because it has no App Group. Mac widgets (Today and the configurable List widget) are
   built but unverified on a real Mac: they reach the database through sandbox exceptions, not an app group.
-- The Mac stable channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`). Moving Tauri users across is
+- The Mac stable channel ships from `ci.yml` (self-signed, Sparkle `appcast.xml`). Moving Tauri users across is
   not planned (there are none).
 - Not built: Live Activities beyond the running timer, and Siri acting on on-screen items.
 - Overview/home page (last viewed projects): replaced by Today by design.
