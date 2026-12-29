@@ -53,7 +53,7 @@ struct SettingRow: View {
 }
 
 /// A row that opens another screen, with its current value on the right: a push on the iPhone, a sheet on the Mac.
-struct SettingsLink<Destination: View>: View {
+struct SettingsLinkRow<Destination: View>: View {
     let title: String
     let value: String
     let destination: () -> Destination

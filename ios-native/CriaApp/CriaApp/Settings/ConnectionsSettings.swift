@@ -8,10 +8,10 @@ struct ConnectionsSections: View {
 
     var body: some View {
         Section {
-            SettingsLink("API tokens") { ApiTokensView(services: services) }
-            SettingsLink("CalDAV") { CaldavTokensView(services: services, username: model.username) }
-            SettingsLink("AI assistants (MCP)") { McpConnectView(services: services) }
-            SettingsLink("Bots") { BotUsersView(services: services) }
+            SettingsLinkRow("API tokens") { ApiTokensView(services: services) }
+            SettingsLinkRow("CalDAV") { CaldavTokensView(services: services, username: model.username) }
+            SettingsLinkRow("AI assistants (MCP)") { McpConnectView(services: services) }
+            SettingsLinkRow("Bots") { BotUsersView(services: services) }
         } footer: {
             Text("Let other apps read and change your tasks.")
         }

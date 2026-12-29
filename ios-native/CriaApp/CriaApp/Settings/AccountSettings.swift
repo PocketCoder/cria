@@ -14,10 +14,10 @@ struct AccountSections: View {
 
     var body: some View {
         Section {
-            SettingsLink("Name", value: model.general.name.isEmpty ? model.username : model.general.name) {
+            SettingsLinkRow("Name", value: model.general.name.isEmpty ? model.username : model.general.name) {
                 NameSettingsView(model: model)
             }
-            SettingsLink("Picture", value: provider?.title ?? "") {
+            SettingsLinkRow("Picture", value: provider?.title ?? "") {
                 PictureSettingsView(services: services, model: model, provider: $provider)
             }
         }

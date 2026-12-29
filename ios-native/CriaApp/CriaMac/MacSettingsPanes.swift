@@ -99,7 +99,7 @@ struct MacTeamsSections: View {
     var body: some View {
         Section {
             ForEach(teams) { team in
-                SettingsLink(team.name) {
+                SettingsLinkRow(team.name) {
                     TeamDetailView(services: services, teamId: team.serverId, onChange: { Task { await load() } })
                 }
             }

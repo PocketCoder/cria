@@ -40,7 +40,7 @@ struct ListsProjectsSections: View {
             }
         }
         Section("Tasks") {
-            SettingsLink("Task layout") { TaskLayoutSettingsView(prefs: prefs) }
+            SettingsLinkRow("Task layout") { TaskLayoutSettingsView(prefs: prefs) }
             Toggle("Reset subtasks on repeat", isOn: $prefs.value.custom.resetSubtasksOnRepeat)
             #if os(iOS)
             // The Mac always uses the browser (`LinkOpener`).

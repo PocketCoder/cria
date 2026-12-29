@@ -40,7 +40,7 @@ struct NewTasksSections: View {
                 SettingRow("Extra shortcuts", help: Self.extraHelp)
             }
             .disabled(shortcutsOff)
-            SettingsLink("Quick add buttons", value: "\(prefs.value.custom.quickAddActions.count)") {
+            SettingsLinkRow("Quick add buttons", value: "\(prefs.value.custom.quickAddActions.count)") {
                 QuickAddSettingsView(prefs: prefs)
             }
         } header: {
@@ -148,7 +148,7 @@ private struct NewTaskDefaultsSections: View {
                     .fixedSize()
             }
             #else
-            SettingsLink("Reminders", value: DefaultReminders.summary(model)) { DefaultRemindersView(model: model) }
+            SettingsLinkRow("Reminders", value: DefaultReminders.summary(model)) { DefaultRemindersView(model: model) }
             #endif
         } footer: {
             Text("Given to every new task with a deadline. Any that would already have passed are left out.")

@@ -15,7 +15,7 @@ struct SyncDataSections: View {
     var body: some View {
         Section {
             LabeledContent("Server", value: sync.status.errors.isEmpty ? "Connected" : "Can\u{2019}t reach")
-            SettingsLink("Waiting to sync", value: "\(sync.waiting)") { OutboxView(services: services) }
+            SettingsLinkRow("Waiting to sync", value: "\(sync.waiting)") { OutboxView(services: services) }
             #if os(macOS)
             Button(sync.status.isSyncing ? "Syncing\u{2026}" : "Sync now") { Task { await services.coordinator.forceSync() } }
                 .disabled(sync.status.isSyncing)
@@ -36,8 +36,8 @@ struct SyncDataSections: View {
         }
         Section("Your data") {
             if !isLinkShare {
-                SettingsLink("Export") { ExportSettingsView(services: services) }
-                SettingsLink("Delete account") { DeleteAccountView(services: services) }
+                SettingsLinkRow("Export") { ExportSettingsView(services: services) }
+                SettingsLinkRow("Delete account") { DeleteAccountView(services: services) }
             }
             WipeDeviceButton(services: services, onSignOut: onSignOut)
         }

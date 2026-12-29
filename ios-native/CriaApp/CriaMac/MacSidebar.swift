@@ -355,7 +355,7 @@ private struct MacSidebarFooter: View {
                     Label("Synced just now", systemImage: "checkmark.icloud")
                 }
                 Spacer(minLength: 4)
-                SettingsLink { Image(systemName: "gearshape") }
+                SettingsLinkRow { Image(systemName: "gearshape") }
                     .buttonStyle(.borderless)
                     .macPointer()
                     .help("Settings")

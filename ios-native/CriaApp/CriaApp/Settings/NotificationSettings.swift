@@ -25,7 +25,7 @@ struct NotificationSections: View {
         if !isLinkShare {
             emailSection
             Section {
-                SettingsLink("Activity") { NotificationsView(services: services, onClose: onClose) }
+                SettingsLinkRow("Activity") { NotificationsView(services: services, onClose: onClose) }
             }
         }
     }

@@ -73,7 +73,7 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
   brings one up to 44pt. Text on a surface uses the `...Text` tokens; `ThemeTokensTests` holds the contrast minimums,
   Increase Contrast included.
 - **Settings:** a topic is a set of sections written once in `Settings/`, shown by the iPhone in a `SettingsScreen` and by
-  the Mac as a pane of `MacSettingsView`. Rows that open a screen use `SettingsLink` (a push on iOS, a sheet on the Mac).
+  the Mac as a pane of `MacSettingsView`. Rows that open a screen use `SettingsLinkRow` (a push on iOS, a sheet on the Mac).
   Build a `Binding(get:set:)` as a property, not inside `body`: inline ones have crashed the Mac compiler.
 - **Notification permission** is asked for only from a user's action, through `NotificationPermission`, never by a scheduler.
 - **Linux:** the app cannot be compiled on Linux. `CriaKit` can with a Swift toolchain if the Keychain (`Security`),

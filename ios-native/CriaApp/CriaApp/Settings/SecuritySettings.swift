@@ -13,12 +13,12 @@ struct SecuritySections: View {
 
     var body: some View {
         Section {
-            SettingsLink("Password") { ChangePasswordView(services: services, onSignOut: onSignOut) }
-            SettingsLink("Email address") { ChangeEmailView(services: services) }
-            SettingsLink("Two-factor authentication", value: twoFactorOn.map { $0 ? "On" : "Off" } ?? "") {
+            SettingsLinkRow("Password") { ChangePasswordView(services: services, onSignOut: onSignOut) }
+            SettingsLinkRow("Email address") { ChangeEmailView(services: services) }
+            SettingsLinkRow("Two-factor authentication", value: twoFactorOn.map { $0 ? "On" : "Off" } ?? "") {
                 TwoFactorView(services: services, isOn: $twoFactorOn, onSignOut: onSignOut)
             }
-            SettingsLink("Sessions") { SessionsView(services: services, onSignOut: onSignOut) }
+            SettingsLinkRow("Sessions") { SessionsView(services: services, onSignOut: onSignOut) }
         } footer: {
             Text("Sessions lists every device signed in to your account.")
         }

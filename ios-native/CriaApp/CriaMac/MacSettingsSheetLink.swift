@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A Settings row that opens a sub-screen in a sheet with Done, in place of pushing it (`SettingsLink` uses it on the
+/// A Settings row that opens a sub-screen in a sheet with Done, in place of pushing it (`SettingsLinkRow` uses it on the
 /// Mac). The window's sidebar is its navigation: a push beside it would bring a second way back.
 struct MacSettingsSheetLink<Label: View, Destination: View>: View {
     let destination: () -> Destination

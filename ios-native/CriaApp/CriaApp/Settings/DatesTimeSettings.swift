@@ -14,7 +14,7 @@ struct DatesTimeSections: View {
 
     var body: some View {
         Section("Format") {
-            SettingsLink("Timezone", value: model.general.timezone.replacingOccurrences(of: "_", with: " ")) {
+            SettingsLinkRow("Timezone", value: model.general.timezone.replacingOccurrences(of: "_", with: " ")) {
                 TimezonePickerView(model: model)
             }
             .disabled(!canSave)
