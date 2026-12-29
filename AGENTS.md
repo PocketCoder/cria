@@ -28,7 +28,8 @@ before declaring a change done where you can; macOS CI is the gate for the app t
 ## Current state
 
 The version is in [`VERSION`](VERSION), the only version source: CI reads it for the nightly and release builds.
-Bump it only with `scripts/bump.sh`. What is left on the native apps is in [REMAINING.md](REMAINING.md).
+Bump it only with `scripts/bump.sh`. What is missing or planned is in [ROADMAP.md](ROADMAP.md);
+design decisions and device checks still to do are in [docs/DEVELOPMENT-NOTES.md](docs/DEVELOPMENT-NOTES.md).
 
 **Known gaps / deferred:**
 - **Live sync (WebSockets)** not built; sync is a periodic poll. Vikunja's socket
@@ -78,7 +79,7 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
 
 ## Native macOS app (`ios-native/CriaApp/CriaMac/`)
 
-The desktop app (what is left: [REMAINING.md](REMAINING.md)). Same XcodeGen
+The desktop app (what is left: [ROADMAP.md](ROADMAP.md)). Same XcodeGen
 project and `CriaKit` as iOS; the `CriaMac` target compiles `CriaMac/` plus the iOS app's `CriaApp/` sources (see the
 `excludes` in `project.yml`). Minimum macOS 15. Not sandboxed; no app group, so the database is in
 `Application Support/<bundle id>/Native/`. Nothing here compiles on Linux and nobody has run it on a Mac in this
@@ -212,7 +213,7 @@ the merge commit **on `main`**. CI-only fixes made on `main` must be merged back
 
 A setting isn't done until something reads it. A persisted toggle with no consumer looks like it works but does
 nothing: that's a bug, not a half-feature. If wiring is out of scope, list the control as a known gap in
-REMAINING.md.
+ROADMAP.md.
 
 ### Keychain prompts after updates (signing identity)
 

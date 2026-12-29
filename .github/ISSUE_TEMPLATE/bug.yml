@@ -1,0 +1,52 @@
+name: Bug report
+description: Something is broken or behaves oddly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please remove server addresses, tokens, and private tasks from anything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected instead, and the exact error text if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1. Open a project
+        2. ...
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where?
+      options: [iPhone, iPad, Mac, More than one]
+    validations:
+      required: true
+  - type: input
+    id: cria
+    attributes:
+      label: Cria version
+      placeholder: 0.17.0, or the nightly number
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: iOS or macOS version
+    validations:
+      required: true
+  - type: input
+    id: vikunja
+    attributes:
+      label: Vikunja version
+      description: Shown in Vikunja's web app. Write "not sure" if you can't find it.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else

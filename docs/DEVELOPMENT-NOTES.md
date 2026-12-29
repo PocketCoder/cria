@@ -1,34 +1,19 @@
-# Remaining work
+# Development notes
 
-The native iOS and Mac apps are at parity with the archived Tauri app (`archive/tauri` branch) except for what is listed here. CI compiles every change; nightlies are tried by hand on an iPhone and a Mac, with no full parity audit yet.
+Design decisions, how features were built, and what is still to be checked on a real device. Written for whoever works
+on the code next. What is missing or planned is in [`ROADMAP.md`](../ROADMAP.md).
 
-## Deferred by the user
+## Platform notes
 
-- Translation / i18n (both apps are English only; no server language setting row).
-
-## Vikunja features not in the native apps
-
-- OpenID Connect / SSO sign-in (blocks SSO-only servers), registration and password reset.
-- Import / migration UI (Todoist, Trello, MS To-Do, TickTick, WeKan, Planka, Vikunja export, CSV with column mapping, import progress).
-- Project and user webhooks.
-- Emoji autocomplete, image alt text.
-- Atom feed for notifications, admin panel.
-- Pending email change: resend or cancel.
-- Clear stored notifications: Vikunja has no endpoint (only mark read).
-- Live sync: the upstream WebSocket only pushes notifications and timers.
+- CI compiles every change; nightlies are tried by hand on an iPhone and a Mac.
+- iOS shows list sections without folding or per-section New Task rows. A task changes section through its menu (Move
+  to Section); dragging reorders within a section.
+- The Mac has no share extension because it has no App Group. Mac widgets (Today and the configurable List widget) are
+  built but unverified on a real Mac: they reach the database through sandbox exceptions, not an app group.
+- The Mac stable channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`). Moving Tauri users across is
+  not planned (there are none).
+- Not built: Live Activities beyond the running timer, and Siri acting on on-screen items.
 - Overview/home page (last viewed projects): replaced by Today by design.
-
-## Todoist-style features not built
-
-- Calendar layout / time blocking, with device calendar events (EventKit).
-- Completed-tasks history (logbook) and productivity stats/streaks.
-- List sections: a task changes section through its menu (Move to Section); dragging one row into another section is
-  not built (drag reorders within a section). iOS shows the sections without folding or per-section New Task rows.
-- Share extension on the Mac (no App Group there). Mac widgets (Today and the configurable List widget) are built but
-  unverified on a real Mac: they reach the database through sandbox exceptions, not an app group.
-- Mac Services menu ("Add to Cria"), Focus filters, Apple Watch app, task templates, tasks from PDFs or pasted text.
-- Live Activities beyond the running timer.
-- Siri acting on on-screen items.
 
 ## Design system v2 (December 2026)
 
@@ -79,16 +64,11 @@ Liquid Glass review (December 2026), not yet seen on a device or a Mac: glass to
 the running timer in the tab bar's accessory (iOS 26.1, a card before); bulk actions in the system bottom toolbar on
 iOS; the iPad sidebar for tabs. Check first: the formatting bar's legibility over a form, and where the Undo toast sits.
 
-## Release / platform
-
-- Mac stable release: the channel ships from `release.yml` (self-signed, Sparkle `appcast.xml`). Still open: notarisation and a parity audit on a real Mac. Moving Tauri users across is not planned (there are none).
-
 ## Known limitations of what was built
 
 - Mac quiet redesign (2026-11-20): project icons sync through `frontend_settings.cria` and show on the Mac and in iOS
   Browse only. Upcoming has no month groups (it is week-scoped). No font
   picker: the Mac UI sets SF sizes in place and only Onest Bold is bundled.
-- Quick add's expanded syntax cannot read "every weekday" or "every mon, fri": Vikunja stores no set of weekdays.
 - Mac palette is not on the shared `PaletteModel` (grouping logic duplicated).
 
 ## Done in the native-parity work

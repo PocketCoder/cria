@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Roadmap
+    url: https://github.com/PocketCoder/cria/blob/main/ROADMAP.md
+    about: What is missing, planned, or can't be done yet.

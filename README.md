@@ -1,6 +1,26 @@
-# Cria
+<p align="center">
+<img src="https://raw.githubusercontent.com/PocketCoder/cria/main/ios-native/CriaApp/CriaApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png" alt="Cria app icon, a smiling llama" width="112">
+</p>
 
-Native iOS and macOS clients for [Vikunja](https://vikunja.io): an offline-first task manager written in Swift and SwiftUI.
+<h1 align="center">Cria</h1>
+
+<p align="center">
+A native, offline-first iPhone and Mac app for <a href="https://vikunja.io">Vikunja</a>, the self-hosted task manager.
+</p>
+
+<p align="center">
+<a href="https://github.com/PocketCoder/cria/releases/latest"><img src="https://img.shields.io/github/v/release/PocketCoder/cria" alt="Latest release"></a>
+<a href="https://github.com/PocketCoder/cria/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PocketCoder/cria/ci.yml?branch=main&label=CI" alt="CI status"></a>
+<a href="https://github.com/PocketCoder/cria/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0-blue" alt="Licence: AGPL-3.0"></a>
+</p>
+
+<p align="center">
+<a href="https://github.com/PocketCoder/cria/releases/latest/download/Cria-macOS.dmg"><b>Download for Mac</b></a> ·
+<a href="#iphone"><b>Install on iPhone</b></a> ·
+<a href="#good-to-know"><b>Good to know</b></a>
+</p>
+
+Cria is an independent project, not made by the Vikunja team. Much of it is written with AI tools.
 
 ## Screenshots
 
@@ -26,10 +46,41 @@ More in [`screenshots/`](https://github.com/PocketCoder/cria/tree/main/screensho
 - **Vikunja features**: saved filters, project sharing and teams, @mentions, the notification inbox, Kanban, table and Gantt views, attachments and comments.
 - **On-device AI** (where Apple Intelligence is available): Ramble, subtask suggestions and comment summaries. Nothing leaves the device.
 
+## Good to know
+
+- **Your server needs HTTPS.** Cria won't send your sign-in details over plain `http://`, even on a home network. The
+  only exception is a server on the same device.
+- **No SSO (OpenID Connect) yet.** Sign in with a username and password (two-factor codes work) or an API token.
+- **Not on the App Store.** The iPhone app is sideloaded, and the Mac app isn't notarised.
+- **Needs iOS 17 or macOS 15**, or later. English only.
+- **It's still 0.x**, so expect some rough edges. What's missing is in the [roadmap](ROADMAP.md).
+
 ## Install
 
-- **macOS:** download `Cria-Nightly-macOS.dmg` from the rolling [`nightly` release](https://github.com/PocketCoder/cria/releases/tag/nightly). It isn't notarised, so macOS blocks the first launch: try to open it once, then go to **System Settings > Privacy & Security**, scroll to **Security** and click **Open Anyway** (the button is there for about an hour after the attempt). Needs macOS 15 or later. It updates itself through Sparkle.
-- **iOS:** sideload with SideStore. Add `https://pocketcoder.github.io/cria/sidestore.json` as a source to install and get updates. Each release also attaches its unsigned `.ipa`.
+### Mac
+
+1. Download [`Cria-macOS.dmg`](https://github.com/PocketCoder/cria/releases/latest/download/Cria-macOS.dmg) and drag Cria into Applications.
+2. Open it. macOS blocks the first launch, because the app isn't notarised.
+3. Go to **System Settings > Privacy & Security**, scroll to **Security**, and click **Open Anyway**. The button is there
+   for about an hour after you try to open the app.
+
+Cria then updates itself through Sparkle.
+
+### iPhone
+
+Add this source in [SideStore](https://sidestore.io), then install Cria from it:
+
+```
+https://pocketcoder.github.io/cria/sidestore.json
+```
+
+The source follows the nightly builds. To stay on a stable version, sideload `Cria-iOS-unsigned.ipa` from the
+[latest release](https://github.com/PocketCoder/cria/releases/latest) instead.
+
+### Nightly builds
+
+The [`nightly` release](https://github.com/PocketCoder/cria/releases/tag/nightly) has the newest build of both apps. The Mac one installs separately, as
+"Cria (Nightly)". Expect bugs.
 
 ## Building
 
@@ -44,7 +95,12 @@ open CriaApp.xcodeproj   # pick the CriaApp (iOS) or CriaMac scheme and Run
 cd ios-native/CriaKit && swift test
 ```
 
-More in [`ios-native/README.md`](ios-native/README.md). What is left to do is in [`REMAINING.md`](REMAINING.md).
+More in [`ios-native/README.md`](ios-native/README.md).
+
+## Contributing
+
+Bug reports and ideas are welcome: [open an issue](https://github.com/PocketCoder/cria/issues/new/choose). To change the code, read
+[`CONTRIBUTING.md`](CONTRIBUTING.md) first.
 
 ## Versioning
 

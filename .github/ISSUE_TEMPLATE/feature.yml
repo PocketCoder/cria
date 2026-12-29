@@ -1,0 +1,23 @@
+name: Feature request
+description: Something you'd like Cria to do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: The [roadmap](https://github.com/PocketCoder/cria/blob/main/ROADMAP.md) lists what is already planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would you like it to work?
+  - type: checkboxes
+    id: web
+    attributes:
+      label: Vikunja
+      options:
+        - label: Vikunja's web app already does this

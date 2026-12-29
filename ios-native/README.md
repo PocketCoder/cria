@@ -3,14 +3,15 @@
 - `CriaKit/`: Swift package with all logic (data, API, sync). Unit tests with `swift test`.
 - `CriaApp/`: SwiftUI app target. Generated with XcodeGen from `project.yml`:
   `brew install xcodegen && cd CriaApp && xcodegen generate`.
-- [`../REMAINING.md`](../REMAINING.md): what is left to do on the native apps.
+- [`../ROADMAP.md`](../ROADMAP.md): what is missing or planned.
+- [`../docs/DEVELOPMENT-NOTES.md`](../docs/DEVELOPMENT-NOTES.md): design decisions and device checks still to do.
 
 Fixed decisions (S-00): iOS 17 minimum, bundle ID `io.cria.app.swift`,
 SQLite database in the App Group container `group.io.cria.app`.
 
 ## macOS app
 
-`CriaMac` is a native SwiftUI Mac app in the same XcodeGen project, sharing `CriaKit` (macOS 15 minimum). Nightlies ship from CI; what is left is in [`REMAINING.md`](../REMAINING.md). To build and run it locally:
+`CriaMac` is a native SwiftUI Mac app in the same XcodeGen project, sharing `CriaKit` (macOS 15 minimum). Nightlies ship from CI; what is left is in [`ROADMAP.md`](../ROADMAP.md). To build and run it locally:
 
 ```sh
 cd CriaApp && xcodegen generate
