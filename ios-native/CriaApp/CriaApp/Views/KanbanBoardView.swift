@@ -231,7 +231,6 @@ extension KanbanBoardView {
         .scrollPosition(id: $shownColumn, anchor: .leading)
         #else
         .onScrollPhaseChange { _, phase in boardScroll.phaseChanged(to: phase, dragging: draggedId != nil) }
-        .onDisappear { boardScroll.stop() }
         #endif
         // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
         .scrollIndicators(Theme.horizontalScrollIndicators)

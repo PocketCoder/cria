@@ -29,6 +29,8 @@ struct MacPointerPause: ViewModifier {
     let scroll: MacBoardScroll
 
     func body(content: Content) -> some View {
-        content.allowsHitTesting(!scroll.isMoving)
+        content
+            .allowsHitTesting(!scroll.isMoving)
+            .onDisappear { scroll.stop() }
     }
 }
