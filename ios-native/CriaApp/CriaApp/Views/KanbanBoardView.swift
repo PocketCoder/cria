@@ -22,6 +22,7 @@ struct KanbanBoardView: View {
     /// The column in view, which the tabs above the board follow and set.
     @State private var shownColumn: String?
     #else
+    @State private var boardScroll = MacBoardScroll()
     /// Comment counts by task server id, read once from the server when the board opens (the cards' comment signal).
     @State private var commentCounts: [Int: Int] = [:]
     #endif
@@ -219,6 +220,8 @@ extension KanbanBoardView {
             }
             #if os(iOS)
             .scrollTargetLayout()
+            #else
+            .modifier(MacPointerPause(scroll: boardScroll))
             #endif
         }
         .contentMargins(.horizontal, 16, for: .scrollContent)
@@ -226,6 +229,9 @@ extension KanbanBoardView {
         // Swipes page a column at a time. The Mac scrolls freely.
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $shownColumn, anchor: .leading)
+        #else
+        .onScrollPhaseChange { _, phase in boardScroll.phaseChanged(to: phase, dragging: draggedId != nil) }
+        .onDisappear { boardScroll.stop() }
         #endif
         // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
         .scrollIndicators(Theme.horizontalScrollIndicators)
