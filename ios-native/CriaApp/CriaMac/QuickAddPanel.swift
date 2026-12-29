@@ -2,8 +2,9 @@ import AppKit
 import CriaKit
 import SwiftUI
 
-/// Quick add as a floating panel, as Spotlight is: 640pt wide, centred 190pt from the top of the screen, above every
-/// app. ⌘N and the global hotkey open it through `MacActions.addRequest`, and each list's New Task row opens it
+/// Quick add as a panel of its own, laid out as Spotlight is: 640pt wide, centred 190pt from the top of the screen. It
+/// opens in front, moves when its background is dragged, and goes behind whatever window is clicked next.
+/// ⌘N and the global hotkey open it through `MacActions.addRequest`, and each list's New Task row opens it
 /// directly with its day or project: one quick add everywhere. It hosts the shared `QuickAddSheet` in its Mac layout.
 /// Esc or adding the task closes it; asking for it while it is open brings it forward with its draft.
 @MainActor
@@ -52,7 +53,14 @@ final class QuickAddPanel {
             .frame(width: Self.width)
             .fixedSize(horizontal: false, vertical: true)
             // Opaque: a material let the desktop and the window's edge show through as a streak across the panel.
-            .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            // It moves the panel: `isMovableByWindowBackground` does not reliably reach through a hosting view. Behind the
+            // content, so dragging in a text field still selects text.
+            .background {
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                    .fill(Color(nsColor: .windowBackgroundColor))
+                    .gesture(WindowDragGesture())
+                    .allowsWindowActivationEvents(true)
+            }
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                     .strokeBorder(Color(.border), lineWidth: 0.5)
@@ -86,9 +94,10 @@ final class QuickAddPanel {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.level = .floating
+        // Not floating: that kept it over every other window while the user was working elsewhere. ⌘N or the global
+        // shortcut brings it back with its draft.
+        panel.level = .normal
         panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         return panel

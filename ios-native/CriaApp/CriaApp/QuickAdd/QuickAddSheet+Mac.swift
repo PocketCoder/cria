@@ -90,6 +90,8 @@ extension QuickAddSheet {
         return Text("Type \(label), \(project), \(bang) or a day like \(day).")
             .font(.system(size: 12))
             .foregroundStyle(MacTheme.label2)
+            // Lets a drag through to the panel's background, which moves it.
+            .allowsHitTesting(false)
     }
 
     private static func hintToken(_ token: String) -> Text {
