@@ -122,7 +122,7 @@ repo's history: CI (the `test` job in `ci.yml`) is the only compiler.
   - **Tests:** a push to `dev` or a pull request runs one Mac job, `test` (SwiftLint, CriaKit tests, iOS app tests, Mac
     build). The `changes` job (filters in `.github/path-filters.yml`) skips what the change cannot affect, comparing with
     the last push whose run was green, so a green run means everything up to that commit is tested. `main` has no run.
-  - **Nightly:** at 03:17 UTC, or by hand (`gh workflow run ci.yml --ref dev -f nightly=true`), `ready` checks that
+  - **Nightly:** at 00:00 UTC, or by hand (`gh workflow run ci.yml --ref dev -f nightly=true`), `ready` checks that
     `dev` has passed, `ios` and `mac` build the real thing (unsigned `.ipa`; signed, packaged, launch-checked
     `Cria (Nightly)` DMG and zip, signed for Sparkle), and `publish` writes the rolling `nightly` release,
     `nightly-appcast.xml` and `sidestore.json`. Each app is built only if it changed since the commit it was last
