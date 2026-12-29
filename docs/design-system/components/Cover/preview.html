@@ -1,0 +1,53 @@
+<!-- @dsCard height=288 -->
+<meta charset="utf-8"><link rel="stylesheet" href="../../tokens.css"><link rel="stylesheet" href="../bundle.css">
+<div class="cover">
+  <svg class="art" viewBox="0 0 960 288" width="960" height="288" aria-hidden="true">
+    <!-- blocks: llama-600 240x208 slab (radius-2xl), color-foreground 184x112 (radius-2xl), llama-400 96x128 (radius-2xl), marigold-500 disc r24 (radius-full)
+         arrangement: one tall purple slab bleeding off the top with satellites stepping right and off the bottom/right edges, all right of x=480
+         pattern: discs, from "full rounding for chips, pills, checkboxes, dots and the FAB" and round checkboxes as the signature control; 20 rings, 4 checked
+         scales: pitch space-8 (32px), ring r9 with 2px stroke, gaps space-4 (16px), corners radius-2xl (16px) -->
+    <rect x="520" y="-16" width="240" height="224" class="llama6 r2xl"/>
+    <rect x="776" y="48" width="200" height="112" class="ink r2xl"/>
+    <rect x="776" y="176" width="96" height="128" class="llama4 r2xl"/>
+    <circle cx="920" cy="232" r="24" class="marigold"/>
+    <circle cx="552" cy="40" r="9" class="dot"/>
+    <circle cx="584" cy="40" r="9" class="dot"/>
+    <circle cx="616" cy="40" r="9" class="dot"/>
+    <circle cx="648" cy="40" r="9" class="dot"/>
+    <circle cx="680" cy="40" r="9" class="dot-on"/>
+    <circle cx="552" cy="72" r="9" class="dot"/>
+    <circle cx="584" cy="72" r="9" class="dot-on"/>
+    <circle cx="616" cy="72" r="9" class="dot"/>
+    <circle cx="648" cy="72" r="9" class="dot"/>
+    <circle cx="680" cy="72" r="9" class="dot"/>
+    <circle cx="552" cy="104" r="9" class="dot"/>
+    <circle cx="584" cy="104" r="9" class="dot"/>
+    <circle cx="616" cy="104" r="9" class="dot"/>
+    <circle cx="648" cy="104" r="9" class="dot-on"/>
+    <circle cx="680" cy="104" r="9" class="dot"/>
+    <circle cx="552" cy="136" r="9" class="dot-on"/>
+    <circle cx="584" cy="136" r="9" class="dot"/>
+    <circle cx="616" cy="136" r="9" class="dot"/>
+    <circle cx="648" cy="136" r="9" class="dot"/>
+    <circle cx="680" cy="136" r="9" class="dot"/>
+  </svg>
+  <div class="name">
+    <h1>Cria Design<br>System</h1>
+    <p>Quiet productivity with a little warmth from the llama.</p>
+  </div>
+</div>
+<style>
+  html, body { margin: 0; background: var(--color-background); }
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; background: var(--color-background); }
+  .art { position: absolute; inset: 0; }
+  .llama6 { fill: var(--llama-600); }
+  .llama4 { fill: var(--llama-400); }
+  .ink { fill: var(--color-foreground); }
+  .marigold { fill: var(--marigold-500); }
+  .r2xl { rx: var(--radius-2xl); }
+  .dot { fill: none; stroke: var(--fleece-0); stroke-width: 2px; }
+  .dot-on { fill: var(--fleece-0); stroke: var(--fleece-0); stroke-width: 2px; }
+  .name { position: absolute; left: 40px; bottom: 32px; max-width: 440px; }
+  .name h1 { margin: 0; font-family: var(--font-sans); font-weight: 700; font-size: 64px; line-height: .95; letter-spacing: -0.03em; color: var(--color-foreground); }
+  .name p { margin: 16px 0 0; font-family: var(--font-sans); font-size: 14px; color: var(--color-muted-foreground); }
+</style>

@@ -1,0 +1,30 @@
+<!-- @dsCard group="Tasks" height=300 subtitle="Due, priority, labels, subtasks, progress, done" -->
+<meta charset="utf-8"><link rel="stylesheet" href="../../tokens.css"><link rel="stylesheet" href="../bundle.css">
+<div id="root" style="padding:16px 20px"></div>
+<script>
+(function () {
+  // The bundle stays at project/_ds_bundle.js; load it (and React, Lucide) if the frame has not.
+  function load(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  var steps = Promise.resolve();
+  if (!window.React) steps = steps.then(function () { return load('https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js'); });
+  if (!window.ReactDOM) steps = steps.then(function () { return load('https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js'); });
+  if (!window.lucide) steps = steps.then(function () { return load('../lib/lucide.min.js'); });
+  if (!window.CriaDesignSystem_9331bd) steps = steps.then(function () { return load('../../_ds_bundle.js'); });
+  steps.then(function () {
+    var h = React.createElement, F = React.Fragment, useState = React.useState;
+    var DS = window.CriaDesignSystem_9331bd;
+    var lab = function (t) { return h('p', { style: { fontSize: 10, fontWeight: 600, letterSpacing: '.025em', textTransform: 'uppercase', color: 'var(--color-muted-foreground)', margin: '0 0 8px' } }, t); };
+    var row = function (style) { return Object.assign({ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }, style || {}); };
+
+    function Demo() { var d = useState({}), o = useState(true); var T = DS.TaskRow;
+      var t = function (k) { return { done: !!d[0][k], onToggle: function () { var n = Object.assign({}, d[0]); n[k] = !n[k]; d[1](n); } }; };
+      return h('ul', { style: { margin: 0, padding: 0, background: 'var(--color-background)', border: '1px solid var(--color-border)', borderRadius: 12, overflow: 'hidden' } },
+        h(T, Object.assign({ title: 'Pay rent', due: '1 Apr', priority: 4, labels: [{ title: 'home', color: '#8b5cf6' }] }, t('a'))),
+        h(T, Object.assign({ title: 'Weekly groceries', due: 'Today, 17:30', labels: [{ title: 'errand', color: '#22c55e' }, { title: 'shared' }], repeating: true, selected: true, hasChildren: true, expanded: o[0], onToggleExpand: o[1], childCount: 2 }, t('b'))),
+        o[0] ? h(F, null, h(T, Object.assign({ title: 'Pick up oat milk', depth: 1 }, t('c'))), h(T, Object.assign({ title: 'Sourdough from the market', depth: 1 }, t('e')))) : null,
+        h(T, Object.assign({ title: 'Draft Q2 newsletter', percentDone: 40, hasAttachments: true, color: '#3b82f6' }, t('d'))),
+        h(T, { title: 'Book dentist', done: true, style: { borderBottom: 0 } })); }
+    ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+  });
+})();
+</script>

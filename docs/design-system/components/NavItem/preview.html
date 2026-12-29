@@ -1,0 +1,26 @@
+<!-- @dsCard group="Navigation" height=230 subtitle="Sidebar rows with icons, dots and counts" -->
+<meta charset="utf-8"><link rel="stylesheet" href="../../tokens.css"><link rel="stylesheet" href="../bundle.css">
+<div id="root" style="padding:16px 20px"></div>
+<script>
+(function () {
+  // The bundle stays at project/_ds_bundle.js; load it (and React, Lucide) if the frame has not.
+  function load(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  var steps = Promise.resolve();
+  if (!window.React) steps = steps.then(function () { return load('https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js'); });
+  if (!window.ReactDOM) steps = steps.then(function () { return load('https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js'); });
+  if (!window.lucide) steps = steps.then(function () { return load('../lib/lucide.min.js'); });
+  if (!window.CriaDesignSystem_9331bd) steps = steps.then(function () { return load('../../_ds_bundle.js'); });
+  steps.then(function () {
+    var h = React.createElement, F = React.Fragment, useState = React.useState;
+    var DS = window.CriaDesignSystem_9331bd;
+    var lab = function (t) { return h('p', { style: { fontSize: 10, fontWeight: 600, letterSpacing: '.025em', textTransform: 'uppercase', color: 'var(--color-muted-foreground)', margin: '0 0 8px' } }, t); };
+    var row = function (style) { return Object.assign({ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }, style || {}); };
+
+    function Demo() { var N = DS.NavItem;
+      return h('div', { style: { width: 210, background: 'var(--glass-nav-native)', borderRadius: 10, padding: '0 8px 8px', border: '1px solid var(--color-border)' } },
+        h(DS.SectionHeader, null, 'Smart Views'), h(N, { icon: 'calendar', label: 'Today', selected: true }), h(N, { icon: 'calendar-days', label: 'Upcoming' }), h(N, { icon: 'inbox', label: 'Inbox' }),
+        h(DS.SectionHeader, null, 'Projects'), h(N, { color: '#8b5cf6', label: 'Personal', count: 12 }), h(N, { color: '#3b82f6', label: 'Work', count: 7 })); }
+    ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+  });
+})();
+</script>

@@ -1,0 +1,137 @@
+/* ── Cria colour system ───────────────────────────────────────────
+   Primary: "Llama" purple, sampled from the app icon (#643B9F).
+   Neutrals: warm "Fleece" paper greys (hue ~90) tinted toward purple for ink.
+   Supporting: Heather, Plum, Sky, Meadow, Marigold, Coral — used for
+   priorities, project colours, feedback and illustration accents. */
+:root{
+  /* Llama purple scale */
+  --llama-50:oklch(97.6% 0.014 300);
+  --llama-100:oklch(94.6% 0.03 300);
+  --llama-200:oklch(88.5% 0.06 300);
+  --llama-300:oklch(79% 0.1 300);
+  --llama-400:oklch(67% 0.14 300);
+  --llama-500:oklch(55% 0.16 300);
+  --llama-600:#643B9F; /* icon purple — brand anchor */
+  --llama-700:oklch(38.5% 0.13 300);
+  --llama-800:oklch(31% 0.1 300);
+  --llama-900:oklch(23% 0.07 300);
+  --llama-950:oklch(17% 0.045 300);
+
+  /* Fleece — warm paper neutrals (light end) + violet-tinted ink (dark end) */
+  --fleece-0:oklch(100% 0 0);
+  --fleece-50:oklch(99.3% 0.004 95);
+  --fleece-100:oklch(97% 0.005 95);
+  --fleece-200:oklch(93% 0.004 95);
+  --fleece-300:oklch(87% 0.006 95);
+  --fleece-400:oklch(70% 0.012 285);
+  --fleece-500:oklch(50% 0.015 285);
+  --fleece-600:oklch(40% 0.015 285);
+  --fleece-700:oklch(28% 0.012 285);
+  --fleece-800:oklch(23% 0.012 285);
+  --fleece-850:oklch(19% 0.012 285);
+  --fleece-900:oklch(15% 0.012 285);
+  --ink:oklch(24% 0.015 285);
+
+  /* Supporting accents */
+  --heather-100:oklch(95% 0.03 320);
+  --heather-400:oklch(72% 0.11 320);
+  --heather-600:oklch(55% 0.15 320);
+  --plum-100:oklch(95% 0.03 345);
+  --plum-500:oklch(58% 0.19 345);
+  --plum-700:oklch(44% 0.16 345);
+  --sky-100:oklch(95% 0.03 240);
+  --sky-500:oklch(62% 0.12 240);
+  --sky-700:oklch(47% 0.12 240);
+  --meadow-100:oklch(95% 0.04 150);
+  --meadow-500:oklch(62% 0.16 150);
+  --meadow-700:oklch(46% 0.13 150);
+  --marigold-100:oklch(96% 0.05 80);
+  --marigold-500:oklch(75% 0.16 80);
+  --marigold-700:oklch(55% 0.13 70);
+  --coral-100:oklch(95% 0.03 27);
+  --coral-500:oklch(58% 0.22 27);
+  --coral-700:oklch(47% 0.18 27);
+
+  /* Legacy app accent (current src/styles/globals.css) — bluer violet */
+  --cria-violet-legacy:oklch(55% 0.18 285);
+
+  /* Priority heat ramp (priority-select.tsx, Vikunja 0–5) */
+  --priority-0:var(--color-muted-foreground);
+  --priority-1:oklch(62% 0.12 240);
+  --priority-2:oklch(68% 0.14 150);
+  --priority-3:oklch(76% 0.15 75);
+  --priority-4:oklch(68% 0.19 45);
+  --priority-5:oklch(58% 0.22 27);
+
+  /* Project / label swatches (ProjectSidebar PROJECT_COLORS) */
+  --project-red:#ef4444;--project-orange:#f97316;--project-yellow:#eab308;--project-green:#22c55e;--project-cyan:#06b6d4;
+  --project-blue:#3b82f6;--project-violet:#8b5cf6;--project-pink:#ec4899;--project-stone:#78716c;--project-black:#000000;
+
+  /* ── Semantic (light) — names mirror the app's Tailwind @theme ── */
+  --color-background:var(--fleece-50);
+  --color-foreground:var(--ink);
+  --color-muted:var(--fleece-100);
+  --color-muted-foreground:var(--fleece-500);
+  --color-card:var(--fleece-0);
+  --color-card-foreground:var(--ink);
+  --color-border:var(--fleece-200);
+  --color-input:var(--fleece-100);
+  --color-ring:var(--llama-500);
+  --color-primary:var(--llama-600);
+  --color-primary-foreground:oklch(99% 0 0);
+  --color-primary-soft:var(--llama-50);
+  --color-accent:var(--llama-600);
+  --color-accent-foreground:oklch(99% 0 0);
+  --color-destructive:var(--coral-500);
+  --color-destructive-foreground:oklch(99% 0 0);
+  --color-success:var(--meadow-500);
+  --color-warning:var(--marigold-500);
+  --color-info:var(--sky-500);
+
+  /* Friendly aliases */
+  --surface-canvas:var(--color-background);
+  --surface-card:var(--color-card);
+  --surface-muted:var(--color-muted);
+  --surface-sheet:var(--color-card);
+  --text-body:var(--color-foreground);
+  --text-muted:var(--color-muted-foreground);
+  --text-link:var(--color-primary);
+  --border-hairline:var(--color-border);
+  --overlay-backdrop:rgba(0,0,0,0.3);
+  --sheet-bg:var(--color-card);
+  --sheet-bg-grouped:var(--color-background);
+  --sheet-border:transparent;
+  --surface-inset:var(--color-card);
+
+  /* Liquid Glass */
+  --glass-bg:oklch(99.3% 0.004 95 / 0.72);
+  --glass-blur:14px;
+  --glass-border:oklch(93% 0.004 95 / 0.5);
+  --glass-nav-native:oklch(98% 0.004 70 / 0.62);
+}
+
+/* Dark — deep violet-black canvas, lifted cards, lighter purple accent */
+.dark,[data-theme="dark"]{
+  --color-background:var(--fleece-900);
+  --color-foreground:oklch(95% 0.005 285);
+  --color-muted:var(--fleece-800);
+  --color-muted-foreground:oklch(66% 0.015 285);
+  --color-card:var(--fleece-850);
+  --color-card-foreground:oklch(95% 0.005 285);
+  --color-border:var(--fleece-700);
+  --color-input:oklch(24% 0.012 285);
+  --color-ring:var(--llama-400);
+  --color-primary:var(--llama-400);
+  --color-primary-foreground:var(--llama-950);
+  --color-primary-soft:oklch(30% 0.07 300);
+  --color-accent:var(--llama-400);
+  --color-accent-foreground:var(--llama-950);
+  --overlay-backdrop:rgba(0,0,0,0.6);
+  --sheet-bg:oklch(22% 0.014 285);
+  --sheet-bg-grouped:oklch(19% 0.012 285);
+  --sheet-border:oklch(34% 0.014 285);
+  --surface-inset:oklch(25% 0.014 285);
+  --glass-bg:oklch(19% 0.012 285 / 0.78);
+  --glass-border:oklch(40% 0.012 285 / 0.4);
+  --glass-nav-native:oklch(22% 0.012 285 / 0.62);
+}

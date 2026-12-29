@@ -1,0 +1,4 @@
+body{background:var(--color-background);color:var(--color-foreground);font-family:var(--font-sans);font-size:var(--text-body-size);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:var(--tracking-body)}
+a{color:var(--color-primary);text-decoration:none}
+a:hover{color:var(--llama-700);text-decoration:underline}
+.dark a:hover,[data-theme="dark"] a:hover{color:var(--llama-200)}

@@ -1,0 +1,192 @@
+/* Cria Design System — generated from tokens.json */
+:root, [data-theme="light"] {
+  --llama-50: oklch(97.6% 0.014 300);
+  --llama-100: oklch(94.6% 0.03 300);
+  --llama-200: oklch(88.5% 0.06 300);
+  --llama-300: oklch(79% 0.1 300);
+  --llama-400: oklch(67% 0.14 300);
+  --llama-500: oklch(55% 0.16 300);
+  --llama-600: #643B9F;
+  --llama-700: oklch(38.5% 0.13 300);
+  --llama-800: oklch(31% 0.1 300);
+  --llama-900: oklch(23% 0.07 300);
+  --llama-950: oklch(17% 0.045 300);
+  --fleece-0: oklch(100% 0 0);
+  --fleece-50: oklch(99.3% 0.004 95);
+  --fleece-100: oklch(97% 0.005 95);
+  --fleece-200: oklch(93% 0.004 95);
+  --fleece-300: oklch(87% 0.006 95);
+  --fleece-400: oklch(70% 0.012 285);
+  --fleece-500: oklch(50% 0.015 285);
+  --fleece-600: oklch(40% 0.015 285);
+  --fleece-700: oklch(28% 0.012 285);
+  --fleece-800: oklch(23% 0.012 285);
+  --fleece-850: oklch(19% 0.012 285);
+  --fleece-900: oklch(15% 0.012 285);
+  --ink: oklch(24% 0.015 285);
+  --heather-100: oklch(95% 0.03 320);
+  --heather-400: oklch(72% 0.11 320);
+  --heather-600: oklch(55% 0.15 320);
+  --plum-100: oklch(95% 0.03 345);
+  --plum-500: oklch(58% 0.19 345);
+  --plum-700: oklch(44% 0.16 345);
+  --sky-100: oklch(95% 0.03 240);
+  --sky-500: oklch(62% 0.12 240);
+  --sky-700: oklch(47% 0.12 240);
+  --meadow-100: oklch(95% 0.04 150);
+  --meadow-500: oklch(62% 0.16 150);
+  --meadow-700: oklch(46% 0.13 150);
+  --marigold-100: oklch(96% 0.05 80);
+  --marigold-500: oklch(75% 0.16 80);
+  --marigold-700: oklch(55% 0.13 70);
+  --coral-100: oklch(95% 0.03 27);
+  --coral-500: oklch(58% 0.22 27);
+  --coral-700: oklch(47% 0.18 27);
+  --cria-violet-legacy: oklch(55% 0.18 285);
+  --priority-0: var(--color-muted-foreground);
+  --priority-1: oklch(62% 0.12 240);
+  --priority-2: oklch(68% 0.14 150);
+  --priority-3: oklch(76% 0.15 75);
+  --priority-4: oklch(68% 0.19 45);
+  --priority-5: oklch(58% 0.22 27);
+  --project-red: #ef4444;
+  --project-orange: #f97316;
+  --project-yellow: #eab308;
+  --project-green: #22c55e;
+  --project-cyan: #06b6d4;
+  --project-blue: #3b82f6;
+  --project-violet: #8b5cf6;
+  --project-pink: #ec4899;
+  --project-stone: #78716c;
+  --project-black: #000000;
+  --color-background: var(--fleece-50);
+  --color-foreground: var(--ink);
+  --color-muted: var(--fleece-100);
+  --color-muted-foreground: var(--fleece-500);
+  --color-card: var(--fleece-0);
+  --color-card-foreground: var(--ink);
+  --color-border: var(--fleece-200);
+  --color-input: var(--fleece-100);
+  --color-ring: var(--llama-500);
+  --color-primary: var(--llama-600);
+  --color-primary-foreground: oklch(99% 0 0);
+  --color-primary-soft: var(--llama-50);
+  --color-accent: var(--llama-600);
+  --color-accent-foreground: oklch(99% 0 0);
+  --color-destructive: var(--coral-500);
+  --color-destructive-foreground: oklch(99% 0 0);
+  --color-success: var(--meadow-500);
+  --color-warning: var(--marigold-500);
+  --color-info: var(--sky-500);
+  --surface-canvas: var(--color-background);
+  --surface-card: var(--color-card);
+  --surface-muted: var(--color-muted);
+  --surface-sheet: var(--color-card);
+  --text-body: var(--color-foreground);
+  --text-muted: var(--color-muted-foreground);
+  --text-link: var(--color-primary);
+  --border-hairline: var(--color-border);
+  --overlay-backdrop: rgba(0,0,0,0.3);
+  --sheet-bg: var(--color-card);
+  --sheet-bg-grouped: var(--color-background);
+  --sheet-border: #00000000;
+  --surface-inset: var(--color-card);
+  --glass-bg: oklch(99.3% 0.004 95 / 0.72);
+  --glass-border: oklch(93% 0.004 95 / 0.5);
+  --glass-nav-native: oklch(98% 0.004 70 / 0.62);
+  --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.05);
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 0.12);
+  --shadow-card: 0 1px 2px oklch(0% 0 0 / 0.04),0 4px 16px oklch(0% 0 0 / 0.05);
+  --shadow-tabbar: 0 8px 28px -8px oklch(0% 0 0 / 0.22),0 2px 8px -2px oklch(0% 0 0 / 0.12);
+  --shadow-fab: 0 4px 12px oklch(47% 0.155 300 / 0.35),0 2px 4px oklch(0% 0 0 / 0.12);
+  --shadow-fab-hover: 0 6px 18px oklch(47% 0.155 300 / 0.42),0 3px 6px oklch(0% 0 0 / 0.16);
+  --shadow-sheet: 0 -8px 30px -12px rgba(0,0,0,0.35);
+  --shadow-inspector: 0 10px 40px -10px rgba(0,0,0,0.45);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1),0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+[data-theme="dark"] {
+  --color-background: var(--fleece-900);
+  --color-foreground: oklch(95% 0.005 285);
+  --color-muted: var(--fleece-800);
+  --color-muted-foreground: oklch(66% 0.015 285);
+  --color-card: var(--fleece-850);
+  --color-card-foreground: oklch(95% 0.005 285);
+  --color-border: var(--fleece-700);
+  --color-input: oklch(24% 0.012 285);
+  --color-ring: var(--llama-400);
+  --color-primary: var(--llama-400);
+  --color-primary-foreground: var(--llama-950);
+  --color-primary-soft: oklch(30% 0.07 300);
+  --color-accent: var(--llama-400);
+  --color-accent-foreground: var(--llama-950);
+  --overlay-backdrop: rgba(0,0,0,0.6);
+  --sheet-bg: oklch(22% 0.014 285);
+  --sheet-bg-grouped: oklch(19% 0.012 285);
+  --sheet-border: oklch(34% 0.014 285);
+  --surface-inset: oklch(25% 0.014 285);
+  --glass-bg: oklch(19% 0.012 285 / 0.78);
+  --glass-border: oklch(40% 0.012 285 / 0.4);
+  --glass-nav-native: oklch(22% 0.012 285 / 0.62);
+  --shadow-card: 0 1px 2px oklch(0% 0 0 / 0.2),0 4px 16px oklch(0% 0 0 / 0.25);
+  --shadow-tabbar: 0 8px 28px -8px oklch(0% 0 0 / 0.6),0 2px 8px -2px oklch(0% 0 0 / 0.4);
+  --priority-0: var(--color-muted-foreground);
+  --color-destructive: var(--coral-500);
+  --color-success: var(--meadow-500);
+  --color-warning: var(--marigold-500);
+  --color-info: var(--sky-500);
+  --surface-canvas: var(--color-background);
+  --surface-card: var(--color-card);
+  --surface-muted: var(--color-muted);
+  --surface-sheet: var(--color-card);
+  --text-body: var(--color-foreground);
+  --text-muted: var(--color-muted-foreground);
+  --text-link: var(--color-primary);
+  --border-hairline: var(--color-border);
+}
+:root {
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --row-indent: 28px;
+  --sidebar-width: 208px;
+  --inspector-width: 420px;
+  --traffic-light-inset: 76px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-tabbar: 26px;
+  --radius-tab: 20px;
+  --radius-full: 9999px;
+  --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-onest: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-jakarta: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-figtree: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-instrument: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+.large-title { font-family: var(--font-sans); font-size: 34px; font-weight: 600; letter-spacing: -0.025em; }
+.title { font-family: var(--font-sans); font-size: 20px; font-weight: 600; }
+.headline { font-family: var(--font-sans); font-size: 17px; font-weight: 600; }
+.base { font-family: var(--font-sans); font-size: 16px; font-weight: 400; }
+.md { font-family: var(--font-sans); font-size: 15px; font-weight: 400; }
+.body { font-family: var(--font-sans); font-size: 14px; font-weight: 400; line-height: 1.45; letter-spacing: -0.006em; }
+.sm { font-family: var(--font-sans); font-size: 13px; font-weight: 400; }
+.xs { font-family: var(--font-sans); font-size: 12px; font-weight: 400; }
+.caption { font-family: var(--font-sans); font-size: 11px; font-weight: 400; }
+.footnote { font-family: var(--font-sans); font-size: 10px; font-weight: 600; letter-spacing: 0.025em; }
+.micro { font-family: var(--font-sans); font-size: 9px; font-weight: 400; }
+@font-face { font-family: "Plus Jakarta Sans Variable"; src: url("fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans Variable"; src: url("fonts/plus-jakarta-sans-latin-wght-italic.woff2") format("woff2"); font-weight: 200 800; font-style: italic; font-display: swap; }
