@@ -6,7 +6,7 @@ name: CI
 #   changes   works out which parts of the repo the change touches
 #   test      one Mac: SwiftLint, the CriaKit tests, the iOS app tests and a Mac app build, each only when it matters
 #
-# The nightly, once a day from dev (or by hand with "nightly" ticked), for each app that changed since its last nightly:
+# The nightly, once a day from dev at 00:00 UTC and never otherwise, for each app that changed since its last nightly:
 #   changes   as above, comparing with the last nightly
 #   ready     waits for the tests of that commit to have passed
 #   ios       the unsigned .ipa
@@ -25,12 +25,8 @@ on:
   # GitHub reads the schedule from main. The jobs build dev.
   schedule:
     - cron: '0 0 * * *'
+  # By hand: every test on the chosen branch, never a nightly.
   workflow_dispatch:
-    inputs:
-      nightly:
-        description: Build and publish the nightly from dev (otherwise run every test on the chosen branch)
-        type: boolean
-        default: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -41,7 +37,7 @@ permissions:
 
 # A newer push supersedes the older run. A nightly is never cancelled halfway (it may be publishing).
 concurrency:
-  group: ci-${{ (github.event_name == 'schedule' || inputs.nightly) && 'nightly' || github.ref }}
+  group: ci-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 jobs:
@@ -54,7 +50,7 @@ jobs:
       contents: read
       pull-requests: read
     env:
-      NIGHTLY: ${{ github.event_name == 'schedule' || inputs.nightly == true }}
+      NIGHTLY: ${{ github.event_name == 'schedule' }}
     outputs:
       nightly: ${{ env.NIGHTLY }}
       sha: ${{ steps.base.outputs.sha }}
@@ -64,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ (github.event_name == 'schedule' || inputs.nightly) && 'dev' || '' }}
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
       # What each app is compared with. A push compares with the last push whose run was green, not with the push before
       # it: a run that failed or was superseded proved nothing, so its changes still count. The nightly compares with the
       # commit each app was last PUBLISHED from (the tags nightly-ios and nightly-mac, moved by the publish job). Pull

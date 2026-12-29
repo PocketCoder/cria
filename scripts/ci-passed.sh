@@ -3,8 +3,7 @@
 # Usage: ci-passed.sh <full commit sha>   (needs gh with GH_TOKEN, and GITHUB_REPOSITORY)
 #
 # A green push run counts even if it skipped its tests: ci.yml compares each push with the last green one, so green means
-# everything up to that commit has been tested. A run started by hand counts only if its test job ran and passed (a
-# nightly started by hand has none).
+# everything up to that commit has been tested. A run started by hand counts only if its test job ran and passed.
 set -euo pipefail
 
 sha="$1"
