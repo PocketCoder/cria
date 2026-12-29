@@ -114,7 +114,7 @@ struct QuickAddSettingsView: View {
 extension QuickAddAction {
     var symbol: String {
         switch self {
-        case .date: return "flag"
+        case .date: return TaskSymbol.due
         case .priority: return TaskSymbol.priority
         case .reminders: return "bell"
         case .labels: return "tag"

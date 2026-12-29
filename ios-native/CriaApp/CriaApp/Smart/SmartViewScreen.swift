@@ -213,7 +213,7 @@ struct SmartViewScreen: View {
             Button("Move to today") { rescheduleOverdue(group) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Tasks with a deadline time keep it.")
+            Text("Tasks with a due time keep it.")
         }
         .errorHaptic(failure)
         .failureAlert("Could not reschedule", message: $failure)

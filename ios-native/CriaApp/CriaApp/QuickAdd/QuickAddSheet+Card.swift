@@ -134,8 +134,8 @@ extension QuickAddSheet {
     private var setChips: some View {
         FlowChips(spacing: 8, lineSpacing: 12) {
             projectChip
-            if !whenISO.isEmpty { QuickAddWhenChip(whenISO: whenISO) { pickerSheet = .when } }
             if !dueISO.isEmpty { QuickAddDateChip(dueISO: dueISO) { pickerSheet = .date } }
+            if TaskDateText.showsStart(startISO, due: dueISO) { QuickAddStartChip(startISO: startISO) { pickerSheet = .start } }
             if priority > 0 {
                 priorityMenu {
                     CriaChip(
@@ -203,7 +203,6 @@ extension QuickAddSheet {
     /// An icon for each field without a value, in the order Settings > New tasks > Quick add buttons sets, and one round button.
     private var bar: some View {
         HStack(spacing: 0) {
-            if whenISO.isEmpty { barButton("Set when", systemImage: TaskSymbol.when) { pickerSheet = .when } }
             ForEach(preferences.custom.quickAddActions) { barField($0) }
             if !addingSubtask {
                 barButton("Add subtask", systemImage: "checklist") {
@@ -225,7 +224,7 @@ extension QuickAddSheet {
     @ViewBuilder private func barField(_ action: QuickAddAction) -> some View {
         switch action {
         case .date:
-            if dueISO.isEmpty { barButton("Set deadline", systemImage: "flag") { pickerSheet = .date } }
+            if dueISO.isEmpty { barButton("Set due date", systemImage: TaskSymbol.due) { pickerSheet = .date } }
         case .priority:
             if priority == 0 { priorityMenu { QuickAddBarIcon(systemImage: TaskSymbol.priority) } }
         case .reminders:

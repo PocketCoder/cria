@@ -84,7 +84,7 @@ struct NewTasksSections: View {
     private static let styles: [(tag: String, title: String)] = [
         ("vikunja", "Vikunja (*label +project !priority)"), ("todoist", "Todoist (@label #project !priority)"), ("disabled", "Off")
     ]
-    private static let extraHelp: String? = "p1 to p4, every! day, {deadline}, 9\u{2011}10am, and for 1h."
+    private static let extraHelp: String? = "p1 to p4, every! day, {end date}, 9\u{2011}10am, and for 1h."
     #else
     private static let styles: [(tag: String, title: String)] = [
         ("vikunja", "Vikunja"), ("todoist", "Todoist"), ("disabled", "Off")
@@ -92,7 +92,7 @@ struct NewTasksSections: View {
     private static let extraHelp: String? = nil
 
     private var typingFooter: String {
-        let extra = "Extra shortcuts add p1 to p4, every! day, {deadline}, 9\u{2011}10am, and for 1h."
+        let extra = "Extra shortcuts add p1 to p4, every! day, {end date}, 9\u{2011}10am, and for 1h."
         switch model.general.quickAddMagicMode {
         case "disabled": return "Labels, projects, and priorities stay in the title as you typed them."
         case "todoist": return "Todoist style: @label #project !priority. " + extra
@@ -131,7 +131,7 @@ private struct NewTaskDefaultsSections: View {
                 Text("Inbox").tag(0)
                 ForEach(projects.filter { ($0.serverId ?? 0) > 0 }, id: \.localId) { Text($0.title).tag($0.serverId ?? 0) }
             }
-            Toggle("Deadline time", isOn: dueTimeOn)
+            Toggle("Due time", isOn: dueTimeOn)
             if defaults.dueTime != nil {
                 DatePicker("Time", selection: dueTime, displayedComponents: .hourAndMinute)
             }
@@ -151,7 +151,7 @@ private struct NewTaskDefaultsSections: View {
             SettingsLinkRow("Reminders", value: DefaultReminders.summary(model)) { DefaultRemindersView(model: model) }
             #endif
         } footer: {
-            Text("Given to every new task with a deadline. Any that would already have passed are left out.")
+            Text("Given to every new task with a due date. Any that would already have passed are left out.")
         }
     }
 
@@ -238,7 +238,7 @@ private struct DefaultRemindersView: View {
             Section {
                 DefaultReminderToggles(model: model)
             } footer: {
-                Text("Given to every new task with a deadline. Any that would already have passed are left out.")
+                Text("Given to every new task with a due date. Any that would already have passed are left out.")
             }
             .disabled(!model.loaded)
         }

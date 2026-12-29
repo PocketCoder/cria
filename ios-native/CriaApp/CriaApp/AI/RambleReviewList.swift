@@ -86,9 +86,7 @@ struct RambleProposalRow: View {
         if proposal.dueDate != nil || projectTitle != nil || !proposal.labelTitles.isEmpty || proposal.priority > 0 {
             HStack(spacing: 6) {
                 if let due = proposal.dueDate {
-                    CriaChip(text: DueDates.label(due, now: Date(), display: dateDisplay),
-                             systemImage: repeats ? "repeat" : "flag",
-                             tint: DueDates.isDeadlinePressing(due, now: Date()) ? Color(.destructive) : Color(.mutedForeground))
+                    CriaChip.due(TaskDateText.due(due, now: Date(), display: dateDisplay), iso: due, repeats: repeats)
                 }
                 if let projectTitle {
                     CriaChip(text: projectTitle, systemImage: "folder", tint: Color(.mutedForeground))

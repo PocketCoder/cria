@@ -73,9 +73,9 @@ struct MacSubtaskSignals: View {
     var body: some View {
         if !isEmpty {
             HStack(spacing: 8) {
-                if showsDue, let due = task.dueDate {
+                if showsDue, let due = task.dueDate, let text = task.dueText(display: dateDisplay) {
                     MacSignal(
-                        systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay),
+                        systemImage: TaskSymbol.due, text: text,
                         tint: DueDates.isDeadlinePressing(due, now: Date()) ? MacTheme.coral : MacTheme.label2
                     )
                 }

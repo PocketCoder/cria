@@ -36,7 +36,7 @@ struct ListsProjectsSections: View {
                 SettingRow("Remember the last view", help: "On every device with this on")
             }
             Toggle(isOn: $prefs.value.custom.kanbanSortByDue) {
-                SettingRow("Sort boards by deadline", help: "Dragging then only changes column")
+                SettingRow("Sort boards by due date", help: "Dragging then only changes column")
             }
         }
         Section("Tasks") {

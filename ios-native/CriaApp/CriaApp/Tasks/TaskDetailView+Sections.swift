@@ -116,26 +116,17 @@ extension TaskDetailView {
         }
     }
 
-    /// The date sheet for one field. The due date carries the repeat too, saved in the same patch.
-    func dateSheet(_ field: TaskDateField, task: TaskRecord) -> some View {
-        let current: String? = switch field {
-        case .due: task.dueDate
-        case .start: task.startDate
-        case .end: task.endDate
-        }
-        let repeatValue = field == .due ? RepeatValue(after: task.repeatAfter, mode: task.repeatMode) : nil
-        return DateSheet(title: field.title, iso: current, repeatValue: repeatValue) { iso, chosenRepeat in
-            var patch = TaskPatch()
-            switch field {
-            case .due: patch.dueDate = iso
-            case .start: patch.startDate = iso
-            case .end: patch.endDate = iso
+    /// The Dates sheet, opened at the due or start date; the end date has a sheet of its own.
+    @ViewBuilder func dateSheet(_ field: TaskDateField, task: TaskRecord) -> some View {
+        switch field {
+        case .due: DateSheet(task: task, editing: .due) { apply($0) }
+        case .start: DateSheet(task: task, editing: .start) { apply($0) }
+        case .end:
+            DateSheet(title: field.title, iso: task.endDate) { iso, _ in
+                var patch = TaskPatch()
+                patch.endDate = iso
+                apply(patch)
             }
-            if let chosenRepeat, chosenRepeat != repeatValue {
-                patch.repeatAfter = chosenRepeat.after
-                patch.repeatMode = chosenRepeat.mode
-            }
-            apply(patch)
         }
     }
 }

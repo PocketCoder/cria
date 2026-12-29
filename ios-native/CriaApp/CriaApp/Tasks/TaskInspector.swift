@@ -77,7 +77,7 @@ struct TaskInspectorFieldBox: View {
     @ViewBuilder private func row(_ kind: TaskFieldKind) -> some View {
         switch kind {
         case .dates:
-            InspectorFieldRow(title: "Dates", systemImage: "flag") { datesMenu }
+            InspectorFieldRow(title: "Dates", systemImage: TaskSymbol.due) { datesMenu }
         case .repeating:
             InspectorFieldRow(title: "Repeat", systemImage: "repeat") { repeatMenu }.padding(.leading, indent)
         case .reminder:

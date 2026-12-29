@@ -18,7 +18,7 @@ enum TaskFieldKind: String, CaseIterable, Hashable {
 
     var systemImage: String {
         switch self {
-        case .dates: "flag"
+        case .dates: TaskSymbol.due
         case .priority: TaskSymbol.priority
         case .labels: "tag"
         case .assignee: "person.2"
@@ -53,22 +53,12 @@ struct TaskFieldPresence {
     var missing: [TaskFieldKind] { TaskFieldKind.allCases.filter { !shows($0) } }
 }
 
-/// "Today", "Sat 26 Dec → Tue 29 Dec", or both joined, for the Dates row.
+/// "Due today", "Starts 26 Dec · Ends 29 Dec", or all three, for the Mac inspector's Dates row.
 enum TaskDatesSummary {
     static func text(_ task: TaskRecord, display: DateDisplay) -> String {
-        let now = Date()
-        func label(_ iso: String?) -> String? {
-            guard let iso, !iso.isEmpty else { return nil }
-            return DueDates.label(iso, now: now, display: display)
-        }
-        let span: String? = switch (label(task.startDate), label(task.endDate)) {
-        case let (start?, end?): "\(start) → \(end)"
-        case let (start?, nil): "From \(start)"
-        case let (nil, end?): "Until \(end)"
-        default: nil
-        }
-        let parts = [label(task.dueDate), span].compactMap { $0 }
-        return parts.isEmpty ? "None" : parts.joined(separator: " · ")
+        TaskDateText.summary(
+            due: task.dueDate, start: task.startDate, end: task.endDate, done: task.done, now: Date(), display: display
+        )
     }
 }
 
@@ -83,12 +73,12 @@ struct TaskDatesMenuItems: View {
             Button(preset.title) { apply(TaskPatch(dueDate: preset.isoWithDefaultTime)) }
         }
         Divider()
-        Button("Deadline…") { onPickDate(.due) }
-        Button("When…") { onPickDate(.start) }
+        Button("Due date…") { onPickDate(.due) }
+        Button("Start date…") { onPickDate(.start) }
         Button("End date…") { onPickDate(.end) }
         if !(task.dueDate ?? "").isEmpty {
             // An empty value clears the date, as the date rows do.
-            Button("No deadline") { apply(TaskPatch(dueDate: "")) }
+            Button("No due date") { apply(TaskPatch(dueDate: "")) }
         }
     }
 }

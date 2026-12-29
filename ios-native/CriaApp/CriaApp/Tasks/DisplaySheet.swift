@@ -71,8 +71,8 @@ struct DisplaySheet: View {
                     ForEach(DisplayAssigneeFilter.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
             }
-            if sections.dueDate { datePicker("Deadline", selection: $draft.filters.dueDate) }
-            if sections.deadline { datePicker("Deadline", selection: $draft.filters.deadline) }
+            if sections.dueDate { datePicker("Due date", selection: $draft.filters.dueDate) }
+            if sections.deadline { datePicker("End date", selection: $draft.filters.deadline) }
             if sections.priority {
                 multiLink(
                     "Priority", selection: $draft.filters.priorities,

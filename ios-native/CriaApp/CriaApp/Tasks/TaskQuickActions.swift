@@ -64,7 +64,7 @@ struct TaskQuickActions: View {
         if let isFavorite = target.isFavorite {
             Button(isFavorite ? "Unstar" : "Star", systemImage: "star") { write(TaskPatch(isFavorite: !isFavorite)) }
         }
-        Menu("Deadline", systemImage: "flag") {
+        Menu("Due date", systemImage: TaskSymbol.due) {
             ForEach(QuickAddDatePreset.allCases, id: \.self) { preset in
                 Button(preset.title) { write(TaskPatch(dueDate: preset.isoWithDefaultTime)) }
             }
@@ -133,7 +133,7 @@ struct TaskQuickActions: View {
     }
 }
 
-/// The prompts a quick menu opens: a subtask's name, the deadline sheet, and an alert when something did not save.
+/// The prompts a quick menu opens: a subtask's name, the due date sheet, and an alert when something did not save.
 struct TaskQuickPrompts: ViewModifier {
     let services: AppServices
     /// Nil until something is asked for, on a board, whose cards share one set of prompts.
@@ -168,7 +168,7 @@ struct TaskQuickPrompts: ViewModifier {
             #endif
             .sheet(isPresented: showing(.date)) {
                 if let target {
-                    DateSheet(title: "Deadline", iso: target.dueDate) { iso, _ in
+                    DateSheet(title: "Due date", iso: target.dueDate) { iso, _ in
                         attempt { try undo.updateTask(services, localId: target.localId, patch: TaskPatch(dueDate: iso)) }
                     }
                 }

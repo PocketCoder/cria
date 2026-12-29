@@ -8,30 +8,26 @@ enum QuickAddField: Hashable {
 
 /// The sheets quick add opens over itself.
 enum QuickAddPickerSheet: String, Identifiable {
-    case date, when, labels, reminder
+    case date, start, labels, reminder
     var id: String { rawValue }
 }
 
-/// The When chip (design v2), once set: the day to start, a marigold calendar, as on the open task card.
-struct QuickAddWhenChip: View {
-    let whenISO: String
+/// The start date's chip, once set.
+struct QuickAddStartChip: View {
+    let startISO: String
     let onTap: () -> Void
     @Environment(\.dateDisplay) private var dateDisplay
 
     var body: some View {
         Button(action: onTap) {
-            CriaChip(
-                text: DueDates.label(whenISO, now: Date(), display: dateDisplay), systemImage: TaskSymbol.when,
-                tint: Color(.warningText)
-            )
-            .touchExpanded(vertical: 6)
+            CriaChip.start(TaskDateText.start(startISO, now: Date(), display: dateDisplay)).touchExpanded(vertical: 6)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("When, \(DueDates.label(whenISO, now: Date()))")
+        .accessibilityHint("Opens the dates")
     }
 }
 
-/// The Deadline chip, once set: a flag, red once it is today or past. Tapping opens the date sheet.
+/// The due date's chip, once set: red once it is today or past. Tapping opens the Dates sheet.
 struct QuickAddDateChip: View {
     let dueISO: String
     let onTap: () -> Void
@@ -39,14 +35,10 @@ struct QuickAddDateChip: View {
 
     var body: some View {
         Button(action: onTap) {
-            CriaChip(
-                text: DueDates.label(dueISO, now: Date(), display: dateDisplay), systemImage: "flag",
-                tint: DueDates.isDeadlinePressing(dueISO, now: Date()) ? Color(.destructive) : Color(.foreground)
-            )
-            .touchExpanded(vertical: 6)
+            CriaChip.due(TaskDateText.due(dueISO, now: Date(), display: dateDisplay), iso: dueISO).touchExpanded(vertical: 6)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Deadline, \(DueDates.label(dueISO, now: Date()))")
+        .accessibilityHint("Opens the dates")
     }
 }
 
@@ -83,8 +75,11 @@ struct QuickAddReminderMenu: View {
 
     private var presets: [(title: String, reminder: QuickAddReminder)] {
         [
-            ("At the deadline", .beforeDue(seconds: 0)), ("1 hour before", .beforeDue(seconds: 3_600)),
-            ("Day before, \(Self.time(preferences.custom.dayReminderMinute, display: dateDisplay))", .daysBeforeDue(days: 1, minute: nil))
+            ("When it's due", .beforeDue(seconds: 0)), ("1 hour before", .beforeDue(seconds: 3_600)),
+            (
+                "The day before, \(Self.time(preferences.custom.dayReminderMinute, display: dateDisplay))",
+                .daysBeforeDue(days: 1, minute: nil)
+            )
         ]
     }
 
@@ -96,7 +91,7 @@ struct QuickAddReminderMenu: View {
                         .disabled(!hasDueDate)
                 }
             } header: {
-                if !hasDueDate { Text("Set a date to remind before it") }
+                if !hasDueDate { Text("Set a due date to be reminded before it") }
             }
             Button("Custom…", systemImage: "clock") { onCustom() }
             if !reminders.isEmpty {
@@ -131,7 +126,7 @@ struct QuickAddReminderMenu: View {
         }
         switch only {
         case .beforeDue(let seconds):
-            return seconds == 0 ? "At the deadline" : "\(ReminderText.span(seconds: seconds)) before"
+            return seconds == 0 ? "When it's due" : "\(ReminderText.span(seconds: seconds)) before"
         case .atTime(let iso):
             guard let date = DueDates.parse(iso) else { return "Remind" }
             return DueDates.fullLabel(date, display: dateDisplay)
@@ -221,15 +216,15 @@ struct QuickAddPickerSheetView: View {
     @Binding var labelTitles: [String]
     @Binding var reminders: [QuickAddReminder]
     let onDue: (String) -> Void
-    var whenISO = ""
-    var onWhen: (String) -> Void = { _ in }
+    var startISO = ""
+    var onStart: (String) -> Void = { _ in }
 
     var body: some View {
         switch which {
         case .date:
-            DateSheet(title: "Deadline", iso: dueISO.isEmpty ? nil : dueISO) { iso, _ in onDue(iso) }
-        case .when:
-            DateSheet(title: "When", iso: whenISO.isEmpty ? nil : whenISO) { iso, _ in onWhen(iso) }
+            datesSheet(.due)
+        case .start:
+            datesSheet(.start)
         case .labels:
             QuickAddLabelPicker(services: services, selected: $labelTitles)
         case .reminder:
@@ -239,6 +234,14 @@ struct QuickAddPickerSheetView: View {
                 let reminder = QuickAddReminder.atTime(DueDates.timedISO(date))
                 if !reminders.contains(reminder) { reminders.append(reminder) }
             }
+        }
+    }
+
+    private func datesSheet(_ field: TaskDatesDraft.Field) -> some View {
+        DateSheet(due: dueISO.isEmpty ? nil : dueISO, start: startISO.isEmpty ? nil : startISO, editing: field) { due, start, _ in
+            // An untouched due date is not one picked by hand: the typed line can still change it.
+            if due != TaskDatesDraft(due: dueISO).due.iso() { onDue(due) }
+            onStart(start)
         }
     }
 

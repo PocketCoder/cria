@@ -11,7 +11,7 @@ extension QuickAddSheet {
         draft.subtasks = subtasks
         draft.subtaskLine = subtaskLine
         draft.dueISO = dueISO
-        draft.whenISO = whenISO
+        draft.whenISO = startISO
         draft.priority = priority
         draft.labelTitles = labelTitles
         draft.reminders = reminders
@@ -42,7 +42,7 @@ extension QuickAddSheet {
         subtasks = draft.subtasks
         subtaskLine = draft.subtaskLine
         addingSubtask = !draft.subtaskLine.isEmpty
-        whenISO = draft.whenISO
+        startISO = draft.whenISO
         priority = draft.priority
         labelTitles = draft.labelTitles
         reminders = draft.reminders

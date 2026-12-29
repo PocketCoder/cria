@@ -136,8 +136,8 @@ struct TaskListWidgetView: View {
             title(item)
             if family != .systemSmall, let due = item.due {
                 Spacer(minLength: 4)
-                // The Deadline: a flag, red once due today or overdue (design v2).
-                Label(due, systemImage: "flag")
+                // The due date: a calendar, red once due today or overdue (design v2).
+                Label(due, systemImage: "calendar")
                     .labelStyle(.titleAndIcon)
                     .font(.caption)
                     .foregroundStyle(item.isDeadlinePressing ? WidgetTheme.overdue : WidgetTheme.secondary)

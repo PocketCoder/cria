@@ -81,7 +81,7 @@ struct TaskRowLink: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: swipes.swipeLeft != .delete) { swipeButton(swipes.swipeLeft) }
         .sheet(isPresented: $scheduling) {
             DateSheet(
-                title: "Deadline", iso: item.task.dueDate,
+                title: "Due date", iso: item.task.dueDate,
                 repeatValue: RepeatValue(after: item.task.repeatAfter, mode: item.task.repeatMode)
             ) { iso, chosen in schedule(iso, repeatValue: chosen) }
         }
@@ -94,7 +94,7 @@ struct TaskRowLink: View {
         }
         .accessibilityActions {
             // Swipe actions reach VoiceOver on their own; these are the context-menu-only ones.
-            Button("Deadline tomorrow") { dueTomorrow() }
+            Button("Due tomorrow") { dueTomorrow() }
             ForEach(DeferPreset.allCases, id: \.self) { preset in
                 Button("Defer: \(preset.title)") { deferTask(preset) }
             }
@@ -188,8 +188,8 @@ struct TaskRowLink: View {
         Button("Add subtask", systemImage: "plus.square.on.square") {
             if let inline { inline.addSubtask(to: item.task.localId) } else { quickRequest = .subtask }
         }
-        Button("Deadline tomorrow", systemImage: "sunrise") { dueTomorrow() }
-        Button("Deadline…", systemImage: "flag") { scheduling = true }
+        Button("Due tomorrow", systemImage: "sunrise") { dueTomorrow() }
+        Button("Due date…", systemImage: TaskSymbol.due) { scheduling = true }
         Menu("Defer", systemImage: "clock.arrow.circlepath") {
             ForEach(DeferPreset.allCases, id: \.self) { preset in
                 Button(preset.title) { deferTask(preset) }
@@ -223,7 +223,7 @@ struct TaskRowLink: View {
             Button(item.task.done ? "Mark not done" : "Complete", systemImage: "checkmark") { toggleWithHaptic() }
                 .tint(Color(.meadow500))
         case .schedule:
-            Button("Deadline", systemImage: "flag") { scheduling = true }
+            Button("Due date", systemImage: TaskSymbol.due) { scheduling = true }
                 .tint(Color(.sky500))
         case .star:
             Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }

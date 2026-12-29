@@ -10,6 +10,8 @@ struct CriaChip: View {
     var tint: Color = Color(.mutedForeground)
     var filled = false
     var showsChevron = false // The chip opens a menu to choose from.
+    /// The text's own colour, where the tint is for the icon and fill alone.
+    var textTint: Color?
     @ScaledMetric(relativeTo: .caption) private var minHeight = Theme.chipHeight
     @ScaledMetric(relativeTo: .subheadline) private var largeMinHeight = Theme.largeChipHeight
     @Environment(\.criaChipSize) private var size
@@ -39,6 +41,7 @@ struct CriaChip: View {
     /// mode): then the text falls back to the foreground and only the icon, dot and fill carry the colour.
     private var textColour: Color {
         guard !filled else { return Color(.primaryForeground) }
+        if let textTint { return textTint }
         let needed = contrast == .increased ? 7.0 : 4.5
         return ChipContrast.readable(tint, scheme: colorScheme, needed: needed) ? tint : Color(.foreground)
     }
@@ -379,22 +382,5 @@ struct CriaProminentToolbarButton: ViewModifier {
         } else {
             content.buttonStyle(.borderedProminent)
         }
-    }
-}
-
-/// How big a `CriaChip` draws. Rows keep `.regular`; a chip row that is the main control, such as quick add's on iOS,
-/// sets `.large` so its text is readable and its targets are easier to tap.
-enum CriaChipSize {
-    case regular, large
-}
-
-private struct CriaChipSizeKey: EnvironmentKey {
-    static let defaultValue = CriaChipSize.regular
-}
-
-extension EnvironmentValues {
-    var criaChipSize: CriaChipSize {
-        get { self[CriaChipSizeKey.self] }
-        set { self[CriaChipSizeKey.self] = newValue }
     }
 }

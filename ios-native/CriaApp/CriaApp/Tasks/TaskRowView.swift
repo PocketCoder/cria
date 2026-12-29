@@ -91,14 +91,11 @@ struct TaskRowView: View {
         #endif
         if let parent = tree.parentTitle { parts.append("subtask of \(parent)") }
         if task.isFavorite { parts.append("starred") }
-        if let start = whenDate {
-            parts.append("starts \(DueDates.label(start, now: Date(), display: dateDisplay))")
-        }
-        if !task.done, let due = task.dueDate {
-            let label = DueDates.label(due, now: Date(), display: dateDisplay)
-            parts.append(DueDates.isOverdue(due, now: Date()) ? "overdue, due \(label)" : "due \(label)")
+        if !task.done, let due = task.dueText(display: dateDisplay) {
+            parts.append(due)
             if task.repeatAfter > 0 { parts.append("repeats") }
         }
+        if let start = task.startText(display: dateDisplay) { parts.append(start) }
         if task.priority > 0, TableCells.priorityNames.indices.contains(task.priority) {
             parts.append("\(TableCells.priorityNames[task.priority].lowercased()) priority")
         }
@@ -115,14 +112,6 @@ struct TaskRowView: View {
         return parts.joined(separator: ", ")
     }
 
-    /// Design system v2: the start date is the task's "When", shown (marigold, with a calendar) while it is today or
-    /// ahead; once it has passed the task is simply under way and the chip would be noise.
-    private var whenDate: String? {
-        guard !task.done, let start = task.startDate, !DueDates.isOverdue(start, now: Date()) else { return nil }
-        return start
-    }
-
-    /// The due chip shows the repeat glyph (and the spoken summary says "repeats") for an interval repeat.
     private var dueChipRepeats: Bool { !task.done && task.dueDate != nil && task.repeatAfter > 0 }
 
     /// What the signals show, for VoiceOver.
@@ -163,28 +152,18 @@ struct TaskRowView: View {
         let due = task.done ? nil : task.dueDate
         let others = task.done ? 0 : item.labels.count + (showProject && item.projectTitle != nil ? 1 : 0)
         let signals = !task.done && TaskRowSignals.hasAny(item, repeatShownByDue: dueChipRepeats)
-        let when = whenDate
-        if others + (due == nil ? 0 : 1) + (when == nil ? 0 : 1) > 0 || showsPriority || tree.progress != nil || signals {
+        let start = task.startText(display: dateDisplay)
+        if others + (due == nil ? 0 : 1) + (start == nil ? 0 : 1) > 0 || showsPriority || tree.progress != nil || signals {
             // Chips stack at accessibility sizes, where a row of them would truncate.
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
             layout {
                 if let progress = tree.progress { subtaskChip(progress) }
-                if let when {
-                    CriaChip(
-                        text: DueDates.label(when, now: Date(), display: dateDisplay),
-                        systemImage: TaskSymbol.when, tint: Color(.warningText)
-                    )
+                // The dates keep their width: the project and labels give way first.
+                if let due, let text = task.dueText(display: dateDisplay) {
+                    CriaChip.due(text, iso: due, repeats: task.repeatAfter > 0).layoutPriority(2)
                 }
-                if let due {
-                    // Design system v2: the due date is the deadline, flagged, and coral once it is today or past.
-                    let pressing = DueDates.isDeadlinePressing(due, now: Date())
-                    CriaChip(
-                        text: DueDates.label(due, now: Date(), display: dateDisplay),
-                        systemImage: task.repeatAfter > 0 ? "repeat" : "flag",
-                        tint: pressing ? Color(.destructive) : Color(.mutedForeground)
-                    )
-                }
+                if let start { CriaChip.start(start).layoutPriority(1) }
                 if showsPriority { PriorityChip(priority: task.priority) }
                 if showProject && !task.done, let title = item.projectTitle {
                     CriaChip(text: title, tint: Color(.mutedForeground))
@@ -288,7 +267,7 @@ extension TaskRowView {
     }
 
     private var macHasMeta: Bool {
-        tree.progress != nil || macCommentCount > 0 || task.dueDate != nil || whenDate != nil
+        tree.progress != nil || macCommentCount > 0 || task.dueDate != nil || task.startText(display: dateDisplay) != nil
             || TaskRowSignals.percent(task) != nil
             || task.repeatAfter > 0 || task.repeatMode != 0 || macHasDescription
             || item.hasAttachments || item.checklist.total > 0 || !item.labels.isEmpty
@@ -305,19 +284,14 @@ extension TaskRowView {
     }
 
     private var macMeta: some View {
-        // The order every Mac row and card uses (`MacSignal`): subtasks, when, due, repeat, checklist, comments, notes, attachments,
+        // The order every Mac row and card uses (`MacSignal`): subtasks, due, start, repeat, checklist, comments, notes, attachments,
         // labels.
         HStack(spacing: 10) {
             if let progress = tree.progress { MacSignal.subtasks(done: progress.done, total: progress.total) }
-            if let start = whenDate {
-                MacSignal(
-                    systemImage: TaskSymbol.when, text: DueDates.label(start, now: Date(), display: dateDisplay),
-                    tint: Color(.warningText)
-                )
+            if let due = task.dueDate, let text = task.dueText(display: dateDisplay) {
+                MacSignal(systemImage: TaskSymbol.due, text: text, tint: macDueTint(due))
             }
-            if let due = task.dueDate {
-                MacSignal(systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay), tint: macDueTint(due))
-            }
+            if let start = task.startText(display: dateDisplay) { MacSignal(systemImage: TaskSymbol.start, text: start) }
             if let percent = TaskRowSignals.percent(task) { MacSignal(systemImage: "chart.pie", text: "\(percent)%") }
             if task.repeatAfter > 0 || task.repeatMode != 0 { MacSignal(systemImage: "repeat", spoken: "Repeats") }
             if item.checklist.total > 0 {

@@ -110,9 +110,8 @@ struct TableCompactRow: View {
             if column == .assignees { return "assigned to " + assigneeNames }
             guard let text = cellText(column) else { return nil }
             switch column {
-            case .dueDate: return "due \(text)"
             case .priority: return "\(text) priority"
-            case .startDate, .endDate, .updated, .created, .doneAt, .createdBy, .commentCount: return chipText(column, text)
+            case .dueDate, .startDate, .endDate, .updated, .created, .doneAt, .createdBy, .commentCount: return chipText(column, text)
             default: return "\(column.label) \(text)"
             }
         }
@@ -125,10 +124,11 @@ struct TableCompactRow: View {
         TableCells.text(task, column, projectTitle: item.projectTitle, now: Date(), display: dateDisplay, extras: extras)
     }
 
-    /// Dates other than the due date say which date they are; the creator and comment count say what they are.
+    /// Dates say which date they are; the creator and comment count say what they are.
     private func chipText(_ column: TableViewColumn, _ text: String) -> String {
         switch column {
-        case .startDate: return "Starts \(text)"
+        case .dueDate: return task.dueText(display: dateDisplay) ?? text
+        case .startDate: return task.startDate.map { TaskDateText.start($0, now: Date(), display: dateDisplay) } ?? text
         case .endDate: return "Ends \(text)"
         case .updated: return "Updated \(text)"
         case .created: return "Created \(text)"
@@ -156,8 +156,9 @@ struct TableCompactRow: View {
         case .project: return "folder"
         case .priority: return TaskSymbol.priority
         case .percentDone: return "chart.pie"
-        case .dueDate: return "flag"
-        case .startDate, .endDate: return TaskSymbol.when
+        case .dueDate: return TaskSymbol.due
+        case .startDate: return TaskSymbol.start
+        case .endDate: return "calendar"
         case .updated, .created: return "clock"
         case .doneAt: return "checkmark"
         case .createdBy: return "person"

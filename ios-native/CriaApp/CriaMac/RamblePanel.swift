@@ -169,8 +169,7 @@ struct MacReviewRow: View {
                 .foregroundStyle(include ? Color(.foreground) : MacTheme.label3)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let dueDate {
-                CriaChip(text: DueDates.label(dueDate, now: Date(), display: dateDisplay), systemImage: "flag",
-                         tint: DueDates.isDeadlinePressing(dueDate, now: Date()) ? Color(.destructive) : Color(.mutedForeground))
+                CriaChip.due(TaskDateText.due(dueDate, now: Date(), display: dateDisplay), iso: dueDate)
             }
         }
         .frame(minHeight: 32)

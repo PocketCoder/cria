@@ -76,7 +76,7 @@ struct SelectionToolbar: ToolbarContent {
     }
 
     private var deadline: some View {
-        Button("Deadline", systemImage: "flag", action: actions.onDeadline).disabled(count == 0)
+        Button("Due date", systemImage: TaskSymbol.due, action: actions.onDeadline).disabled(count == 0)
     }
 
     private var deferMenu: some View {
@@ -118,7 +118,7 @@ struct SelectionBar: View {
     private var buttons: some View {
         HStack(spacing: 0) {
             Button(action: actions.onComplete) { barLabel("Complete", "checkmark.circle") }
-            Button(action: actions.onDeadline) { barLabel("Deadline", "flag") }
+            Button(action: actions.onDeadline) { barLabel("Due", TaskSymbol.due) }
             Menu { DeferChoices(onDefer: actions.onDefer) } label: { barLabel("Defer", "clock.arrow.circlepath") }
             Button(action: actions.onMove) { barLabel("Move", "folder") }
             Menu { PriorityChoices(onPriority: actions.onPriority) } label: { barLabel("Priority", TaskSymbol.priority) }

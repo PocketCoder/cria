@@ -44,7 +44,7 @@ extension QuickAddSheet {
         let fields = QuickAddFields(
             dueDate: dueISO.isEmpty ? nil : dueISO, priority: priority,
             repeatAfter: result.repeatAfter, repeatMode: result.repeatMode,
-            startDate: whenISO.isEmpty ? (typedSpan ? result.startDate : nil) : whenISO,
+            startDate: startISO.isEmpty ? (typedSpan ? result.startDate : nil) : startISO,
             endDate: typedSpan ? result.endDate : nil
         )
         guard var input = buildQuickAddInput(
@@ -125,7 +125,7 @@ extension QuickAddSheet {
         line = ""
         priority = 0
         dueISO = startingDueISO
-        whenISO = ""
+        startISO = ""
         labelTitles = []
         // Set here too: the deadline may not change, and then nothing else brings the default ones back.
         reminders = QuickAddDefaults.current().reminders(forDue: startingDueISO)

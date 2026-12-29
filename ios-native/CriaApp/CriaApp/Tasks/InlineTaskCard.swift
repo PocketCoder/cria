@@ -61,7 +61,7 @@ extension EnvironmentValues {
 }
 
 /// The open card: the ring and an editable title at the top (the chevron closes it), the notes in the reading face, the
-/// When, Deadline and label chips, the subtasks (iOS), and a bar of quick fields. Each field opens on its own (a popover on the Mac, a
+/// date and label chips, the subtasks (iOS), and a bar of quick fields. Each field opens on its own (a popover on the Mac, a
 /// sheet on iPhone); every other field is in All details (⌘I), the full task screen. Esc closes it on the Mac
 /// (`MacShellView`).
 struct InlineTaskCard: View {
@@ -77,7 +77,8 @@ struct InlineTaskCard: View {
     @Environment(\.taskOpener) private var openTask
     @Environment(NavigationModel.self) private var navigation: NavigationModel?
     @Environment(\.dateDisplay) private var dateDisplay
-    @State private var editing: DateField?
+    /// Which date the Dates sheet opens at.
+    @State private var editing: TaskDateField?
     @State private var failure: String?
     /// The labels or people editor, the same one the table's cells open.
     @State private var cellEdit: TableCellEdit?
@@ -86,11 +87,6 @@ struct InlineTaskCard: View {
     /// The stored title the field last took over. While the two match, the user has changed nothing.
     @State private var loadedTitle = ""
     @FocusState private var titleFocused: Bool
-
-    private enum DateField: String, Identifiable {
-        case when, deadline
-        var id: String { rawValue }
-    }
 
     private var task: TaskRecord { item.task }
 
@@ -220,28 +216,20 @@ struct InlineTaskCard: View {
     private static let titleFont = Theme.rowTitle
     #endif
 
-    /// When (marigold), Deadline (coral once today or past) and labels, each a button that edits it.
+    /// Due (coral once today or past), Starts when it adds something, and labels, each a button that edits it.
     @ViewBuilder private var chips: some View {
-        let now = Date()
         FlowChips {
-            Button { editing = .when } label: {
-                CriaChip(
-                    text: task.startDate.map { DueDates.label($0, now: now, display: dateDisplay) } ?? "When",
-                    systemImage: TaskSymbol.when, tint: Color(.warningText)
-                )
-                .touchExpanded(vertical: 9)
+            Button { editing = .due } label: {
+                dueChip.touchExpanded(vertical: 9)
             }
-            .accessibilityLabel(task.startDate == nil ? "Set when" : "When, \(DueDates.label(task.startDate ?? "", now: now))")
-            Button { editing = .deadline } label: {
-                CriaChip(
-                    text: task.dueDate.map { DueDates.label($0, now: now, display: dateDisplay) } ?? "Deadline",
-                    systemImage: task.repeatAfter > 0 ? "repeat" : "flag",
-                    tint: task.dueDate.map { DueDates.isDeadlinePressing($0, now: now) } == true
-                        ? Color(.destructive) : Color(.mutedForeground)
-                )
-                .touchExpanded(vertical: 9)
+            .accessibilityLabel(task.dueText(display: dateDisplay) ?? "Set due date")
+            .accessibilityHint("Opens the dates")
+            if let start = task.startText(display: dateDisplay) {
+                Button { editing = .start } label: {
+                    CriaChip.start(start).touchExpanded(vertical: 9)
+                }
+                .accessibilityHint("Opens the dates")
             }
-            .accessibilityLabel(task.dueDate == nil ? "Set deadline" : "Deadline, \(DueDates.label(task.dueDate ?? "", now: now))")
             ForEach(item.labels.prefix(4), id: \.localId) { label in
                 Button { cellEdit = .labels(task.localId) } label: {
                     CriaChip(text: label.title, systemImage: "tag", tint: Color(hexString: label.hexColor) ?? Color(.info))
@@ -253,7 +241,14 @@ struct InlineTaskCard: View {
         .buttonStyle(.plain)
     }
 
-    /// Star, priority, reminder, labels and people in place (repeat is in the Deadline sheet); everything else in All
+    private var dueChip: CriaChip {
+        guard let due = task.dueDate, let text = task.dueText(display: dateDisplay) else {
+            return CriaChip(text: "Due date", systemImage: TaskSymbol.due)
+        }
+        return .due(text, iso: due, repeats: task.repeatAfter > 0)
+    }
+
+    /// Star, priority, reminder, labels and people in place (repeat is in the Dates sheet); everything else in All
     /// details.
     private var fieldBar: some View {
         HStack(spacing: 4) {
@@ -312,27 +307,8 @@ struct InlineTaskCard: View {
         .accessibilityLabel(title)
     }
 
-    @ViewBuilder private func dateSheet(_ field: DateField) -> some View {
-        switch field {
-        case .when:
-            DateSheet(title: "When", iso: task.startDate) { iso, _ in
-                var patch = TaskPatch()
-                patch.startDate = iso
-                save(patch)
-            }
-        case .deadline:
-            DateSheet(
-                title: "Deadline", iso: task.dueDate,
-                repeatValue: RepeatValue(after: task.repeatAfter, mode: task.repeatMode)
-            ) { iso, chosen in
-                var patch = TaskPatch(dueDate: iso)
-                if let chosen, chosen != RepeatValue(after: task.repeatAfter, mode: task.repeatMode) {
-                    patch.repeatAfter = chosen.after
-                    patch.repeatMode = chosen.mode
-                }
-                save(patch)
-            }
-        }
+    private func dateSheet(_ field: TaskDateField) -> some View {
+        DateSheet(task: task, editing: field == .start ? .start : .due) { save($0) }
     }
 
     private func onClose() {

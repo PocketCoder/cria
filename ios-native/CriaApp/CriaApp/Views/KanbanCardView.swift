@@ -210,13 +210,12 @@ struct KanbanCardView: View {
         var parts = [task.title]
         if task.isUnread { parts.append("unread") }
         if let parentTitle { parts.append("subtask of \(parentTitle)") }
-        if showsWhen, let start = task.startDate { parts.append("when \(DueDates.label(start, now: Date(), display: dateDisplay))") }
         if let progress = elsewhereProgress { parts.append("\(progress.done) of \(progress.total) subtasks done") }
-        if showsDue, let due = task.dueDate {
-            let label = DueDates.label(due, now: Date(), display: dateDisplay)
-            parts.append(DueDates.isOverdue(due, now: Date()) ? "overdue, \(label)" : "due \(label)")
+        if showsDue, let due = task.dueText(display: dateDisplay) {
+            parts.append(due)
             if task.repeatAfter > 0 { parts.append("repeats") }
         }
+        if let startText { parts.append(startText) }
         if showsPriority, let name = TableCells.priorityName(task.priority) { parts.append("\(name) priority") }
         if !labels.isEmpty { parts.append("labels " + labels.map(\.title).joined(separator: ", ")) }
         if !assignees.isEmpty { parts.append("assigned to " + assignees.map(AssigneesSection.name).joined(separator: ", ")) }
@@ -235,8 +234,8 @@ struct KanbanCardView: View {
 
     private var showsPriority: Bool { PriorityChip.shows(task, differentiates: differentiates) }
     private var showsDue: Bool { task.dueDate != nil && !task.done }
-    private var showsWhen: Bool { task.startDate != nil && !task.done }
-    private var hasChips: Bool { showsWhen || showsDue || showsPriority || !labels.isEmpty || !assignees.isEmpty }
+    private var startText: String? { task.startText(display: dateDisplay) }
+    private var hasChips: Bool { startText != nil || showsDue || showsPriority || !labels.isEmpty || !assignees.isEmpty }
     /// The iOS card's subtask count, shown only when some subtasks have their own card in another column (or are
     /// off the board): the in-card list already counts the rest. It covers every subtask, wherever it is.
     private var elsewhereProgress: SubtaskProgress? { subtaskPointers.isEmpty || Self.isMac ? nil : progress }
@@ -245,19 +244,10 @@ struct KanbanCardView: View {
         if let progress = elsewhereProgress {
             CriaChip(text: "\(progress.done)/\(progress.total)", systemImage: "checklist", tint: Color(.mutedForeground))
         }
-        if showsWhen, let start = task.startDate {
-            CriaChip(
-                text: DueDates.label(start, now: Date(), display: dateDisplay),
-                systemImage: TaskSymbol.when, tint: Color(.warningText)
-            )
+        if showsDue, let due = task.dueDate, let text = task.dueText(display: dateDisplay) {
+            CriaChip.due(text, iso: due, repeats: task.repeatAfter > 0)
         }
-        if showsDue, let due = task.dueDate {
-            CriaChip(
-                text: DueDates.label(due, now: Date(), display: dateDisplay),
-                systemImage: task.repeatAfter > 0 ? "repeat" : "flag",
-                tint: DueDates.isDeadlinePressing(due, now: Date()) ? Color(.destructive) : Color(.mutedForeground)
-            )
-        }
+        if let startText { CriaChip.start(startText) }
         if showsPriority { PriorityChip(priority: task.priority) }
         ForEach(labels.prefix(2), id: \.localId) { label in
             CriaChip(
@@ -326,13 +316,8 @@ extension KanbanCardView {
         progress != nil || hasChips || task.repeatAfter > 0 || hasNotes || commentCount > 0
     }
 
-    @ViewBuilder private var whenSignal: some View {
-        if showsWhen, let start = task.startDate {
-            MacSignal(
-                systemImage: TaskSymbol.when, text: DueDates.label(start, now: Date(), display: dateDisplay),
-                tint: MacTheme.marigold
-            )
-        }
+    @ViewBuilder private var startSignal: some View {
+        if let startText { MacSignal(systemImage: TaskSymbol.start, text: startText) }
     }
 
     /// The Mac card's line: the same quiet glyphs as a Mac row (`MacSignal`), in the same order.
@@ -360,13 +345,13 @@ extension KanbanCardView {
                     .help(isExpanded.wrappedValue ? "Hide subtasks" : "Show subtasks")
                 }
             }
-            whenSignal
-            if showsDue, let due = task.dueDate {
+            if showsDue, let due = task.dueDate, let text = task.dueText(display: dateDisplay) {
                 MacSignal(
-                    systemImage: "flag", text: DueDates.label(due, now: Date(), display: dateDisplay),
+                    systemImage: TaskSymbol.due, text: text,
                     tint: DueDates.isDeadlinePressing(due, now: Date()) ? MacTheme.coral : MacTheme.label2
                 )
             }
+            startSignal
             if task.repeatAfter > 0 { MacSignal(systemImage: "repeat", spoken: "Repeats") }
             if showsPriority, let name = TableCells.priorityName(task.priority) {
                 MacSignal(

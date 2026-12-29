@@ -97,7 +97,7 @@ struct GanttScreen: View {
                 ContentUnavailableView {
                     Label("No tasks yet", systemImage: "chart.bar.doc.horizontal")
                 } description: {
-                    Text("Tasks with a start and end date or a deadline show on the timeline.")
+                    Text("Tasks with a start and end date or a due date show on the timeline.")
                 }
                 // The Mac sizes ContentUnavailableView to its content, which left the header and this card floating
                 // mid-window. Fill the pane so the header stays pinned at the top.

@@ -1,7 +1,7 @@
 import CriaKit
 import SwiftUI
 
-/// Table cells drawn as the list draws them (design v2): When in marigold, Deadline with its flag (red once today or
+/// Table cells drawn as the list draws them (design v2): the due date with its calendar (red once today or
 /// past), priority as a dot and its name, done as the list's ring.
 struct TableStyledCell: View {
     let task: TaskRecord
@@ -15,20 +15,20 @@ struct TableStyledCell: View {
         switch column {
         case .startDate:
             if let start = task.startDate {
-                Label(DueDates.label(start, now: now, display: dateDisplay), systemImage: TaskSymbol.when)
+                Label(DueDates.label(start, now: now, display: dateDisplay), systemImage: TaskSymbol.start)
                     .labelStyle(TableIconLabel())
-                    .foregroundStyle(Color(.warningText))
-                    .accessibilityLabel("When: \(DueDates.label(start, now: now))")
+                    .foregroundStyle(Color(.mutedForeground))
+                    .accessibilityLabel(TaskDateText.start(start, now: now))
             } else {
                 blank
             }
         case .dueDate:
             if let due = task.dueDate {
                 let pressing = DueDates.isDeadlinePressing(due, now: now) && !task.done
-                Label(DueDates.label(due, now: now, display: dateDisplay), systemImage: task.repeatAfter > 0 ? "repeat" : "flag")
+                Label(DueDates.label(due, now: now, display: dateDisplay), systemImage: task.repeatAfter > 0 ? "repeat" : TaskSymbol.due)
                     .labelStyle(TableIconLabel())
                     .foregroundStyle(pressing ? Color(.destructive) : Color(.mutedForeground))
-                    .accessibilityLabel("Deadline: \(DueDates.label(due, now: now))")
+                    .accessibilityLabel(TaskDateText.due(due, done: task.done, now: now))
             } else {
                 blank
             }

@@ -18,8 +18,8 @@ import SwiftUI
 
 #Preview("Chips") {
     VStack(alignment: .leading) {
-        CriaChip(text: "Tomorrow", systemImage: "flag")
-        CriaChip(text: "Today", systemImage: "flag", tint: Color(.destructive))
+        CriaChip(text: "Due tomorrow", systemImage: TaskSymbol.due, tint: Color(.primary), textTint: Color(.foreground))
+        CriaChip(text: "Due today", systemImage: TaskSymbol.due, tint: Color(.destructive))
         CriaChip(text: "Errands", dot: Color(.info))
         CriaChip(text: "Selected", tint: Color(.primary), filled: true)
     }
