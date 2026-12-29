@@ -3,13 +3,13 @@
   <channel>
     <title>Cria</title>
     <item>
-      <title>Cria 0.17.0</title>
-      <link>https://github.com/PocketCoder/cria/releases/tag/v0.17.0</link>
-      <pubDate>Mon, 28 Dec 2026 12:31:57 +0000</pubDate>
-      <sparkle:version>48</sparkle:version>
-      <sparkle:shortVersionString>0.17.0</sparkle:shortVersionString>
+      <title>Cria 0.17.1</title>
+      <link>https://github.com/PocketCoder/cria/releases/tag/v0.17.1</link>
+      <pubDate>Tue, 29 Dec 2026 16:23:12 +0000</pubDate>
+      <sparkle:version>49</sparkle:version>
+      <sparkle:shortVersionString>0.17.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/PocketCoder/cria/releases/download/v0.17.0/Cria-macOS.zip" sparkle:edSignature="iQz8ZozoewWHfldGLpks33XG7LEFCfjrDIujaXgmysRu0fQ3dXMhfJwfvr+p0LrvzFZpAWe4dPgtrMaXiE2FDA==" length="19002918" type="application/octet-stream"/>
+      <enclosure url="https://github.com/PocketCoder/cria/releases/download/v0.17.1/Cria-macOS.zip" sparkle:edSignature="Eky1T5fhhPZNIHBoQLtjajl2MCOtj90B137f5eD8igkSeORnDbUrPKVyc72aE5XaTaSwUQdiKCBNb7pdUvHNCw==" length="19014495" type="application/octet-stream"/>
     </item>
   </channel>
 </rss>
