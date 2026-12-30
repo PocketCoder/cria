@@ -9,8 +9,7 @@ session needs before touching code.
 > of agent context — don't re-add a `CLAUDE.md` or the two will diverge.
 
 The earlier Tauri 2 + React app (desktop, and a deprecated iOS build) is archived on the `archive/tauri` branch, with
-its own AGENTS.md. It is not built, tested or released, and `main` and `dev` hold only the Swift apps. Comments in the
-Swift code that say "ported from `src/...`" point at files on that branch.
+its own AGENTS.md. It is not built, tested or released, and `main` and `dev` hold only the Swift apps.
 
 ## Commands
 
@@ -91,8 +90,8 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
 The desktop app (what is left: [ROADMAP.md](ROADMAP.md)). Same XcodeGen
 project and `CriaKit` as iOS; the `CriaMac` target compiles `CriaMac/` plus the iOS app's `CriaApp/` sources (see the
 `excludes` in `project.yml`). Minimum macOS 15. Not sandboxed; no app group, so the database is in
-`Application Support/<bundle id>/Native/`. Nothing here compiles on Linux and nobody has run it on a Mac in this
-repo's history: CI (the `test` job in `ci.yml`) is the only compiler.
+`Application Support/<bundle id>/Native/`. Nothing here compiles on Linux: without a Mac, CI (the
+`test` job in `ci.yml`) is the only compiler. Nightlies are tried by hand on an iPhone and a Mac.
 
 - **Shared code, one rule:** a change to `CriaApp/CriaApp/` must keep iOS identical. Prefer `Platform/PlatformTypes.swift`
   (`PlatformImage`, `Pasteboard`, `ExternalLink`, `Haptics`) and `Platform/MacShims.swift` (macOS-only stand-ins for
