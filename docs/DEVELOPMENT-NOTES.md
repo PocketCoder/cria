@@ -17,7 +17,7 @@ on the code next. What is missing or planned is in [`ROADMAP.md`](../ROADMAP.md)
 
 ## Design system v2 (December 2026)
 
-The design system itself (guide, tokens, and component reference) is in [design-system/](design-system/README.md).
+The design system itself (guide and tokens) is in [design-system/](design-system/README.md).
 
 Coded: Newsreader reading face in the note editor, 12pt minimum text, three radii (`Theme.controlRadius`, `Theme.cardRadius`), deadline tint for due today or overdue with a calendar icon, quieter completion (no burst; the row lingers about a second and a second tap undoes), task lists on the canvas (`criaTaskList()`), `CriaSectionHeading`, a solid Mac sidebar, and Today split into Today and This Evening (timed tasks from 18:00 by default; Settings > Dates and time moves or turns it off). 
 
