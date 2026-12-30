@@ -17,7 +17,7 @@ public struct ReactionUserRecord: Codable, Equatable, Sendable {
 /// Emoji to the users who reacted with it. Stored as a JSON blob on the comment row (migration 014).
 public typealias ReactionMap = [String: [ReactionUserRecord]]
 
-/// A task comment row. Ported from `TaskComment` in `src/db/comments.ts`.
+/// A task comment row.
 public struct CommentRecord: Equatable, Sendable {
     public let localId: String
     /// 0 until the create has been pushed.

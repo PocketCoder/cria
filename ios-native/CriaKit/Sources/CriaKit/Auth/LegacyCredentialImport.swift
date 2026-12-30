@@ -20,7 +20,7 @@ public struct LegacyCredentialImport: Sendable {
     }
 
     /// The Tauri app's keychain item for a bundle ID: stable keeps the original account name, other flavours add a
-    /// suffix (mirrors `account_for` in `src-tauri/src/secure.rs`).
+    /// suffix.
     public static func tauriSlot(bundleIdentifier: String) -> KeychainSlot {
         KeychainSlot(service: "Cria", account: tauriAccount(bundleIdentifier: bundleIdentifier))
     }

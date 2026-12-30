@@ -23,7 +23,7 @@ public struct BlobIdError: Error, Equatable, Sendable, CustomStringConvertible {
     public var description: String { "The file waiting to upload has an invalid name." }
 }
 
-/// Side-store for queued upload bytes, so the SQLite file stays small. Replaces `blobs.rs` in the Tauri app.
+/// Side-store for queued upload bytes, so the SQLite file stays small.
 public protocol BlobStoring: Sendable {
     func write(_ id: String, _ data: Data) throws
     /// Throws `BlobMissingError` when there is no such blob.

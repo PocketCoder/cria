@@ -1,10 +1,10 @@
 import CriaKit
 import SwiftUI
 
-/// One task bar (design v2): a soft tint with the title inside when it fits and beside it when not, progress filling
-/// from the left, a deadline flag at the end (red once pressing) and, for a deadline-only task, a diamond on its day.
-/// Press and hold lifts it: dragging then moves it, with a readout of the new dates under it, and on iOS holding still
-/// opens the task's actions (a right-click on the Mac). The end handles resize. A plain tap opens the task.
+/// One task bar: a soft tint with the title inside when it fits and beside it when not, progress filling from the left,
+/// a deadline flag at the end (red once pressing) and, for a deadline-only task, a diamond on its day. Press and hold
+/// lifts it: dragging then moves it, with a readout of the new dates under it, and on iOS holding still opens the
+/// task's actions (a right-click on the Mac). The end handles resize. A plain tap opens the task.
 struct GanttBar: View {
     /// Handles are 16pt each, so a bar narrower than this has no room for them beside its body.
     private static let minimumWidthForHandles: Double = 48

@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// `task_attachment` `upload`: sends a queued file to the server. Ported from `src/sync/push/attachment.ts`.
+/// `task_attachment` `upload`: sends a queued file to the server.
 ///
 /// Reads the bytes from the side-store, uploads them, turns the pending row into a mirror of the server attachment,
 /// rewrites inline `cria://pending/{id}` references and deletes the bytes. A network error or 5xx backs off and

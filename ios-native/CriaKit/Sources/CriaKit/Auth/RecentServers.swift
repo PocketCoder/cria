@@ -1,7 +1,7 @@
 import Foundation
 
-/// Servers signed in to before, newest first, and the username to prefill for each when "Remember me" was on. Only
-/// ever the username: the password stays out of it. Ported from `recentServers` in `src/stores/settings.ts`.
+/// Servers signed in to before, newest first, and the username to prefill for each when "Remember me" was on. Only ever
+/// the username: the password stays out of it.
 public struct RecentServers {
     public static let serversKey = "cria.login.recentServers"
     public static let usernamesKey = "cria.login.usernames"

@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// Task comment ops. Ported from `src/sync/push/comment.ts`. Server id 0 means the create has not been pushed.
+/// Task comment ops. Server id 0 means the create has not been pushed.
 public struct CommentExecutor: OutboxExecutor {
     public init() {}
 

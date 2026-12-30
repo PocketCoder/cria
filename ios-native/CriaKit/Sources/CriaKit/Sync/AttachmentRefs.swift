@@ -1,9 +1,8 @@
 import Foundation
 
 extension CriaStore {
-    /// Before a push, swaps `cria://pending/{id}` placeholders whose upload has landed for the real attachment URL,
-    /// and strips images whose attachment row is gone. Placeholders still pending are left alone.
-    /// Ported from `resolveUploadedPendingRefs` in `src/sync/attachments.ts`.
+    /// Before a push, swaps `cria://pending/{id}` placeholders whose upload has landed for the real attachment URL, and
+    /// strips images whose attachment row is gone. Placeholders still pending are left alone.
     func resolveUploadedPendingRefs(_ html: String?, serverBase: String,
                                     apiPrefix: String = ApiVersion.apiV1.basePath) throws -> String? {
         let ids = PendingAttachmentRef.findRefs(in: html)

@@ -1,9 +1,8 @@
 import Foundation
 import GRDB
 
-/// A local drag order that wins over the stored order until the stored order changes. Ported from
-/// `useOptimisticOrder.ts`: once the store re-emits a different list (the write landed or a sync arrived),
-/// the stored order wins again, so no explicit clearing is needed.
+/// A local drag order that wins over the stored order until the stored order changes. Once the store re-emits a
+/// different list (the write landed or a sync arrived), the stored order wins again, so no explicit clearing is needed.
 public struct OptimisticOrder: Equatable, Sendable {
     private var base: [String] = []
     private var order: [String] = []

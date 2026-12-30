@@ -1,8 +1,7 @@
 import Foundation
 
-/// Prompt builders and output parsers for the on-device model. Ported from `src/lib/aiPrompts.ts`. Pure: no model,
-/// no database. Design rule: the model never does date maths. Prompts ask for dates in words ("next friday") and the
-/// quick-add parser resolves them.
+/// Prompt builders and output parsers for the on-device model. Pure: no model, no database. Design rule: the model
+/// never does date maths. Prompts ask for dates in words ("next friday") and the quick-add parser resolves them.
 public enum AIPrompts {
     /// On-device context is about 4K tokens; roughly 6K characters is safe.
     public static let maxInputChars = 6000
@@ -273,7 +272,7 @@ public enum AIPrompts {
     // MARK: Errors
 
     /// Native error codes to something a person can act on. `message` is only searched for a code, never shown: it is
-    /// the raw description of an error. Ported from `aiErrorMessage`.
+    /// the raw description of an error.
     public static func errorMessage(_ message: String) -> String {
         let table: [(code: String, text: String)] = [
             ("appleIntelligenceNotEnabled", "Turn on Apple Intelligence in Settings to use this."),

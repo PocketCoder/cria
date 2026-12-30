@@ -1,7 +1,6 @@
 import Foundation
 
-/// Saves user settings without overwriting anything another client wrote. Ported from `saveUserSettings` in
-/// `src/sync/settingsSync.ts` and `src/api/userSettings.ts`.
+/// Saves user settings without overwriting anything another client wrote.
 ///
 /// Vikunja v2.7.0+ takes a merge-patch at `PATCH /api/v2/user/settings/general`: only the changed fields go over the
 /// wire and the server merges them into what it holds at that moment, so a stale copy is never sent back. Older servers

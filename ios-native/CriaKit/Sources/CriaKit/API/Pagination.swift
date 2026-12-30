@@ -20,8 +20,8 @@ public extension ApiClient {
             return response
         }
         let first = try await page(1)
-        // No page count (a proxy can strip the header): keep reading while pages come back full, as the TypeScript
-        // reconcile does. Stopping after page 1 would make reconcile delete every task past it.
+        // No page count (a proxy can strip the header): keep reading while pages come back full. Stopping after page 1
+        // would make reconcile delete every task past it.
         if first.totalPages == 0 {
             var items = try splitJSONArray(first.data)
             var previous = first.data

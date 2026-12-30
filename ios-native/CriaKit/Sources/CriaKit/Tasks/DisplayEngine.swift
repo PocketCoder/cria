@@ -32,8 +32,7 @@ public struct DisplayContext: Sendable {
     }
 }
 
-/// Filter, sort and group over a task list, driven by a `DisplayConfig`. Ported from `applyDisplay` in
-/// `src/lib/displayConfig.ts`, so every list screen shares one engine.
+/// Filter, sort and group over a task list, driven by a `DisplayConfig`. Every list screen shares it.
 public enum DisplayEngine {
     // MARK: Filter
 

@@ -1,7 +1,6 @@
 import Foundation
 
-/// The "Conflicts detected" notification and the hand-off from a tap on it to `ConflictPrompt`. Mirrors
-/// `useConflictNotification` in `src/features/shell/useShellEffects.ts`.
+/// The "Conflicts detected" notification and the hand-off from a tap on it to `ConflictPrompt`.
 enum ConflictNotice {
     private static let identifier = "cria.conflicts"
 

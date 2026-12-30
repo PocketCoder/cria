@@ -2,7 +2,7 @@ import CriaKit
 import SwiftUI
 
 /// The Gantt's date range and its tray of tasks with no dates, remembered on this device. Until a date is chosen the
-/// range follows the tasks. Ported from `useGanttFilters.ts`.
+/// range follows the tasks.
 struct GanttFilterSheet: View {
     @Binding var filters: GanttFilters
     /// The range the tasks give on their own: what the pickers show until a date is chosen.

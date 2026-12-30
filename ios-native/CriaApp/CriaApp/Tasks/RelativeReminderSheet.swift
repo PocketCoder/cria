@@ -2,8 +2,8 @@ import CriaKit
 import SwiftUI
 
 /// A reminder at any distance from the task's due, start or end date: an amount, a unit, before or after, and which
-/// date it follows. Vikunja keeps it relative, so it moves with the date. Spec: `ReminderList.tsx`.
-/// Given `editing`, the sheet opens on that reminder and Save replaces it instead of adding another.
+/// date it follows. Vikunja keeps it relative, so it moves with the date. Given `editing`, the sheet opens on that
+/// reminder and Save replaces it instead of adding another.
 struct RelativeReminderSheet: View {
     let services: AppServices
     let taskLocalId: String

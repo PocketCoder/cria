@@ -7,8 +7,8 @@ struct CommentComposerQuote {
     let html: String
 }
 
-/// A quoted comment (design: comment reply option A, the whole comment quoted): a bar, the author with a jump to the
-/// original, then the quoted text. A quote whose comment is gone says so and has no jump.
+/// A quoted comment: a bar, the author with a jump to the original, then the quoted text. A quote whose comment is gone
+/// says so and has no jump.
 struct CommentQuoteCard: View {
     /// Nil when the quoted comment was deleted.
     let author: String?

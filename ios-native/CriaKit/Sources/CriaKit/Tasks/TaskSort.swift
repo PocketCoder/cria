@@ -55,7 +55,7 @@ enum SortValue: Equatable {
     }
 }
 
-/// Ported from `src/lib/sortEngine.ts`. The desktop builds an SQL ORDER BY; here a comparator gives the same order.
+/// The sort choices for task lists, and the comparator behind them.
 public enum TaskSort {
     public static let options: [SortOption] = [
         option("Manually", .userDefinedOrder, .asc),

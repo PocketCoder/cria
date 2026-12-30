@@ -136,7 +136,7 @@ struct TaskListWidgetView: View {
             title(item)
             if family != .systemSmall, let due = item.due {
                 Spacer(minLength: 4)
-                // The due date: a calendar, red once due today or overdue (design v2).
+                // The due date: a calendar, red once due today or overdue.
                 Label(due, systemImage: "calendar")
                     .labelStyle(.titleAndIcon)
                     .font(.caption)

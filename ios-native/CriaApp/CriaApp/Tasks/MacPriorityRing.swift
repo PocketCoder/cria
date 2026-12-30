@@ -2,9 +2,9 @@
 import CriaKit
 import SwiftUI
 
-/// The macOS design's completion ring (`MCheck` in the handoff): a circle with a 1.5pt priority stroke and a soft
-/// fill. Ticking it pops the ring (360ms) and draws the tick (280ms, 80ms in), every curve spring-smooth. Design system
-/// v2 dropped the ring burst and sparks: completion is quiet. `PriorityCheck` draws this on the Mac.
+/// The Mac's completion ring: a circle with a 1.5pt priority stroke and a soft fill.
+/// Ticking it pops the ring (360ms) and draws the tick (280ms, 80ms in), every curve spring-smooth. `PriorityCheck`
+/// draws this on the Mac.
 struct MacPriorityRing: View {
     let priority: Int
     let isDone: Bool

@@ -92,7 +92,7 @@ enum Theme {
     /// Chips that are the main control (quick add's row on iOS).
     static let largeChip = Font.subheadline.weight(.medium)
     static let caption = Font.footnote
-    /// Design system v2: 12pt is the floor, so the smallest tier is caption (12pt), not caption2 (11pt).
+    /// 12pt is the floor, so the smallest tier is caption (12pt), not caption2 (11pt).
     static let footnote = Font.caption
     static let wordmark = Font.custom(brandFont, size: 34, relativeTo: .largeTitle)
     #if os(macOS)
@@ -105,8 +105,8 @@ enum Theme {
     static let rambleTitle = Font.callout
     #endif
 
-    /// Design system v2 has three radii: controls, cards and full (`Capsule`/`Circle`). Controls are buttons, inputs,
-    /// menus, list and nav rows, picker rows, segmented tracks and Kanban cards.
+    /// There are three radii: controls, cards and full (`Capsule`/`Circle`). Controls are buttons, inputs, menus, list
+    /// and nav rows, picker rows, segmented tracks and Kanban cards.
     static let controlRadius: CGFloat = 8
     /// Cards and sheets: an opened task, Kanban columns, popovers, panels, dialogs. 22 on iOS, concentric with the
     /// device corners on iOS 26; 14 on the Mac. Inset-grouped sections are drawn by the system.

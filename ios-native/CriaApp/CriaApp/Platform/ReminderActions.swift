@@ -2,14 +2,13 @@ import CriaKit
 import Foundation
 import UserNotifications
 
-/// The press-and-hold actions on a reminder notification: Complete and Snooze. Neither opens the app (no
-/// `.foreground` option), so the work happens in whatever process the system wakes for the tap. Mirrors
-/// `registerReminderActions` and `onNotificationAction` in `src/sync/useReminderScheduler.ts`.
+/// The press-and-hold actions on a reminder notification: Complete and Snooze. Neither opens the app (no `.foreground`
+/// option), so the work happens in whatever process the system wakes for the tap.
 enum ReminderActions {
     static let categoryIdentifier = "cria.reminder"
     static let completeIdentifier = "complete"
     static let snoozeIdentifier = "snooze"
-    /// How long Snooze waits before the reminder comes back (10 minutes, as on desktop).
+    /// How long Snooze waits before the reminder comes back (10 minutes).
     static let snoozeInterval: TimeInterval = 10 * 60
     /// Snoozed copies have their own prefix, so the reminder reconcile (which owns `cria.reminder.`) leaves them be.
     static let snoozePrefix = "cria.snooze."

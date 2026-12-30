@@ -15,7 +15,7 @@ private struct PaletteItem: Identifiable {
 }
 
 /// ⌘K: type to filter, ↑ ↓ to move, Return to run, ⌘Return to complete a task. Covers the smart views, projects,
-/// labels, saved filters, commands and, from two characters, tasks, as `src/components/CommandPalette.tsx` does.
+/// labels, saved filters, commands and, from two characters, tasks.
 struct CommandPalette: View {
     let services: AppServices
     let actions: MacActions
@@ -227,7 +227,7 @@ struct CommandPalette: View {
         }
     }
 
-    /// ⌘Return on a task: completes it and stays open, as the desktop palette does.
+    /// ⌘Return on a task: completes it and stays open.
     private func completeChosen() {
         guard shown.indices.contains(chosen), let id = shown[chosen].taskId else { return }
         do {

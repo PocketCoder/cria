@@ -82,9 +82,9 @@ func jsonValuesEqual(_ lhs: Any?, _ rhs: Any?) -> Bool {
 }
 
 extension CriaStore {
-    /// Pre-push divergence check. Compares the server's current payload with the `last_synced` snapshot on the
-    /// conflict fields; on a difference records a conflict and returns true, and the caller must abort the push so
-    /// the user can resolve before the server's version is overwritten. Ported from `checkDivergence`.
+    /// Pre-push divergence check. Compares the server's current payload with the `last_synced` snapshot on the conflict
+    /// fields; on a difference records a conflict and returns true, and the caller must abort the push so the user can
+    /// resolve before the server's version is overwritten.
     func checkDivergence(lastSynced: String?, serverPayload: Data, fields: [String], entityType: String, localId: String) throws -> Bool {
         guard let lastSynced,
               let before = try? JSONSerialization.jsonObject(with: Data(lastSynced.utf8)) as? [String: Any],

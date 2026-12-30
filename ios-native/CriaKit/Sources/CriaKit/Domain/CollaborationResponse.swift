@@ -1,6 +1,6 @@
 import Foundation
 
-/// Server shape for one comment. Mirrors `commentResponseSchema` in `src/domain/comment.ts`.
+/// Server shape for one comment.
 public struct CommentResponse: Decodable, Equatable, Sendable {
     public struct Author: Decodable, Equatable, Sendable {
         public let id: Int?
@@ -23,7 +23,7 @@ public struct CommentResponse: Decodable, Equatable, Sendable {
     public let reactions: [String: [ReactionUser]]?
 }
 
-/// Server shape for one project view. Mirrors `viewResponseSchema` in `src/domain/view.ts`.
+/// Server shape for one project view.
 public struct ViewResponse: Decodable, Equatable, Sendable {
     public enum ViewKind: String, Decodable, Sendable {
         case list, gantt, table, kanban
@@ -84,7 +84,7 @@ public struct ViewResponse: Decodable, Equatable, Sendable {
     }
 }
 
-/// Server shape for one kanban bucket. Mirrors `bucketResponseSchema` in `src/domain/bucket.ts`.
+/// Server shape for one kanban bucket.
 public struct BucketResponse: Decodable, Equatable, Sendable {
     public let id: Int
     public let title: String

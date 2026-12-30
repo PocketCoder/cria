@@ -1,7 +1,7 @@
 import Foundation
 
-/// The view last opened in each project, kept on this device like Vikunja-web's per-project view memory (and the
-/// desktop app's `cria:projectView:<id>`). The value is the view's local id.
+/// The view last opened in each project, kept on this device like Vikunja-web's per-project view memory. The value is
+/// the view's local id.
 public enum ProjectViewMemory {
     public static func key(projectLocalId: String) -> String { "cria.projectView.\(projectLocalId)" }
 

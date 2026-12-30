@@ -14,7 +14,7 @@ public struct KeychainError: Error, Equatable, Sendable, CustomStringConvertible
 }
 
 /// Keychain generic-password item. The account is the bundle ID so a dev and a release flavour
-/// never share a credential (mirrors the per-flavour split of the Tauri apps).
+/// never share a credential.
 public struct KeychainSlot: SecretSlot {
     private let service: String
     private let account: String
@@ -82,7 +82,7 @@ public final class MemorySlot: SecretSlot, @unchecked Sendable {
 }
 
 /// Credential persistence. Everything lives in the one Keychain slot as a JSON blob.
-/// Unlike the Tauri client there is deliberately **no plaintext fallback**: a Keychain error
+/// There is deliberately **no plaintext fallback**: a Keychain error
 /// (for example a locked device) is surfaced to the caller and never causes the token to be written
 /// anywhere else (AGENTS.md "Credentials live in the OS keychain").
 public struct CredentialStore: Sendable {

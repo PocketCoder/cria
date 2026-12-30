@@ -4,8 +4,8 @@ public enum AuthMethod: String, Codable, Sendable {
     case token, password, linkShare
 }
 
-/// The whole credential blob, stored as one JSON value in the Keychain. Mirrors `Credentials` in
-/// `src/auth/storage.ts`; the JSON keys match so a blob is readable by either client.
+/// The whole credential blob, stored as one JSON value in the Keychain. The JSON keys match the older Tauri app's,
+/// whose sign-in can be imported.
 public struct Credentials: Codable, Equatable, Sendable {
     public var serverURL: String
     public var token: String

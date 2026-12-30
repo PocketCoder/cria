@@ -1,6 +1,6 @@
 import Foundation
 
-/// The settings fields the client reads. Missing values fall back to the TypeScript defaults.
+/// The settings fields the client reads. Missing values fall back to defaults.
 public struct UserSettingsSummary: Decodable, Equatable, Sendable {
     public let defaultProjectId: Int?
     public let language: String?
@@ -14,7 +14,7 @@ public struct UserSettingsSummary: Decodable, Equatable, Sendable {
     }
 }
 
-/// Server shape for `GET /user`. Mirrors `userResponseSchema` and `userFromResponse` in `src/domain/user.ts`.
+/// Server shape for `GET /user`.
 public struct UserResponse: Decodable, Equatable, Sendable {
     public let id: Int
     public let username: String
@@ -30,7 +30,7 @@ public struct UserResponse: Decodable, Equatable, Sendable {
     public var resolvedWeekStart: Int { settings?.weekStart ?? 1 }
 }
 
-/// Server shape for one task assignee. Mirrors `assigneeResponseSchema` in `src/domain/task-assignee.ts`.
+/// Server shape for one task assignee.
 public struct AssigneeResponse: Decodable, Equatable, Sendable {
     public let id: Int
     public let username: String?

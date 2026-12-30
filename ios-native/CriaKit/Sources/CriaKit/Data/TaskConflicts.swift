@@ -32,7 +32,7 @@ extension CriaStore {
         return id
     }
 
-    /// Fields compared for conflicts. Mirrors the TypeScript conflict field list for tasks.
+    /// Fields compared for conflicts.
     static let conflictFields = ["title", "description", "done", "due_date"]
 
     static func recordConflictIfDiverged(
@@ -42,8 +42,8 @@ extension CriaStore {
                                      remoteJSON: remoteJSON, fields: conflictFields, now: now)
     }
 
-    /// A pull found a row with a pending local edit whose server copy also changed one of `fields` since the last
-    /// sync: record a conflict (once per pair of snapshots). Ported from `mergeFromServer` in `src/db/syncMerge.ts`.
+    /// A pull found a row with a pending local edit whose server copy also changed one of `fields` since the last sync:
+    /// record a conflict (once per pair of snapshots).
     static func recordConflictIfDiverged(
         _ connection: Database, entityType: String, localId: String, lastSynced: String?, remoteJSON: String,
         fields candidates: [String], now: String

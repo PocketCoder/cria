@@ -18,7 +18,7 @@ public struct TaskGroup: Equatable, Sendable {
 
 public enum SmartViewGrouping {
     /// Overdue (only when there are any, shown first), then due today, then This Evening: today's tasks due at a time
-    /// from 18:00 (design system v2, only when there are any). Ported from `groupToday`, plus the evening split.
+    /// from 18:00 (only when there are any).
     public static func today(_ items: [TaskListItem], now: Date, calendar: Calendar = .cria) -> [TaskGroup] {
         let start = calendar.startOfDay(for: now)
         var overdue: [TaskListItem] = []
@@ -42,7 +42,7 @@ public enum SmartViewGrouping {
     /// The group key of This Evening on Today.
     public static let eveningKey = "evening"
 
-    /// Tasks due today or later, one section per day in date order. Ported from `upcomingFrom` plus the sectioning.
+    /// Tasks due today or later, one section per day in date order.
     public static func upcoming(_ items: [TaskListItem], now: Date, calendar: Calendar = .cria) -> [TaskGroup] {
         let start = calendar.startOfDay(for: now)
         var order: [String] = []
@@ -61,8 +61,7 @@ public enum SmartViewGrouping {
     }
 }
 
-/// Whether any clause in a filter names the `done` field. A filter that does not gets open tasks only,
-/// matching `hasDoneFilter` in the TypeScript.
+/// Whether any clause in a filter names the `done` field. A filter that does not gets open tasks only.
 func filterMentionsDone(_ node: FilterNode?) -> Bool {
     switch node {
     case .none: return false

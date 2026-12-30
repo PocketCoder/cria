@@ -26,7 +26,7 @@ final class SlashMenuTests: XCTestCase {
         XCTAssertEqual(SlashMenu.filter("").count, SlashCommand.allCases.count)
         XCTAssertEqual(SlashMenu.filter("h1"), [.heading1])
         XCTAssertEqual(SlashMenu.filter("HEADING"), [.heading1, .heading2, .heading3])
-        // "strikethrough" contains "hr" too, as in the Tauri filter.
+        // "strikethrough" contains "hr" too.
         XCTAssertEqual(SlashMenu.filter("hr"), [.divider, .strikethrough])
         XCTAssertTrue(SlashMenu.filter("list").contains(.taskList))
         XCTAssertTrue(SlashMenu.filter("nothing like this").isEmpty)

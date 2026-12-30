@@ -1,8 +1,8 @@
 import CriaKit
 import SwiftUI
 
-/// Table cells drawn as the list draws them (design v2): the due date with its calendar (red once today or
-/// past), priority as a dot and its name, done as the list's ring.
+/// Table cells drawn as the list draws them: the due date with its calendar (red once today or past), priority as a dot
+/// and its name, done as the list's ring.
 struct TableStyledCell: View {
     let task: TaskRecord
     let column: TableViewColumn

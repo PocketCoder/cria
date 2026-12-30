@@ -10,7 +10,6 @@ public struct PermissionGroup: Equatable, Sendable {
     public let permissions: [PermissionOption]
 }
 
-/// Ported from `src/lib/apiTokenPermissions.ts`.
 public enum ApiTokenPermissions {
     private static let standard: [(id: String, label: String)] = [
         ("read_all", "Read all"), ("create", "Create"), ("update", "Update"), ("delete", "Delete")

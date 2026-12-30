@@ -52,8 +52,8 @@ private func projectKey(_ text: String) -> String {
     return words.map { String(String.UnicodeScalarView($0)) }.joined(separator: " ")
 }
 
-/// Which project the chip row shows: a typed token wins (no colour, it may not match a real project), else the
-/// chosen project. Ported from `resolveProjectChip`.
+/// Which project the chip row shows: a typed token wins (no colour, it may not match a real project), else the chosen
+/// project.
 public func resolveProjectChip(
     parsedProjectTitle: String?, projects: [ProjectRecord], projectLocalId: String?
 ) -> (title: String?, color: String?) {

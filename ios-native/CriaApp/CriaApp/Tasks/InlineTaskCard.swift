@@ -2,8 +2,8 @@ import CriaKit
 import Observation
 import SwiftUI
 
-/// Design system v2: a task opens in place, as a card in its list, on iOS and the Mac alike. One card is open at a
-/// time per shell; a list row reads this to know whether it is the open one.
+/// A task opens in place, as a card in its list, on iOS and the Mac alike. One card is open at a time per shell; a list
+/// row reads this to know whether it is the open one.
 @MainActor @Observable
 final class InlineTaskState {
     var id: String?

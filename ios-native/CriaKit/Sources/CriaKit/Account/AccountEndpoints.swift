@@ -13,7 +13,7 @@ public enum AccountRequests {
     public static func avatarProvider(_ provider: String) -> JSONBody { ["avatar_provider": .string(provider)] }
 }
 
-/// Avatar sources, in the order `AccountTab.tsx` lists them.
+/// Avatar sources, in the order Settings lists them.
 public enum AvatarProvider: String, CaseIterable, Sendable {
     case standard = "default"
     case initials, gravatar, marble, upload

@@ -98,7 +98,7 @@ public struct WidgetListSnapshot: Equatable, Sendable {
         public let isOverdue: Bool
         /// The due date as a row label ("Tomorrow", "Friday"); nil when undated, and in Today, where every row is today.
         public let due: String?
-        /// Due today or overdue: the due label turns red (design v2's Deadline rule).
+        /// Due today or overdue: the due label turns red.
         public let isDeadlinePressing: Bool
 
         public init(id: String, title: String, isOverdue: Bool, due: String?, isDeadlinePressing: Bool? = nil) {

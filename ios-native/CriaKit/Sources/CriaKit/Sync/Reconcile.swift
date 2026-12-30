@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-/// Removes local rows the server no longer has, and refreshes every task from the same full list. Ported from
-/// `src/sync/reconcile.ts`. A row with a pending local edit (`dirty = 1`) is never removed.
+/// Removes local rows the server no longer has, and refreshes every task from the same full list. A row with a pending
+/// local edit (`dirty = 1`) is never removed.
 extension Puller {
     public func reconcileDeletions() async throws {
         // Rows touched after this moment were created or pushed while the lists were being fetched, so the lists

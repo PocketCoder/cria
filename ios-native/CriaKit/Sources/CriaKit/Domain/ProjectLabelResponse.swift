@@ -1,6 +1,6 @@
 import Foundation
 
-/// Server shape for one project. Mirrors `projectResponseSchema` in `src/domain/project.ts`.
+/// Server shape for one project.
 public struct ProjectResponse: Decodable, Equatable, Sendable {
     public let id: Int
     public let title: String
@@ -22,7 +22,7 @@ public struct ProjectResponse: Decodable, Equatable, Sendable {
     }
 }
 
-/// Server shape for one label. Mirrors `labelResponseSchema` in `src/domain/label.ts`.
+/// Server shape for one label.
 public struct LabelResponse: Decodable, Equatable, Sendable {
     public let id: Int
     public let title: String

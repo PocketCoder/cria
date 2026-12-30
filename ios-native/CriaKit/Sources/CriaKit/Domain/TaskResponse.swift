@@ -1,7 +1,7 @@
 import Foundation
 
-/// Server shape for one task (`GET /tasks`). Mirrors `taskResponseSchema` in `src/domain/task.ts`.
-/// Date fields pass through `normaliseDate`, so the "no date" sentinel decodes to `nil`.
+/// Server shape for one task (`GET /tasks`). Date fields pass through `normaliseDate`, so the "no date" sentinel
+/// decodes to `nil`.
 public struct TaskResponse: Decodable, Equatable, Sendable {
     public struct CreatedBy: Decodable, Equatable, Sendable {
         public let id: Int?
@@ -106,8 +106,7 @@ public struct TaskResponse: Decodable, Equatable, Sendable {
 }
 
 /// One malformed nested item (a comment with a null id, a relation with an odd kind) must not drop the whole task from
-/// a pull, so nested lists decode item by item and skip what does not fit. The TypeScript validates each item with
-/// `safeParse` for the same reason.
+/// a pull, so nested lists decode item by item and skip what does not fit.
 private struct Lossy<Value: Decodable>: Decodable {
     let value: Value?
 
@@ -184,7 +183,7 @@ public enum TaskRelationKind: String, CaseIterable, Sendable {
         .subtask, .parenttask, .related, .blocking, .blocked, .duplicates, .precedes, .follows, .copiedfrom
     ]
 
-    /// The kind the server writes on the other task. Mirrors `inverseRelationKind` in `task.ts`.
+    /// The kind the server writes on the other task.
     public var inverse: TaskRelationKind {
         switch self {
         case .subtask: .parenttask

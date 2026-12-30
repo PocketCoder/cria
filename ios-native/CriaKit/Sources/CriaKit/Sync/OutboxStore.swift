@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// One queued write. Mirrors `OutboxRow` in `src/sync/push/shared.ts`.
+/// One queued write.
 public struct OutboxRow: Equatable, Sendable {
     public let id: Int
     public let entityType: String

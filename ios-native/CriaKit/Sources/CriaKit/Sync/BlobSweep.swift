@@ -1,6 +1,6 @@
 import Foundation
 
-/// Startup sweep of the side-store. Ported from `src/sync/blobSweep.ts`.
+/// Startup sweep of the side-store.
 ///
 /// Whoever ends a queued upload deletes its bytes. A crash between writing the bytes and inserting the row, a failed
 /// delete, or a row dropped some other way leaves a file nothing will remove. This clears such leftovers once per launch.

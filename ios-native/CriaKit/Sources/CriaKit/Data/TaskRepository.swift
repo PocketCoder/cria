@@ -149,7 +149,7 @@ extension CriaStore {
         repeat_after, repeat_mode, updated_at, created_at, created_by_id, identifier, cover_image_id, is_unread
         """
 
-    /// Same order as `listTasksForProject` in `src/db/tasks.ts`. Positions are local per view, so no server sort.
+    /// Positions are local per view, so no server sort.
     static let taskOrder = """
         done ASC, position IS NULL, position ASC, due_date IS NULL, due_date ASC, title COLLATE NOCASE ASC
         """

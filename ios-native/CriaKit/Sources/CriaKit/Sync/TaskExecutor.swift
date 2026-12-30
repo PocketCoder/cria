@@ -7,7 +7,7 @@ let taskConflictFields = [
     "priority", "percent_done", "hex_color", "position"
 ]
 
-/// Task create, update and delete. Ported from `executeTaskOp` in `src/sync/push/task.ts`.
+/// Task create, update and delete.
 public struct TaskExecutor: OutboxExecutor {
     public init() {}
 

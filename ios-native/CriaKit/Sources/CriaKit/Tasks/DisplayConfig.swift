@@ -1,7 +1,7 @@
 import Foundation
 
-// Per-view display options (group, sort, filters, show completed). Ported from `src/lib/displayConfig.ts` and
-// `src/stores/display.ts`. The model, its defaults and its persistence live here; `DisplayEngine` applies it.
+// Per-view display options (group, sort, filters, show completed). The model, its defaults and its persistence live
+// here; `DisplayEngine` applies it.
 
 /// How a list is split into sections.
 public enum DisplayGroupBy: String, Codable, CaseIterable, Sendable {
@@ -276,7 +276,7 @@ public struct DisplaySections: Equatable, Sendable {
 }
 
 /// Saves each view's `DisplayConfig` on this device, in `UserDefaults`, keyed by `DisplayViewKey`. It does not sync:
-/// another iPhone, the desktop app and Vikunja-web each keep their own display options.
+/// another device and Vikunja-web each keep their own display options.
 public enum DisplayConfigStore {
     static let defaultsKey = "cria.display.configs"
 

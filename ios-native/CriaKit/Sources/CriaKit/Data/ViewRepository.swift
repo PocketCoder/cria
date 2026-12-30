@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// A project view row. Ported from `ProjectView` in `src/domain/view.ts`.
+/// A project view row.
 public struct ViewRecord: Equatable, Sendable {
     public let localId: String
     public let serverId: Int?
@@ -84,7 +84,7 @@ public struct ViewUpdate: Sendable {
 }
 
 public enum ViewError: Error, Equatable, CustomStringConvertible {
-    /// The view is a local default that has not synced yet (`PlaceholderViewError` in TypeScript).
+    /// The view is a local default that has not synced yet.
     case placeholder
     /// A project must keep at least one view.
     case lastView

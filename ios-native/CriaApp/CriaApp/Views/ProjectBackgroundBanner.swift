@@ -36,9 +36,9 @@ struct ProjectBackgroundBanner: View {
     }
 }
 
-/// Loads a project's background for the project screen: the cached copy at once, then the server's when it has not
-/// been checked lately. Ported from `useProjectBackground.ts` (blob-store cache, 30 minute stale time). Never blocks
-/// and never throws: offline, the cached copy stays.
+/// Loads a project's background for the project screen: the cached copy at once, then the server's when it has not been
+/// checked lately. A cached copy counts as fresh for 30 minutes. Never blocks and never throws: offline, the cached
+/// copy stays.
 @MainActor
 enum ProjectBackgroundLoader {
     /// When each project's background was last checked against the server, this launch.

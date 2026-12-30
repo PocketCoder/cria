@@ -1,8 +1,7 @@
 import Foundation
 
-/// Allow-list sanitiser for Vikunja descriptions and comments. Port of `src/lib/sanitize.ts`
-/// (DOMPurify config plus the anchor hardening hook), without a DOM: it tokenises, filters
-/// and re-serialises. Text is passed through as written; attribute values are re-quoted.
+/// Allow-list sanitiser for Vikunja descriptions and comments. It works without a DOM: it tokenises, filters and
+/// re-serialises. Text is passed through as written; attribute values are re-quoted.
 public enum HTMLSanitizer {
     static let allowedTags: Set<String> = [
         "p", "br", "strong", "em", "u", "s", "code", "pre", "blockquote",
@@ -26,7 +25,7 @@ public enum HTMLSanitizer {
         return writer.finish()
     }
 
-    /// The `ALLOWED_URI_REGEXP` from the TypeScript config, applied to a lowercased value.
+    /// The addresses a link or image may use, applied to a lowercased value.
     private nonisolated(unsafe) static let uriRegex = try? NSRegularExpression(
         pattern: "^(?:(?:https?|mailto):|cria://pending/|#|/|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))"
     )

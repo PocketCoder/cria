@@ -1,9 +1,9 @@
 import Foundation
 import GRDB
 
-/// `task_label`, `task_assignee` and `task_relation` ops. Ported from `executeTaskLinkOp`.
-/// Payload keys are snake_case (`task_local_id`, `label_local_id`, `user_server_id`, `other_task_local_id`,
-/// `other_task_server_id`, `kind`); camelCase is accepted too. `create` or `add` adds, `delete` or `remove` removes.
+/// `task_label`, `task_assignee` and `task_relation` ops. Payload keys are snake_case (`task_local_id`,
+/// `label_local_id`, `user_server_id`, `other_task_local_id`, `other_task_server_id`, `kind`); camelCase is accepted
+/// too. `create` or `add` adds, `delete` or `remove` removes.
 public struct TaskLinkExecutor: OutboxExecutor {
     public init() {}
 

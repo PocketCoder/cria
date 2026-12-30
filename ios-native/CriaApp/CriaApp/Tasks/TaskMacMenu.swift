@@ -8,7 +8,7 @@ extension Notification.Name {
     static let criaOpenProject = Notification.Name("io.cria.openProject")
 }
 
-/// The Mac task menu from the design handoff (§13): Mark as Done (T), Open (↩), the Due Date, Priority, Labels and
+/// The Mac task menu: Mark as Done (T), Open (↩), the Due Date, Priority, Labels and
 /// Move to submenus, Add to Favourites (S), Copy Link (⌘.), Duplicate and Delete (⌫). The row's context menu and the
 /// inspector's ⋯ menu (which leaves Open out) both build it. The submenus read `TaskMenuChoices`, never the database.
 struct TaskMacMenuItems: View {

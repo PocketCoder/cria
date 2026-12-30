@@ -1,8 +1,7 @@
 import Foundation
 import GRDB
 
-/// Forward-only schema migrations. The `.sql` files are copied verbatim from
-/// `src/db/migrations/` and bundled as resources. Never edit a shipped file; add a new one.
+/// Forward-only schema migrations. The `.sql` files are bundled as resources. Never edit a shipped file; add a new one.
 public enum CriaMigrations {
     /// Applies every bundled migration in version order. Safe to call on an up-to-date database.
     public static func migrate(_ writer: any DatabaseWriter) throws {

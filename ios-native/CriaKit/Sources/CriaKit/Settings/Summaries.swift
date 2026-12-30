@@ -60,8 +60,8 @@ public struct PlannedSummary: Equatable, Sendable {
     public var message: SummaryMessage
 }
 
-/// Morning summary and weekly round-up content and timing. Ported from `src/lib/summaries.ts`; pure, so the app-side
-/// scheduler only has to hand the result to `UNUserNotificationCenter`.
+/// Morning summary and weekly round-up content and timing. Pure, so the app-side scheduler only has to hand the result
+/// to `UNUserNotificationCenter`.
 public enum Summaries {
     public static let morningIdentifier = "cria.summary.morning"
     public static let weeklyIdentifier = "cria.summary.weekly"

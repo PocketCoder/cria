@@ -1,7 +1,6 @@
 import Foundation
 
 /// One OCR'd list item the user can tick, edit or drop before it becomes a task.
-/// Ported from `src/features/shoppingPhoto/photoItems.ts`.
 public struct DraftItem: Equatable, Sendable, Identifiable {
     public let id: Int
     public var text: String

@@ -70,7 +70,7 @@ public func readRefreshCookie(setCookie: String?) -> String? {
     return String(setCookie[range]).removingPercentEncoding
 }
 
-/// Refuses to send a token to a non-https, non-loopback origin. Ported from `guardTokenDestination`.
+/// Refuses to send a token to a non-https, non-loopback origin.
 public func guardDestination(_ baseURL: String) throws {
     guard let url = URL(string: baseURL), let scheme = url.scheme, let host = url.host else {
         throw InsecureDestinationError(message: "Refusing to send credentials to an unparseable URL: \(baseURL)")
@@ -91,8 +91,8 @@ public enum HTTPMethod: String, Sendable {
     case get = "GET", put = "PUT", post = "POST", delete = "DELETE", patch = "PATCH"
 }
 
-/// Raw single-shot network call: circuit breaker, timeout and error mapping. No auth logic, so the
-/// refresh call can use it without recursing. Ported from `fetchOnce` in `src/api/client.ts`.
+/// Raw single-shot network call: circuit breaker, timeout and error mapping. No auth logic, so the refresh call can use
+/// it without recursing.
 public final class HTTPCore: Sendable {
     let transport: any HTTPTransport
     public let breaker: CircuitBreaker

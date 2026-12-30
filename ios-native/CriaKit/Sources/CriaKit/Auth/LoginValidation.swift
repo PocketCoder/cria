@@ -1,7 +1,6 @@
 import Foundation
 
 /// Client-side checks and error text for the login and account forms.
-/// Ported from `serverUrlSchema` and `messageFor` in `loginHelpers.ts` and from `accountValidation.ts`.
 public enum LoginValidation {
     static let loopbackHosts: Set<String> = ["localhost", "127.0.0.1", "::1", "[::1]"]
     public static let invalidURLMessage = "Use https:// or a loopback address (localhost/127.0.0.1) for http://"

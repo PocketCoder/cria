@@ -18,7 +18,7 @@ struct GanttHeadingLabel: View {
 }
 
 #if os(macOS)
-/// The task column beside the timeline (design v2): the list's priority rings and titles, one 40pt row per bar.
+/// The task column beside the timeline: the list's priority rings and titles, one 40pt row per bar.
 struct GanttTaskColumn: View {
     let nodes: [GanttNode]
     let rows: GanttRows

@@ -1,9 +1,9 @@
 import CriaKit
 import SwiftUI
 
-/// Design system v2's section heading for task lists: the headline in semibold, in the accent (or a given tint), with
-/// an optional filled symbol before it and a hairline under it. Replaces plain headline text and uppercase eyebrows in
-/// lists; Settings and form sheets keep the system's section headers.
+/// The section heading for task lists: the headline in semibold, in the accent (or a given tint), with an optional
+/// filled symbol before it and a hairline under it. Replaces plain headline text and uppercase eyebrows in lists;
+/// Settings and form sheets keep the system's section headers.
 struct CriaSectionHeading<Trailing: View>: View {
     let title: String
     var systemImage: String?

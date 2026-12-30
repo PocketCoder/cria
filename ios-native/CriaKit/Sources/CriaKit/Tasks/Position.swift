@@ -1,6 +1,6 @@
 import Foundation
 
-/// How a drag reorder should be persisted. Ported from `src/lib/position.ts`.
+/// How a drag reorder should be persisted.
 public enum ReorderPlan: Equatable, Sendable {
     /// One strictly-between position write is enough.
     case midpoint(Double)

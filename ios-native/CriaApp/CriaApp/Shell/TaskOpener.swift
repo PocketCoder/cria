@@ -89,13 +89,13 @@ enum TaskCommand: String, Sendable {
     case done, due, priority, labels, move, favourite, copyLink, subscribe, delete
 }
 
-/// The desktop app's other task keys (`a`, `c`, `.`, `..`, `...`), carried out by `TaskCommandHandler` itself.
-/// Posted with the same notification as `TaskCommand`.
+/// The other task keys (`a`, `c`, `.`, `..`, `...`), carried out by `TaskCommandHandler` itself. Posted with the same
+/// notification as `TaskCommand`.
 enum TaskShortcut: String, Sendable {
     case assign, colour, copyIdentifier, copyIdentifierTitle, copyIdentifierTitleLink
 
     /// What the copy keys put on the clipboard: the server's identifier ("PROJ-42", or the title before the first
-    /// sync), then the title, then the link, as in `TaskDetail.tsx`.
+    /// sync), then the title, then the link.
     func copiedText(_ task: TaskRecord, link: URL?) -> String? {
         let identifier = task.identifier ?? task.title
         switch self {

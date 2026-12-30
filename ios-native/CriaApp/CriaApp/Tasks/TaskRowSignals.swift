@@ -1,7 +1,7 @@
 import CriaKit
 import SwiftUI
 
-/// The small signals on a task row, as on Tauri's `TaskRowCore`: a paperclip when it has attachments, the checklist
+/// The small signals on a task row: a paperclip when it has attachments, the checklist
 /// count from the description, the task's own progress between 0 and 100%, a dot in the task's colour, and the repeat glyph. All of it
 /// comes from the list snapshot (`TaskListItem`), so a row runs no query of its own.
 struct TaskRowSignals: View {

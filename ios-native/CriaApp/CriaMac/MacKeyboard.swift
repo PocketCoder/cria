@@ -2,10 +2,10 @@ import AppKit
 import CriaKit
 import SwiftUI
 
-/// Single-key and two-key shortcuts from the desktop app (`src/lib/shortcuts.ts`). A key-down monitor rather than
-/// SwiftUI focus: nothing has to hold focus for them to work, and the sidebar's type-to-select never sees them. Keys
-/// are left alone while a text field or text view is being typed in, while a sheet is up, and with any modifier held.
-/// `g` and the dots wait one second for the rest of their sequence.
+/// Single-key and two-key shortcuts. A key-down monitor rather than SwiftUI focus: nothing has to hold focus for them
+/// to work, and the sidebar's type-to-select never sees them. Keys are left alone while a text field or text view is
+/// being typed in, while a sheet is up, and with any modifier held. `g` and the dots wait one second for the rest of
+/// their sequence.
 @MainActor
 final class KeySequencer {
     private enum Pending: Equatable { case goTo, dots(Int) }

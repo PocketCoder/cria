@@ -1,9 +1,8 @@
 import Foundation
 
-/// Wire body for a task create or update. Ported from `taskToBody` in `src/sync/push/task.ts`.
-/// Every quirk here fixed a real server error: `hex_color` goes raw (a `#` causes a 500), `is_favorite` is always
-/// sent (omitting it breaks un-favouriting),
-/// `repeat_after` and `repeat_mode` are sent even when 0, and `project_id` is included on a move.
+/// Wire body for a task create or update. Every quirk here fixed a real server error: `hex_color` goes raw (a `#`
+/// causes a 500), `is_favorite` is always sent (omitting it breaks un-favouriting), `repeat_after` and `repeat_mode`
+/// are sent even when 0, and `project_id` is included on a move.
 public struct ReminderBody: Equatable, Sendable {
     public var reminder: String?
     public var relativePeriod: Int?
@@ -50,8 +49,8 @@ public func taskToBody(_ task: TaskRecord, projectServerId: Int? = nil, reminder
     return body
 }
 
-/// Vikunja wants a full ISO 8601 datetime with an offset. A date-only value (from a date picker) becomes
-/// midnight in `timeZone`. Ported from `normaliseDateForServer`.
+/// Vikunja wants a full ISO 8601 datetime with an offset. A date-only value (from a date picker) becomes midnight in
+/// `timeZone`.
 public func normaliseDateForServer(_ date: String?, timeZone: TimeZone = .current) -> String? {
     guard let date, !date.isEmpty else { return nil }
     let hasTime = date.count > 10 && ["T", " "].contains(String(date[date.index(date.startIndex, offsetBy: 10)]))

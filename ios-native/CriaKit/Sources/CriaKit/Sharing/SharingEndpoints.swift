@@ -11,8 +11,8 @@ private func pathSegment(_ text: String) -> String {
 
 private func single(_ key: String, _ value: JSONValue) -> JSONBody { [key: value] }
 
-/// Project sharing and teams. Vikunja verbs: GET read, PUT create, POST update, DELETE delete.
-/// Ported from `src/api/projectShares.ts` and `src/api/teams.ts`. Online only, like the web client.
+/// Project sharing and teams. Vikunja verbs: GET read, PUT create, POST update, DELETE delete. Online only, like the
+/// web client.
 public extension ApiClient {
     // MARK: Users
 

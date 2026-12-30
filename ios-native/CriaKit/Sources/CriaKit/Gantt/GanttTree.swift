@@ -13,7 +13,7 @@ public enum GanttMetrics {
     public static let defaultSpanDays = 7
 }
 
-/// One row of the Gantt tree: a task with its indent level and effective day range. Ported from `GanttTaskNode`.
+/// One row of the Gantt tree: a task with its indent level and effective day range.
 public struct GanttNode: Equatable, Sendable {
     public var taskLocalId: String
     public var title = ""
@@ -95,8 +95,7 @@ struct SpanResolver {
     }
 }
 
-/// Ported from `buildGanttTaskTree.ts`. Dates are integer day numbers (UTC midnight days since the epoch) so
-/// pixel maths never shifts with the time zone.
+/// Dates are integer day numbers (UTC midnight days since the epoch) so pixel maths never shifts with the time zone.
 public enum GanttTree {
     /// ISO timestamp to UTC day number, nil for empty or invalid input.
     /// All-day values (UTC midnight) keep the day that was picked; timed values fall on the local day, so a task due at

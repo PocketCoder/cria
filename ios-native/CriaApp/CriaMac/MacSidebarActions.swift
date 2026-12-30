@@ -198,8 +198,8 @@ struct MacProjectMenu: View {
     }
 }
 
-/// `g a`: every label, with new, edit and delete, as the desktop app's label manager. Its own edit and delete state: the
-/// window's sheets cannot present over this one.
+/// `g a`: every label, with new, edit and delete. Its own edit and delete state: the window's sheets cannot present
+/// over this one.
 private struct MacLabelManager: View {
     let services: AppServices
     @Environment(\.dismiss) private var dismiss

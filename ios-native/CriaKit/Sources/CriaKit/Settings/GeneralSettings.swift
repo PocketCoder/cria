@@ -5,7 +5,7 @@ import Foundation
 ///
 /// Week start is read by the Upcoming week strip and the weekly round-up. Timezone is read by `TimeZone.criaServerSetting`
 /// (the zone date-only values are normalised in when pushed). Language is stored and sent to the server (so
-/// Vikunja-web and emails use it) but the iOS UI is not localised, as in the Tauri build.
+/// Vikunja-web and emails use it) but the app itself is not localised.
 public struct GeneralSettings: Equatable, Sendable {
     public var name: String
     public var emailRemindersEnabled: Bool

@@ -1,8 +1,7 @@
 import Foundation
 
-/// Placeholder `<img>` source for an image whose upload is still queued: `cria://pending/{attachmentLocalId}`.
-/// Ported from `src/lib/pendingAttachmentRef.ts`. Matching stops at the end of the id, so one id that happens to
-/// prefix another is never rewritten by mistake.
+/// Placeholder `<img>` source for an image whose upload is still queued: `cria://pending/{attachmentLocalId}`. Matching
+/// stops at the end of the id, so one id that happens to prefix another is never rewritten by mistake.
 enum PendingAttachmentRef {
     static let prefix = "cria://pending/"
     private static let refPattern = "cria://pending/([A-Za-z0-9_-]+)"

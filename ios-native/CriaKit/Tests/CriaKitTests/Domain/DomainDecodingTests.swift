@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import CriaKit
 
-/// Ported from `tests/unit/domain.test.ts`. Fixtures mirror the Vikunja API payloads.
+/// Fixtures mirror the Vikunja API payloads.
 final class DomainDecodingTests: XCTestCase {
     private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
         try JSONDecoder().decode(type, from: Data(json.utf8))

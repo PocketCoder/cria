@@ -1,7 +1,7 @@
 import Foundation
 
 /// A text-in, text-out language model. The app target supplies the Apple Foundation Models implementation; tests
-/// supply a stub. Replaces the Tauri `ai_generate` bridge.
+/// supply a stub.
 public protocol OnDeviceModel: Sendable {
     /// "available", or why the model cannot run (`appleIntelligenceNotEnabled`, `deviceNotEligible`, `modelNotReady`,
     /// `unsupportedOS`). Never throws.

@@ -16,7 +16,7 @@ enum ProjectDuplicate {
 }
 
 /// A project's details: identifier, parent, task counts, owner and dates, with Duplicate. The owner and creation date
-/// come from the server, so they are missing offline. Ported from `ProjectInfoModal.tsx`.
+/// come from the server, so they are missing offline.
 struct ProjectInfoSheet: View {
     let services: AppServices
     let projectLocalId: String

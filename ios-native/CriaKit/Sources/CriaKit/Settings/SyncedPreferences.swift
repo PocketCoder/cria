@@ -1,13 +1,12 @@
 import Foundation
 
-/// The display prefs that follow the account across devices, kept in `frontend_settings.cria` with the same keys and
-/// values as the desktop app (`SYNCED_PREF_KEYS` in `src/sync/settingsSync.ts`).
+/// The display prefs that follow the account across devices, kept in `frontend_settings.cria`.
 public enum SyncedPreferences {
     static let colorScheme = "colorScheme"
     static let dateFormat = "dateFormat"
     static let timeFormat = "timeFormat"
     static let playSound = "playSoundWhenDone"
-    /// Cria-only, so desktop leaves it alone; the iOS task screen reads it.
+    /// Read by the iOS task screen.
     static let taskDetailOrder = "taskDetailOrder"
 
     /// Server values laid over the local prefs. Unknown or missing values leave the local one alone.

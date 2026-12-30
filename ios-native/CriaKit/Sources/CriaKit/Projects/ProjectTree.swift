@@ -10,7 +10,7 @@ public struct ProjectTreeRow: Equatable, Sendable {
 
 public enum ProjectTree {
     /// Projects shown in the tree. Negative server ids are Vikunja pseudo-projects (-1 Favorites, below that saved
-    /// filters), which render elsewhere. Ported from `visibleProjectList` in `sidebarLogic.ts`.
+    /// filters), which render elsewhere.
     public static func visible(_ projects: [ProjectRecord], includeArchived: Bool = false) -> [ProjectRecord] {
         projects.filter { project in
             let real = project.serverId.map { $0 > 0 } ?? true
@@ -38,7 +38,7 @@ public enum ProjectTree {
         return index
     }
 
-    /// Direct children of `parentLocalId` (nil = roots). Ported from `childProjectsOf`.
+    /// Direct children of `parentLocalId` (nil = roots).
     public static func children(of parentLocalId: String?, in projects: [ProjectRecord]) -> [ProjectRecord] {
         childIndex(projects)[parentLocalId] ?? []
     }

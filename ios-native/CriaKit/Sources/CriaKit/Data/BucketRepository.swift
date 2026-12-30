@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// A kanban bucket row. Ported from `Bucket` in `src/domain/bucket.ts`.
+/// A kanban bucket row.
 public struct BucketRecord: Equatable, Sendable {
     public let localId: String
     public let serverId: Int?

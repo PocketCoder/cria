@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-/// Project ops. Ported from `src/sync/push/project.ts`. Unlike the TypeScript body, `is_favorite` is always sent:
-/// Vikunja's project POST replaces the whole object (AGENTS.md), so omitting it would un-favourite on the server.
+/// Project ops. `is_favorite` is always sent: Vikunja's project POST replaces the whole object (AGENTS.md), so omitting
+/// it would un-favourite on the server.
 public struct ProjectExecutor: OutboxExecutor {
     public init() {}
 
@@ -119,7 +119,7 @@ extension CriaStore {
     }
 }
 
-/// Label ops. Ported from `src/sync/push/label.ts`.
+/// Label ops.
 public struct LabelExecutor: OutboxExecutor {
     public init() {}
 

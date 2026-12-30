@@ -50,7 +50,7 @@ public struct ThemePair: Equatable, Sendable {
     public let dark: ColorSpec
 }
 
-/// Semantic colours. Values are ported from `src/styles/globals.css` (light block and the dark block).
+/// Semantic colours. Each has a light and a dark value.
 public enum ThemeToken: String, CaseIterable, Sendable {
     case background, card, foreground, muted, mutedForeground, border, input
     case primary, primaryForeground, primarySoft

@@ -6,8 +6,8 @@ import UIKit
 import AppKit
 #endif
 
-/// Design system v2: the widgets wear Cria's own colours (the Fleece canvas, Llama purple, coral for overdue) instead
-/// of the system's. The app's `Color(ThemeToken)` is not in this target, so this builds the same light and dark pair.
+/// The widgets wear Cria's own colours (the Fleece canvas, Llama purple, coral for overdue) instead of the system's.
+/// The app's `Color(ThemeToken)` is not in this target, so this builds the same light and dark pair.
 enum WidgetTheme {
     static func color(_ token: ThemeToken) -> Color {
         #if canImport(UIKit)

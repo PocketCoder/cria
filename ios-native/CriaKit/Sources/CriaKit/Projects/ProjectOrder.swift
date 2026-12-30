@@ -1,9 +1,8 @@
 import Foundation
 import GRDB
 
-/// Sidebar drag reorder for projects, among siblings only (as the desktop app). The push sends the whole row, so a
-/// changed position goes to the server with the next project update. Ported from `computeDropPosition` in
-/// `src/features/projects/sidebarLogic.ts`, using the same position maths as task and view reorders.
+/// Sidebar drag reorder for projects, among siblings only. The push sends the whole row, so a changed position goes to
+/// the server with the next project update. Uses the same position maths as task and view reorders.
 extension CriaStore {
     /// Persists a move: one midpoint write when the neighbours leave room, otherwise even steps for the whole list.
     /// `orderedLocalIds` is the siblings' order after the move.

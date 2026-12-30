@@ -3,8 +3,7 @@ import PhotosUI
 import SwiftUI
 
 /// A project's background: upload a photo, pick one from Unsplash (when the server offers it) or remove it. Online
-/// only, with no outbox: each change is sent at once, with a spinner while it runs and the error if it fails. Ported
-/// from `ProjectBackgroundModal.tsx`.
+/// only, with no outbox: each change is sent at once, with a spinner while it runs and the error if it fails.
 struct ProjectBackgroundView: View {
     let services: AppServices
     let project: ProjectRecord

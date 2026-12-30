@@ -2,7 +2,6 @@ import Foundation
 
 /// Reading and changing Vikunja's `settings.frontend_settings`, the free-form JSON blob the server stores and returns
 /// verbatim. Vikunja-web keeps its own prefs there and so may other clients; Cria keeps its prefs under a `cria` key.
-/// Ported from `src/sync/frontendSettings.ts`.
 ///
 /// Pure: no store, no network. The one rule: a change sets only the keys it names and passes every other key
 /// through untouched, known or not.

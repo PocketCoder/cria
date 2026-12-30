@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The Mac surfaces and text shades from the macOS design handoff (its tokens table). The brand colours stay in
+/// The Mac surfaces and text shades. The brand colours stay in
 /// `ThemeToken`; these are only the window-level greys the iOS palette has
 /// no name for. Light and dark follow the window's appearance.
 enum MacTheme {
@@ -9,8 +9,8 @@ enum MacTheme {
     static let window = dynamic(light: 0xFDFCFA, dark: 0x0F0F14)
     /// The inspector.
     static let inspector = dynamic(light: 0xF9F8F5, dark: 0x14141A)
-    /// The sidebar (design system v2): a solid Fleece a shade darker than the content column, so its text never sits
-    /// on blurred content. Glass stays for floating chrome.
+    /// The sidebar: a solid Fleece a shade darker than the content column, so its text never sits on blurred content.
+    /// Glass stays for floating chrome.
     static let sidebar = dynamic(light: 0xF5F3EF, dark: 0x17161D)
     /// Field boxes and project info cards.
     static let cell = dynamic(light: 0xF5F4F0, dark: 0x1A1A20)

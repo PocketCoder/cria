@@ -30,7 +30,7 @@ private struct LoginResponse: Decodable {
     let token: String?
 }
 
-/// Unauthenticated login calls. Ported from `src/api/login.ts` and `LoginScreen.tsx`.
+/// Unauthenticated login calls.
 public struct LoginService: Sendable {
     let core: HTTPCore
     let resolver: VersionResolver?

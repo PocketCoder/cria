@@ -1,8 +1,7 @@
 import CriaKit
 import SwiftUI
 
-/// Devices signed in to this account. Swipe to revoke; revoking this device signs it out. Ported from
-/// `SessionsSection.tsx`.
+/// Devices signed in to this account. Swipe to revoke; revoking this device signs it out.
 struct SessionsView: View {
     let services: AppServices
     /// Revoking this device's own session signs it out; the app then shows the sign-in screen.

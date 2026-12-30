@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// View ops. Ported from `src/sync/push/view.ts`.
+/// View ops.
 public struct ViewExecutor: OutboxExecutor {
     public init() {}
 
@@ -150,7 +150,7 @@ extension CriaStore {
     }
 }
 
-/// Bucket ops. Ported from `executeBucketOp` in `src/sync/push/kanban.ts`.
+/// Bucket ops.
 public struct BucketExecutor: OutboxExecutor {
     public init() {}
 

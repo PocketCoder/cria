@@ -33,8 +33,7 @@ public struct TaskListItem: Equatable, Sendable {
     }
 }
 
-/// Task-list progress counted from a description's HTML. Ported from `countChecklistItems` in
-/// `src/features/tasks/taskRowHelpers.ts`.
+/// Task-list progress counted from a description's HTML.
 public struct ChecklistCount: Equatable, Sendable {
     public let checked: Int
     public let total: Int

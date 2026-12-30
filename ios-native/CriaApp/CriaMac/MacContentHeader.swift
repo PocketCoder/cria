@@ -47,9 +47,8 @@ extension MacContentHeader where Trailing == EmptyView {
     }
 }
 
-/// A group of task rows (design system v2's section heading): SF 15 semibold title, an optional filled symbol before it
-/// (Today's star, This Evening's moon), the count in the tertiary shade, an optional action on the right and a hairline
-/// under it.
+/// A group of task rows: SF 15 semibold title, an optional filled symbol before it (Today's star, This Evening's moon),
+/// the count in the tertiary shade, an optional action on the right and a hairline under it.
 struct MacGroupHeader: View {
     let title: String
     var count: Int?
@@ -95,7 +94,7 @@ struct MacGroupHeader: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 4)
         }
-        // The handoff's 22pt between groups, less the first group's gap under the screen header.
+        // 22pt between groups, less the first group's gap under the screen header.
         .padding(.top, 16)
         .textCase(nil)
     }

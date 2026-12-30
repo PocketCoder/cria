@@ -1,8 +1,7 @@
 import Foundation
 import GRDB
 
-/// A task in a list with its nesting depth, for showing subtasks under their parent. Ported from
-/// `src/features/tasks/taskTree.ts`.
+/// A task in a list with its nesting depth, for showing subtasks under their parent.
 public struct NestedTaskItem: Equatable, Sendable, Identifiable {
     public let item: TaskListItem
     public let depth: Int

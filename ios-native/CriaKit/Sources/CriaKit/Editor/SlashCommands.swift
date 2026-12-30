@@ -1,7 +1,7 @@
 import Foundation
 
-/// One entry of the editor's slash menu: a format the formatting bar already offers. Ported from `COMMANDS` in
-/// `src/features/task-detail/editorCommands.tsx`; the keys are the same, so "/h1" and "/hr" work as in Vikunja-web.
+/// One entry of the editor's slash menu: a format the formatting bar already offers. The keys are the same, so "/h1"
+/// and "/hr" work as in Vikunja-web.
 public enum SlashCommand: String, CaseIterable, Sendable, Equatable {
     case heading1, heading2, heading3, bulletList, numberedList, taskList, quote, codeBlock, divider
     case bold, italic, underline, strikethrough, image
@@ -103,8 +103,8 @@ public enum SlashKey: Equatable, Sendable {
     case next, previous, execute, close
 }
 
-/// The slash menu's rules: when it opens, what it lists and which keys it takes. Ported from `matchSlashQuery`,
-/// `filterCommands`, `slashKeyAction` and `stepSlashIndex` in the Tauri editor, and unit tested without a device.
+/// The slash menu's rules: when it opens, what it lists and which keys it takes. Kept apart from the editor so they can
+/// be tested without a device.
 public enum SlashMenu {
     /// The command query when the text before the caret ends in a "/" that starts the text or follows whitespace,
     /// followed by word characters only; nil otherwise. `textBeforeCaret` is the caret's paragraph up to the caret.

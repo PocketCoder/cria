@@ -6,8 +6,8 @@ public enum GanttNudgeEdge: Equatable, Sendable {
 }
 
 extension GanttGeometry {
-    /// A one-day keyboard nudge of a bar (`direction` is -1 or 1): both edges move, or only the start or the end,
-    /// which never cross. Nil for a dateless placeholder or no direction. Ported from `nudgeBar`.
+    /// A one-day keyboard nudge of a bar (`direction` is -1 or 1): both edges move, or only the start or the end, which
+    /// never cross. Nil for a dateless placeholder or no direction.
     public static func nudge(_ days: GanttDays, direction: Int, edge: GanttNudgeEdge) -> (start: Int, end: Int)? {
         guard direction != 0, !days.dateless else { return nil }
         switch edge {

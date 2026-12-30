@@ -1,9 +1,8 @@
 import Foundation
 
 public extension ApiClient {
-    /// A project's background image bytes, or nil when it has none. A 404, or a JSON answer where image bytes should
-    /// be (the server does that for projects without one), both mean "no background". Ported from
-    /// `fetchProjectBackground` in `src/api/projects.ts`.
+    /// A project's background image bytes, or nil when it has none. A 404, or a JSON answer where image bytes should be
+    /// (the server does that for projects without one), both mean "no background".
     func projectBackground(projectId: Int) async throws -> Data? {
         let response = try await send(.get, "/projects/\(projectId)/background")
         if response.status == 404 { return nil }
@@ -38,7 +37,7 @@ public extension ApiClient {
 
 /// A project's background image cached in the blob store so it shows offline and straight after launch. Online, the
 /// server wins: its image replaces the cached bytes and "no background" deletes them. If the server cannot be reached
-/// the cached copy is used. Ported from `src/lib/projectBackgroundCache.ts` and `clearBackgroundCache.ts`.
+/// the cached copy is used.
 public struct ProjectBackgroundCache: Sendable {
     private let blobs: any BlobStoring
 

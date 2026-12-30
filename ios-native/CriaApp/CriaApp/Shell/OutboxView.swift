@@ -10,7 +10,7 @@ struct OutboxData: Equatable, Sendable {
 }
 
 /// The sync queue: changes waiting to go out, and changes that ran out of retries. Retry puts a failed change back in
-/// the queue; discard drops it (the item on this device stays as it is). Mirrors `OutboxModal.tsx`.
+/// the queue; discard drops it (the item on this device stays as it is).
 struct OutboxView: View {
     let services: AppServices
     @State private var live: LiveValue<OutboxData>

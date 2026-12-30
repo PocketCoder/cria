@@ -44,7 +44,7 @@ struct KanbanCardView: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
     #if os(macOS)
-    /// Design v2 board: cards take the card radius.
+    /// Cards take the card radius.
     static let radius: CGFloat = Theme.cardRadius
     // The Mac card: padding 10, a 16pt ring and an SF 13/17 title.
     private static let ringSize: CGFloat = 16
@@ -91,8 +91,7 @@ struct KanbanCardView: View {
             #endif
         }
         #if os(macOS)
-        // Design system v2: a flat card, white (or #212128) with a hairline border and no shadow, and a 2pt primary
-        // ring when open.
+        // A flat card, white (or #212128) with a hairline border and no shadow, and a 2pt primary ring when open.
         .background(MacTheme.card, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .overlay {
             let selected = openTaskState?.id == task.localId
@@ -102,7 +101,7 @@ struct KanbanCardView: View {
         // One hand cursor for the card, in place of one hover tracker per button in it.
         .macPointerArea()
         #else
-        // Design system v2: a flat card with a hairline border.
+        // A flat card with a hairline border.
         .background(Color(.cell), in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(Color(.border), lineWidth: 1)

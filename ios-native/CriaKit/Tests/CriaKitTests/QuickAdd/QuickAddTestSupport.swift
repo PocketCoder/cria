@@ -9,7 +9,7 @@ let utcCalendar: Calendar = {
     return calendar
 }()
 
-/// Wed 2026-05-27 10:00 UTC, as in the TypeScript tests.
+/// Wed 2026-05-27 10:00 UTC.
 let quickAddNow = DueDates.parse("2026-05-27T10:00:00Z") ?? Date()
 
 func parse(_ input: String, mode: QuickAddMagicMode = .default) -> QuickAddResult {

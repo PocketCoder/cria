@@ -15,7 +15,7 @@ struct TaskRowLink: View {
     @Environment(\.preferences) private var preferences
     /// Set by the Mac shell: opens the task in the floating inspector (All details) instead of pushing it.
     @Environment(\.taskOpener) private var openTask
-    /// Design system v2: a tap opens the row in place as a card. Nil inside a sheet, where the row opens as before.
+    /// A tap opens the row in place as a card. Nil inside a sheet, where the row opens as before.
     @Environment(\.inlineTaskState) private var inline
     @State private var failure: String?
     /// Add subtask, from the press-and-hold menu.
@@ -247,7 +247,7 @@ extension TaskRowLink {
         return { openTask(localId) }
     }
 
-    /// The Mac task menu from the design handoff: done and open, the date, priority, label and project submenus, then
+    /// The Mac task menu: done and open, the date, priority, label and project submenus, then
     /// favourite, link, duplicate and delete. Every item runs the same action as the iOS menu.
     @ViewBuilder fileprivate var macMenuItems: some View {
         TaskMacMenuItems(
@@ -306,8 +306,8 @@ extension TaskRowLink {
         attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }
     }
 
-    /// Undoing a done task saves at once. Completing shows the done state and saves about a second later (design system
-    /// v2), so the tick is seen and a mis-tap can be undone in place. Leaving the screen or the app saves at once.
+    /// Undoing a done task saves at once. Completing shows the done state and saves about a second later, so the tick
+    /// is seen and a mis-tap can be undone in place. Leaving the screen or the app saves at once.
     private func toggle() {
         let localId = item.task.localId
         pendingSave?.cancel()

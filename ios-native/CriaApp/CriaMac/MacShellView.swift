@@ -13,7 +13,7 @@ struct MacShellView: View {
     @State private var undoCenter = UndoCenter()
     @State private var inbox = NotificationInbox()
     @State private var firstSync = FirstSyncGate()
-    /// Design system v2: the task open as a card in its list; ⌘I opens it in the floating inspector.
+    /// The task open as a card in its list; ⌘I opens it in the floating inspector.
     @State private var inlineTask = InlineTaskState()
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no account, so no notifications to poll.

@@ -16,7 +16,7 @@ struct ShellView: View {
     @State private var undoCenter = UndoCenter()
     @State private var inbox = NotificationInbox()
     @State private var firstSync = FirstSyncGate()
-    /// Design system v2: the task open as a card in its list.
+    /// The task open as a card in its list.
     @State private var inlineTask = InlineTaskState()
     @Environment(\.scenePhase) private var scenePhase
     /// A share link has no account, so no notifications to poll.
@@ -251,7 +251,7 @@ private struct TimerAccessory: ViewModifier {
     }
 }
 
-/// Root screen of each tab. 
+/// Root screen of each tab.
 struct TabRoot: View {
     let tab: AppTab
     let services: AppServices

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Client-side checks before the account endpoints. Nil means valid. Ported from `src/lib/accountValidation.ts`.
+/// Client-side checks before the account endpoints. Nil means valid.
 public enum AccountValidation {
     public static func newPassword(_ password: String, confirm: String) -> String? {
         if password != confirm { return "Passwords do not match" }

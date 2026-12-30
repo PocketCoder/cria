@@ -1,6 +1,6 @@
 import Foundation
 
-/// A login session on the server (`GET /user/sessions`). Ported from `src/api/sessions.ts`.
+/// A login session on the server (`GET /user/sessions`).
 public struct UserSession: Equatable, Sendable, Identifiable {
     public let id: String
     public let deviceInfo: String

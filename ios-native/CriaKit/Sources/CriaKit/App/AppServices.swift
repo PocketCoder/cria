@@ -1,8 +1,8 @@
 import Foundation
 import os
 
-/// Everything the signed-in app needs, built once per session: the local store, the sync coordinator and the
-/// outbox executors. Ported from the wiring in `src/App.tsx` and `src/sync/`.
+/// Everything the signed-in app needs, built once per session: the local store, the sync coordinator and the outbox
+/// executors.
 public final class AppServices: Sendable {
     public let store: CriaStore
     public let coordinator: SyncCoordinator
@@ -73,8 +73,8 @@ public final class AppServices: Sendable {
         // New-task defaults shared with Vikunja-web: read by quick add, and the old Mac-only reminder moves up once.
         general.quickAddDefaults.store()
         await migrateLegacyDefaultReminder(frontend: FrontendSettings.frontendSettings(of: user["settings"]?.objectValue))
-        // Colour scheme, date and time format and the completion sound follow the account, as on desktop. Applied once
-        // per launch, so a later read cannot revert a change made here before it was pushed.
+        // Colour scheme, date and time format and the completion sound follow the account. Applied once per launch, so
+        // a later read cannot revert a change made here before it was pushed.
         if case .object(let frontend)? = user["settings"]?["frontend_settings"],
            let cria = FrontendSettings.criaPrefs(of: frontend) {
             let store = PreferencesStore()

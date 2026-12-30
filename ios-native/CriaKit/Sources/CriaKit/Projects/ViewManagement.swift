@@ -39,7 +39,6 @@ public struct ViewReorder: Equatable, Sendable {
     public let plan: ReorderPlan
 }
 
-/// Ported from `src/lib/viewManagement.ts`.
 public enum ViewManagement {
     /// The kinds offered when adding a view, in Vikunja's default order.
     public static let kinds: [ViewKind] = [.list, .gantt, .table, .kanban]

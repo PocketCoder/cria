@@ -1,9 +1,8 @@
 import Foundation
 
-/// Runs `tick` every `interval` while the app is active and `reconcile` every `reconcileInterval`. Ported from
-/// `usePeriodicSync.ts`. Background timers pause on iOS so they do not drain the battery: `setActive(false)`
-/// stops both loops, and `setActive(true)` pulls straight away, so the user sees fresh data on return rather than
-/// after up to a minute.
+/// Runs `tick` every `interval` while the app is active and `reconcile` every `reconcileInterval`. Background timers
+/// pause on iOS so they do not drain the battery: `setActive(false)` stops both loops, and `setActive(true)` pulls
+/// straight away, so the user sees fresh data on return rather than after up to a minute.
 public actor PeriodicSync {
     public static let defaultInterval: TimeInterval = 60
     public static let defaultReconcileInterval: TimeInterval = 15 * 60

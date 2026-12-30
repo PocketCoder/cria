@@ -11,8 +11,7 @@ public enum LabelEditError: Error, Equatable, CustomStringConvertible {
 extension CriaStore {
     /// User mutation: renames and recolours a label, then queues an update. The push reads the row at send time and
     /// posts title, description and colour (Vikunja's update writes all three, so the description is kept as stored).
-    /// The colour is stored without `#`, as the server sends it; nil clears it. Ported from `updateLabel` in
-    /// `src/db/labels.ts`.
+    /// The colour is stored without `#`, as the server sends it; nil clears it.
     @discardableResult
     public func updateLabel(localId: String, title: String, hexColor: String?) throws -> LabelRecord {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -35,10 +34,10 @@ extension CriaStore {
         }
     }
 
-    /// User mutation: soft-deletes the label and unlinks it from every task locally, so its chips go at once. Only
-    /// the label delete is queued: Vikunja's `Label.Delete` removes its `label_tasks` rows itself, so per-task
-    /// removals would be redundant. The pull leaves the row alone while it is dirty, and the push drops it after the
-    /// server DELETE. Ported from `deleteLabel` in `src/db/labels.ts`.
+    /// User mutation: soft-deletes the label and unlinks it from every task locally, so its chips go at once. Only the
+    /// label delete is queued: Vikunja's `Label.Delete` removes its `label_tasks` rows itself, so per-task removals
+    /// would be redundant. The pull leaves the row alone while it is dirty, and the push drops it after the server
+    /// DELETE.
     public func deleteLabel(localId: String) throws {
         try userWrite(announcing: [.labels, .tasks, .outbox]) { connection in
             let now = isoNow()

@@ -63,7 +63,6 @@ public struct GanttPlacement: Equatable, Sendable {
     public let label: String
 }
 
-/// Ported from `ganttGeometry.ts`.
 public enum GanttGeometry {
     static let monthNames = [
         "January", "February", "March", "April", "May", "June",

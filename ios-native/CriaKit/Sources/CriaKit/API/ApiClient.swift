@@ -1,7 +1,7 @@
 import Foundation
 
-/// Authenticated Vikunja client. Ported from `src/api/client.ts`: bearer auth, a transparent
-/// refresh-and-retry-once on 401 for password sessions, the circuit breaker and the plaintext guard.
+/// Authenticated Vikunja client. Bearer auth, a transparent refresh-and-retry-once on 401 for password sessions, the
+/// circuit breaker and the plaintext guard.
 public final class ApiClient: Sendable {
     let core: HTTPCore
     private let session: (any SessionProviding)?

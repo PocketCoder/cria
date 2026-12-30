@@ -1,9 +1,9 @@
 import CriaKit
 import SwiftUI
 
-/// iPhone board (design v2): the columns as tabs with their counts, the one in view underlined. Tapping a tab
-/// scrolls the board to that column; swiping the board moves the underline. A full column's count is red. A card held
-/// over a tab turns the board to that column, and one dropped on it goes to the column's end.
+/// iPhone board: the columns as tabs with their counts, the one in view underlined. Tapping a tab scrolls the board to
+/// that column; swiping the board moves the underline. A full column's count is red. A card held over a tab turns the
+/// board to that column, and one dropped on it goes to the column's end.
 struct KanbanColumnTabs: View {
     let columns: [KanbanColumn]
     @Binding var shown: String?

@@ -2,11 +2,11 @@ import CriaKit
 import Observation
 import SwiftUI
 
-/// "Task completed · Undo" after a task action, as the desktop app does for deletes. Every undoable action (delete,
-/// complete, reschedule, move, priority, and the same from the multi-select bar) hands the centre a `TaskUndoStep`.
-/// Undo writes the step's inverse through `updateTask`, so it syncs like any edit; a delete additionally waits out
-/// `window` in the outbox, so Undo takes it back before it reaches the server. The toast shows the newest action;
-/// the last few steps stay on a short stack, so Undo (and ⌘Z on the Mac) walks back through them after it fades.
+/// "Task completed · Undo" after a task action. Every undoable action (delete, complete, reschedule, move, priority,
+/// and the same from the multi-select bar) hands the centre a `TaskUndoStep`. Undo writes the step's inverse through
+/// `updateTask`, so it syncs like any edit; a delete additionally waits out `window` in the outbox, so Undo takes it
+/// back before it reaches the server. The toast shows the newest action; the last few steps stay on a short stack, so
+/// Undo (and ⌘Z on the Mac) walks back through them after it fades.
 @MainActor @Observable
 final class UndoCenter {
     struct Offer: Identifiable, Equatable {

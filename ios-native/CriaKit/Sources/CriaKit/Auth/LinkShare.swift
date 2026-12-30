@@ -1,7 +1,7 @@
 import Foundation
 
 /// A Vikunja link share pasted into the login screen: a share URL (`{server}/share/{hash}/auth`) or the bare hash.
-/// Ported from `parseShareInput` in `src/lib/shareInput.ts`, plus the server origin the link was copied from.
+/// Keeps the server origin the link was copied from.
 public struct ShareLinkInput: Equatable, Sendable {
     public let hash: String
     /// Everything before `/share/` when the input was a full http(s) URL, so the server field can be filled from it.
@@ -66,9 +66,8 @@ private struct ShareAuthResponse: Decodable {
 }
 
 public extension LoginService {
-    /// Exchanges a link-share hash (and password, when the share has one) for a JWT scoped to the shared project.
-    /// Ported from `authLinkShare` in `src/api/shareAuth.ts`. There is no account behind the token, so the result
-    /// carries a stand-in user, as `makeShareUser` does.
+    /// Exchanges a link-share hash (and password, when the share has one) for a JWT scoped to the shared project. There
+    /// is no account behind the token, so the result carries a stand-in user.
     func signInWithLinkShare(serverURL: String, hash: String, password: String? = nil) async throws -> SignInResult {
         let base = normalizeBase(serverURL)
         resolver?.reprobe(server: base)

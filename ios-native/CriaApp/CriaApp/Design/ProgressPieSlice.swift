@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Design system v2's ProgressPie: a pie slice from twelve o'clock, clockwise, for `fraction` (0 to 1) of the circle.
+/// A pie slice from twelve o'clock, clockwise, for `fraction` (0 to 1) of the circle.
 struct ProgressPieSlice: Shape {
     var fraction: Double
 

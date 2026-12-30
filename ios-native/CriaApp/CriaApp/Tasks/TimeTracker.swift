@@ -2,9 +2,9 @@ import CriaKit
 import Observation
 import SwiftUI
 
-/// The running timer and whether the server tracks time (design: time tracking option A, a timer on the task, always
-/// in view). Vikunja's time tracking is a pro feature on API v2, so on other servers everything here stays hidden.
-/// The timer lives on the server: refreshed every minute while the app is open, so a timer started elsewhere shows.
+/// The running timer and whether the server tracks time. Vikunja's time tracking is a pro feature on API v2, so on
+/// other servers everything here stays hidden. The timer lives on the server: refreshed every minute while the app is
+/// open, so a timer started elsewhere shows.
 @MainActor @Observable
 final class TimeTracker {
     static let shared = TimeTracker()

@@ -5,9 +5,9 @@ import UserNotifications
 import AppKit
 #endif
 
-/// The count on the app icon (iOS) or Dock icon (Mac): open tasks overdue or due today, as the desktop app's badge
-/// (`src/queries/badge.ts`). It follows task and project changes, re-reads when the day turns over so yesterday's
-/// "today" is not left behind, and obeys Settings > Notifications > "App icon badge" (Dock badge on the Mac).
+/// The count on the app icon (iOS) or Dock icon (Mac): open tasks overdue or due today. It follows task and project
+/// changes, re-reads when the day turns over so yesterday's "today" is not left behind, and obeys Settings >
+/// Notifications > "App icon badge" (Dock badge on the Mac).
 enum AppIconBadge {
     static func run(store: CriaStore) async {
         await withTaskGroup(of: Void.self) { group in

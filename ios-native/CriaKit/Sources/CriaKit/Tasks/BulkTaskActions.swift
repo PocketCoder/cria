@@ -19,9 +19,8 @@ public struct BulkResult: Equatable, Sendable {
 }
 
 extension CriaStore {
-    /// Applies a patch to each task through `updateTask`, one write (and one outbox op) per task, as the desktop
-    /// selection bar does. A task that is gone or whose write fails is reported, and the rest still go ahead.
-    /// `patchFor` returns nil to leave a task as it is.
+    /// Applies a patch to each task through `updateTask`, one write (and one outbox op) per task. A task that is gone or
+    /// whose write fails is reported, and the rest still go ahead. `patchFor` returns nil to leave a task as it is.
     @discardableResult
     public func bulkUpdate(_ localIds: [String], patchFor: (TaskRecord) -> TaskPatch?) -> BulkResult {
         var result = BulkResult()

@@ -1,7 +1,6 @@
 import Foundation
 
 /// TOTP enrolment state from `GET /user/settings/totp` and `POST /user/settings/totp/enroll`.
-/// Ported from `TotpStatus` in `src/api/account.ts`.
 public struct TotpStatus: Equatable, Sendable {
     public let enabled: Bool
     /// Base32 secret, present after enrolling.
@@ -22,7 +21,7 @@ public struct TotpStatus: Equatable, Sendable {
     }
 }
 
-/// The authenticator code: exactly six digits, as `SecurityTab.tsx` requires before enabling.
+/// The authenticator code: exactly six digits.
 public enum TotpPasscode {
     public static let length = 6
 

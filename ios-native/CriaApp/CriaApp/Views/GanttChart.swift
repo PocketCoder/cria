@@ -40,8 +40,8 @@ struct GanttChart: View {
 
     private static let todayId = "gantt-today"
 
-    /// Row and header sizes (design v2): a 52pt header of month names over day numbers, 26pt bars in 40pt rows on the
-    /// Mac (beside a 240pt task column) and 44pt rows on iOS. No row hairlines.
+    /// Row and header sizes: a 52pt header of month names over day numbers, 26pt bars in 40pt rows on the Mac (beside a
+    /// 240pt task column) and 44pt rows on iOS. No row hairlines.
     enum Layout {
         static let header = 52.0
         static let bar = 26.0

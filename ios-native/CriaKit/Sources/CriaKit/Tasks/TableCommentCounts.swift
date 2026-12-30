@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// Comment counts for the table view's Comments column, keyed by task server id. The schema (shared with the desktop)
+/// Comment counts for the table view's Comments column, keyed by task server id. The schema
 /// has no count column and the pull reads comments only for opened tasks, so the counts come from the server while
 /// the column is shown and live only in memory.
 public struct TableCommentCounts: Equatable, Sendable {

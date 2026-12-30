@@ -1,7 +1,7 @@
 import CriaKit
 import SwiftUI
 
-/// The swatches offered for a task: the project and label editors' set (`PROJECT_COLORS` in `sidebarLogic.ts`).
+/// The swatches offered for a task: the project and label editors' set.
 let taskColours = [
     "ef4444", "f97316", "eab308", "22c55e", "06b6d4", "3b82f6", "8b5cf6", "ec4899", "78716c", "000000"
 ]

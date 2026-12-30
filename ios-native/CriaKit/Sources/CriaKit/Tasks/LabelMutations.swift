@@ -27,8 +27,8 @@ extension CriaStore {
         return LabelRecord(row: row)
     }
 
-    /// Links labels to a task by title, creating any that do not exist yet (case-insensitive match). A label
-    /// already on the task is left alone. Ported from `applyLabelsByTitle` in `src/db/labels.ts`.
+    /// Links labels to a task by title, creating any that do not exist yet (case-insensitive match). A label already on
+    /// the task is left alone.
     public func applyLabels(byTitle titles: [String], toTask taskLocalId: String) throws {
         try userWrite(announcing: [.tasks, .labels, .outbox]) { connection in
             try CriaStore.applyLabels(connection, byTitle: titles, toTask: taskLocalId)

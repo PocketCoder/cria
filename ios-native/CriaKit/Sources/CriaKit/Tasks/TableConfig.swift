@@ -1,7 +1,7 @@
 import Foundation
 
-/// Table view columns, in Vikunja's fixed render order. Ported from `useTableConfig.ts`, plus the comment count the
-/// desktop leaves out (read from the server while the column is shown, see `TableCommentCounts`).
+/// Table view columns, in Vikunja's fixed render order. The comment count is not stored (it is read from the server
+/// while the column is shown, see `TableCommentCounts`).
 public enum TableViewColumn: String, CaseIterable, Sendable {
     case index, done, project, title, priority, labels, assignees
     case dueDate, startDate, endDate, percentDone, updated, created, createdBy, doneAt, commentCount

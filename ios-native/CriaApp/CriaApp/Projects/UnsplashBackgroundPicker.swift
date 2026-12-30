@@ -4,9 +4,8 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Unsplash search for a project background, shown only when the server has the provider enabled. Each photo
-/// credits its photographer with a link to their Unsplash profile, and the section links to Unsplash, as
-/// Vikunja-web does. Ported from the search half of `ProjectBackgroundModal.tsx`.
+/// Unsplash search for a project background, shown only when the server has the provider enabled. Each photo credits
+/// its photographer with a link to their Unsplash profile, and the section links to Unsplash, as Vikunja-web does.
 struct UnsplashBackgroundPicker: View {
     let services: AppServices
     let disabled: Bool

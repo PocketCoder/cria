@@ -3,8 +3,8 @@ import CriaKit
 import KeyboardShortcuts
 import SwiftUI
 
-/// The Mac-only preferences, stored in `UserDefaults`. Defaults follow the Tauri app's `trayIconEnabled` (on),
-/// `closeToTray` (on) and `hideDockOnTray` (off).
+/// The Mac-only preferences, stored in `UserDefaults`. The menu bar icon and
+/// closing to it are on by default; hiding the Dock icon is off.
 enum MacPrefs {
     static let menuBar = "cria.mac.menuBarExtra"
     static let closeToMenuBar = "cria.mac.closeToMenuBar"

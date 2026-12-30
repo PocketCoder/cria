@@ -2,7 +2,7 @@ import XCTest
 @testable import CriaKit
 
 // Ported from Vikunja-web's `quickAddMagic.test.ts` (modes, labels, projects, priorities, assignees, repeats). The
-// title comes back with its whitespace collapsed, so upstream's "Lorem Ipsum  +user" reads "Lorem Ipsum +user" here.
+// title comes back with its whitespace collapsed, so upstream's "Lorem Ipsum +user" reads "Lorem Ipsum +user" here.
 
 final class QuickAddMagicModeTests: XCTestCase {
     func testNoMagicLeavesTheTextAlone() {

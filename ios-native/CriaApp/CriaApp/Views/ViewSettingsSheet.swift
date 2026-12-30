@@ -32,8 +32,8 @@ private struct BucketRow: Identifiable, Equatable {
     var draft: BucketFilterDraft
 }
 
-/// A view's title, filter and (for a board) how its columns are made. Saves as one view update, which pushes the
-/// whole view, so nothing else on it is cleared. Ported from `ViewSettingsPanel.tsx` and `ViewFilterForm.tsx`.
+/// A view's title, filter and (for a board) how its columns are made. Saves as one view update, which pushes the whole
+/// view, so nothing else on it is cleared.
 struct ViewSettingsSheet: View {
     let services: AppServices
     let view: ViewRecord

@@ -1,7 +1,6 @@
 import Foundation
 
-/// A natural-language date found in a search string. The TypeScript uses chrono-node; this is a
-/// small deterministic subset (see `parseDatePhrase`).
+/// A natural-language date found in a search string. A small deterministic subset (see `parseDatePhrase`).
 struct DatePhraseMatch {
     let start: Int
     let end: Int

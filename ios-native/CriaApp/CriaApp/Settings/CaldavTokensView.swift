@@ -4,10 +4,9 @@ import SwiftUI
 import UIKit
 #endif
 
-/// CalDAV: the address to add to a calendar app, plus the tokens (app passwords) to sign in with. A new token's text
-/// is shown once, as the server never returns it again. The token list mirrors the CalDAV half of
-/// `src/components/settings/TokensTab.tsx`; the address is the one Vikunja-web shows (`<server>/dav/principals/<user>/`).
-/// Online only: failures are shown, nothing is queued.
+/// CalDAV: the address to add to a calendar app, plus the tokens (app passwords) to sign in with. A new token's text is
+/// shown once, as the server never returns it again. The address is the one Vikunja-web shows
+/// (`<server>/dav/principals/<user>/`). Online only: failures are shown, nothing is queued.
 struct CaldavTokensView: View {
     let services: AppServices
     /// The signed-in username from the settings model; empty until it loads, then `signedInUser()` fills it.

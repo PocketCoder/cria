@@ -16,8 +16,8 @@ public struct AssigneeRecord: Equatable, Sendable, Identifiable {
     }
 }
 
-/// Display names and usernames of people seen in assignee lists, task creators and user searches. The schema (shared
-/// with the desktop) keeps only an assignee's username, so names live here, on this device, keyed by user id.
+/// Display names and usernames of people seen in assignee lists, task creators and user searches. The schema
+/// keeps only an assignee's username, so names live here, on this device, keyed by user id.
 public final class UserNameDirectory: @unchecked Sendable {
     public static let shared = UserNameDirectory()
     private static let key = "cria.userNames"

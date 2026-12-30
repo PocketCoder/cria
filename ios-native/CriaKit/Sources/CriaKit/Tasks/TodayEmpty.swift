@@ -1,7 +1,6 @@
 import Foundation
 
 /// What Today shows when nothing is left: tasks due in the next week to pull forward, and a few things to work on.
-/// Ported from `NothingDue` in `src/features/smart-views/SmartViews.tsx` and `suggestTasks` in `src/lib/summaries.ts`.
 public struct TodayEmptyData: Equatable, Sendable {
     /// Open tasks due from tomorrow to a week out, soonest first.
     public var upcoming: [TaskListItem] = []

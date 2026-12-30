@@ -1,7 +1,7 @@
 import Foundation
 
-/// Quick Add Magic prefix modes, mirroring Vikunja-web's `PrefixMode`. Ported from `src/lib/quickAddPrefixes.ts`.
-/// The mode is stored in `settings.frontend_settings.quick_add_magic_mode`.
+/// Quick Add Magic prefix modes, mirroring Vikunja-web's `PrefixMode`. The mode is stored in
+/// `settings.frontend_settings.quick_add_magic_mode`.
 public enum QuickAddMagicMode: String, CaseIterable, Sendable {
     case disabled, vikunja, todoist
 

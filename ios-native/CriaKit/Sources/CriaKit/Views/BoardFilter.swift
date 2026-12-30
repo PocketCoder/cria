@@ -1,7 +1,7 @@
 import Foundation
 
-/// The kanban board's own filter: text, minimum priority, labels and whether done cards show. It only hides cards
-/// on this device; the board's data and its limits are untouched. Ported from `boardFilter.ts`.
+/// The kanban board's own filter: text, minimum priority, labels and whether done cards show. It only hides cards on
+/// this device; the board's data and its limits are untouched.
 public struct BoardFilter: Codable, Equatable, Sendable {
     /// Case-insensitive substring over title and description.
     public var text: String

@@ -35,7 +35,7 @@ public struct TimezoneGroup: Equatable, Sendable, Identifiable {
     }
 }
 
-/// The language list and timezone grouping of the Tauri General tab (`GeneralTab.tsx`).
+/// The language list and timezone grouping for Settings.
 public enum SettingsOptions {
     public static let languages: [LanguageOption] = [
         ("en", "English"), ("de", "Deutsch"), ("fr", "Français"), ("es", "Español"), ("pt_BR", "Português (Brasil)"),

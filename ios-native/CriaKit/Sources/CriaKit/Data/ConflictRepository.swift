@@ -2,7 +2,6 @@ import Foundation
 import GRDB
 
 /// One unresolved conflict: a field the user edited locally that also changed on the server since the last sync.
-/// Ported from `src/db/conflicts.ts`.
 public struct ConflictRecord: Equatable, Sendable {
     public let id: Int
     public let entityType: String

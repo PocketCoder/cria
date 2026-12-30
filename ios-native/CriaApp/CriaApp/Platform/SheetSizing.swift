@@ -40,7 +40,7 @@ extension View {
         #endif
     }
 
-    /// A picker's option rows read as one group on the Mac, as the desktop app's menus do. A no-op on iOS.
+    /// A picker's option rows read as one group on the Mac. A no-op on iOS.
     @ViewBuilder
     func macRowSeparatorHidden() -> some View {
         #if os(macOS)

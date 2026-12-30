@@ -95,8 +95,8 @@ enum ChipContrast {
 }
 
 /// Completion ring: priority-coloured stroke and soft fill. Completing pops the circle, draws the tick and plays a
-/// success haptic; design system v2 dropped the ring burst and sparks, so completion stays quiet. Reduce Motion skips
-/// the pop and fades the tick in; the haptic stays. The ring grows a little with Dynamic Type.
+/// success haptic. Reduce Motion skips the pop and fades the tick in; the haptic stays. The ring grows a little with
+/// Dynamic Type.
 struct PriorityCheck: View {
     let priority: Int
     let isDone: Bool
@@ -228,9 +228,9 @@ struct CriaFab: View {
         .padding(.bottom, 16)
     }
 
-    /// Fixed size, like a tab bar button: the large content viewer stands in for Dynamic Type. Design system v2: on
-    /// iOS 26 the plus is floating chrome, so it is Liquid Glass tinted Llama purple, its own control apart from the
-    /// glass tab bar, with no drop shadow of its own. Earlier versions keep the filled circle.
+    /// Fixed size, like a tab bar button: the large content viewer stands in for Dynamic Type. On iOS 26 the plus is
+    /// floating chrome, so it is Liquid Glass tinted Llama purple, its own control apart from the glass tab bar, with
+    /// no drop shadow of its own. Earlier versions keep the filled circle.
     @ViewBuilder private var face: some View {
         let glyph = Image(systemName: "plus")
             .font(.system(size: 24, weight: .semibold))
@@ -313,10 +313,10 @@ extension View {
         #endif
     }
 
-    /// A list of tasks (design system v2): on iOS the rows sit straight on the warm canvas, with no grouped cards and
-    /// no separators between rows; section headings (`CriaSectionHeading`) carry the only hairlines. Swipe, edit mode
-    /// and the scroll-edge effect stay system-drawn. Settings and form sheets keep `criaSurface()`. The Mac's task
-    /// lists already sit on the window canvas, so it is `criaSurface()` there.
+    /// A list of tasks: on iOS the rows sit straight on the warm canvas, with no grouped cards and no separators
+    /// between rows; section headings (`CriaSectionHeading`) carry the only hairlines. Swipe, edit mode and the
+    /// scroll-edge effect stay system-drawn. Settings and form sheets keep `criaSurface()`. The Mac's task lists
+    /// already sit on the window canvas, so it is `criaSurface()` there.
     func criaTaskList() -> some View {
         #if os(macOS)
         criaSurface()

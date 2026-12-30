@@ -1,6 +1,6 @@
 import Foundation
 
-/// One line the model proposed from a ramble. Ported from `src/features/ramble/rambleLogic.ts`.
+/// One line the model proposed from a ramble.
 public struct RambleDraft: Equatable, Sendable, Identifiable {
     public let id: Int
     public var line: String

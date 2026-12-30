@@ -1,7 +1,7 @@
 import Foundation
 
-/// Shared circuit breaker so a slow or dead server fails fast instead of hanging every request.
-/// Ported from `src/api/resilience.ts`: opens after 4 consecutive health failures for 30 seconds.
+/// Shared circuit breaker so a slow or dead server fails fast instead of hanging every request. Opens after 4
+/// consecutive health failures for 30 seconds.
 public final class CircuitBreaker: @unchecked Sendable {
     public static let requestTimeout: TimeInterval = 20
     static let failureThreshold = 4

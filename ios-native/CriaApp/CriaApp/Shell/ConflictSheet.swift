@@ -6,8 +6,8 @@ import UIKit
 #endif
 
 /// Unresolved conflicts and whether the sheet is up. An unresolved conflict holds that task's pushes, so the sheet
-/// opens by itself when one appears; once the user closes it with conflicts left, it stays closed for the session
-/// and `SyncBanner` offers to reopen it. Mirrors `ConflictModal.tsx`.
+/// opens by itself when one appears; once the user closes it with conflicts left, it stays closed for the session and
+/// `SyncBanner` offers to reopen it.
 @MainActor @Observable
 final class ConflictPrompt {
     private(set) var conflicts: [ConflictRecord] = []

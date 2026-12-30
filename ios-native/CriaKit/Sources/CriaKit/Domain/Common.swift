@@ -1,7 +1,6 @@
 import Foundation
 
 /// Vikunja serialises "no date" as `0001-01-01T00:00:00Z`. Map it to `nil`.
-/// Ported from `normaliseDate` in `src/domain/task.ts`.
 public func normaliseDate(_ value: String?) -> String? {
     guard let value, !value.isEmpty else { return nil }
     if value.hasPrefix("0001-01-01") { return nil }

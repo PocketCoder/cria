@@ -5,9 +5,9 @@ import UIKit
 import AppKit
 #endif
 
-/// The reading face (design system v2): Newsreader for what people write at length, such as task descriptions,
-/// project descriptions and comments. Everything that is interface stays SF Pro (and Onest for the wordmark). It
-/// scales with Dynamic Type on iOS. When the font is not bundled, the system body font stands in.
+/// The reading face: Newsreader for what people write at length, such as task descriptions, project descriptions and
+/// comments. Everything that is interface stays SF Pro (and Onest for the wordmark). It scales with Dynamic Type on
+/// iOS. When the font is not bundled, the system body font stands in.
 enum ReadingType {
     /// iOS: the body text style's 17pt, scaled. Mac: 15pt, a little above the 13pt system body, as notes are read.
     #if os(macOS)

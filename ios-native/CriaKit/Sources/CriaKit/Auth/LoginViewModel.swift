@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// State and submit flow of the login screen. Ported from `LoginScreen.tsx` (token, password and share link methods).
+/// State and submit flow of the login screen. Methods: token, password and share link.
 @MainActor @Observable
 public final class LoginViewModel {
     public enum Method: String, CaseIterable, Sendable {

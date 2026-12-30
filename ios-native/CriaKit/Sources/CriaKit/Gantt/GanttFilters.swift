@@ -1,7 +1,7 @@
 import Foundation
 
 /// The Gantt's own filters, kept on this device: an optional date range and whether tasks with no dates show in the
-/// tray. A nil bound follows the tasks (the chart's automatic range). Ported from `useGanttFilters.ts`.
+/// tray. A nil bound follows the tasks (the chart's automatic range).
 public struct GanttFilters: Codable, Equatable, Sendable {
     /// First day shown, as a day number (UTC days since the epoch, like the rest of the Gantt maths).
     public var fromDay: Int?

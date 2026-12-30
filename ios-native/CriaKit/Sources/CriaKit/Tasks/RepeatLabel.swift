@@ -1,6 +1,6 @@
 import Foundation
 
-/// Recurrence helpers. Ported from `src/lib/repeatLabel.ts`.
+/// Recurrence helpers.
 public enum RepeatLabel {
     private static let hour = 3600
     private static let day = 86400

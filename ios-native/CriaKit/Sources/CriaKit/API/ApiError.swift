@@ -1,6 +1,6 @@
 import Foundation
 
-/// A non-2xx response. Ported from `src/api/errors.ts`.
+/// A non-2xx response.
 public struct ApiError: Error, Equatable, Sendable, CustomStringConvertible {
     public let status: Int
     public let code: Int?
@@ -73,8 +73,8 @@ public func isTotpRequired(_ error: Error) -> Bool {
     return api.status == 412 || api.code == 1017
 }
 
-/// Cross-stack "is this an offline failure?" check, so the UI can show a friendlier message.
-/// Ported from `src/lib/errors.ts`, plus the URLSession equivalents.
+/// Cross-stack "is this an offline failure?" check, so the UI can show a friendlier message. Covers the URLSession
+/// errors too.
 public func isOfflineError(_ error: Error) -> Bool {
     if error is NetworkError { return true }
     if let urlError = error as? URLError {

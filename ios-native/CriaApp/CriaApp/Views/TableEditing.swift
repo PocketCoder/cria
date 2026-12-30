@@ -60,7 +60,7 @@ struct TableEditCell: View {
     let onEdit: (TableCellEdit) -> Void
     @Environment(\.dateDisplay) private var dateDisplay
     @Environment(\.colorScheme) private var colorScheme
-    /// Design v2: the cell under the pointer gets an accent outline, showing it edits in place.
+    /// The cell under the pointer gets an accent outline, showing it edits in place.
     @State private var hovering = false
 
     private var task: TaskRecord { item.task }

@@ -1,14 +1,13 @@
 import Foundation
 
-/// The appearance choice. Raw values match the `colorScheme` pref the Tauri build keeps in `frontend_settings.cria`.
+/// The appearance choice. Raw values are the ones stored under `colorScheme` in `frontend_settings.cria`.
 public enum ColorSchemePreference: String, CaseIterable, Sendable {
     case system
     case light
     case dark
 }
 
-/// Date style for rows and labels. `automatic` is the compact "d MMM" the app has always used; the others match the
-/// Tauri build's numeric patterns.
+/// Date style for rows and labels. `automatic` is the compact "d MMM" the app has always used; the others are numeric.
 public enum DateFormatPreference: String, CaseIterable, Sendable {
     case automatic = "auto"
     case iso = "YYYY-MM-DD"

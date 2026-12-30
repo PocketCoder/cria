@@ -55,8 +55,8 @@ extension QuickAddSheet {
 }
 
 extension QuickAddSheet {
-    /// "+project  *label  @person  !1–5  ·  tomorrow 5pm" with the prefixes of the user's Quick Add Magic mode
-    /// (Todoist mode reads "#project  @label  +person"). Nil while the magic is off.
+    /// "+project *label @person !1–5 · tomorrow 5pm" with the prefixes of the user's Quick Add Magic mode (Todoist mode
+    /// reads "#project @label +person"). Nil while the magic is off.
     var syntaxHint: String? {
         guard let prefixes = mode.prefixes else { return nil }
         let symbols = "\(prefixes.label)labels, \(prefixes.priority)priority, \(prefixes.project)project, \(prefixes.assignee)people"

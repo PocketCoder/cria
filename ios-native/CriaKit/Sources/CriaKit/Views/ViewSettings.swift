@@ -1,8 +1,7 @@
 import Foundation
 
 /// A view's filter as Vikunja stores it: a TaskCollection object `{"filter": "...", "filter_include_nulls": false}`
-/// (older rows hold a bare query string). Ported from `viewFilterParams` in `src/domain/view.ts` and the form in
-/// `ViewFilterForm.tsx`.
+/// (older rows hold a bare query string).
 public struct ViewFilterParams: Equatable, Sendable {
     public var query: String
     public var includeNulls: Bool
@@ -48,7 +47,7 @@ public struct ViewFilterParams: Equatable, Sendable {
     }
 }
 
-/// One column of a filter-mode board while it is being edited. Ported from `BucketFilterConfig` in `bucketConfig.ts`.
+/// One column of a filter-mode board while it is being edited.
 public struct BucketFilterDraft: Equatable, Sendable {
     public var title: String
     public var filter: String

@@ -101,7 +101,6 @@ public struct TeamMember: Equatable, Sendable, Identifiable {
     }
 }
 
-/// Ported from `src/lib/shareInput.ts` and `src/lib/shareUrl.ts`.
 public enum ShareLinks {
     /// The link-share hash in a full share URL (`{base}/share/{hash}[/auth]`) or a bare hash. Nil when neither.
     public static func parseInput(_ input: String) -> String? {

@@ -9,7 +9,7 @@ private let searchLetterAndNumberCategories: Set<Unicode.GeneralCategory> = [
 private let ftsReservedWords: Set<String> = ["AND", "OR", "NOT", "NEAR"]
 
 extension CriaStore {
-    /// Strips everything except letters, digits and whitespace (`[^\p{L}\p{N}\s]` in the TypeScript).
+    /// Strips everything except letters, digits and whitespace.
     static func sanitizedSearchText(_ text: String) -> String {
         let kept = text.unicodeScalars.filter {
             searchLetterAndNumberCategories.contains($0.properties.generalCategory) || $0.properties.isWhitespace
@@ -62,9 +62,9 @@ extension CriaStore {
         }
     }
 
-    /// Offline full-text search over non-deleted tasks (title and description, porter stemmed prefix match)
-    /// with optional due-date range, priority and label filters. Without text the FTS index is skipped and
-    /// results sort by due date then priority. At most 50 rows, like `searchTasks` in `src/db/tasks.ts`.
+    /// Offline full-text search over non-deleted tasks (title and description, porter stemmed prefix match) with
+    /// optional due-date range, priority and label filters. Without text the FTS index is skipped and results sort by
+    /// due date then priority. At most 50 rows.
     public func searchTasks(_ query: SearchQuery) throws -> [TaskRecord] {
         let match = CriaStore.ftsMatchExpression(for: query.text)
         var conditions = ["t.deleted = 0", "p.deleted = 0"]

@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// A saved filter row. Ported from `SavedFilter` in `src/db/savedFilters.ts`.
+/// A saved filter row.
 public struct SavedFilterRecord: Equatable, Sendable {
     public let serverId: Int
     public let title: String

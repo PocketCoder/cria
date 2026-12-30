@@ -116,8 +116,8 @@ private func standaloneTimeCandidates(_ text: NSString, now: Date, calendar: Cal
     return found
 }
 
-/// Hours for "morning", "afternoon", "evening" and "night". The desktop app (chrono) makes these all-day; a time
-/// is more useful on a phone that reminds you, so these are the common working defaults.
+/// Hours for "morning", "afternoon", "evening" and "night". A time is more useful than all-day on a phone that reminds
+/// you, so these are the common working defaults.
 private let partOfDayHours = ["morning": 9, "afternoon": 14, "evening": 18, "night": 21]
 
 /// "morning" after a day phrase ("tomorrow morning", "friday in the evening"), or the part named inside "this morning".
@@ -244,7 +244,7 @@ private func weekdayNumber(_ word: String) -> Int? {
 }
 
 /// A bare or "this" weekday is today or the next one coming. "next" means that weekday in the following
-/// Monday-to-Sunday week, as chrono-node (and so the desktop app) reads it: on a Monday "next friday" is 11 days on.
+/// Monday-to-Sunday week: on a Monday "next friday" is 11 days on.
 private func weekdayDate(_ weekday: Int, isNext: Bool, today: Date, calendar: Calendar) -> ResolvedDate? {
     let current = calendar.component(.weekday, from: today)
     guard isNext else { return shifted(today, days: (weekday - current + 7) % 7, calendar: calendar) }

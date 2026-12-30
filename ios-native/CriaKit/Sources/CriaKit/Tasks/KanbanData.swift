@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// One kanban column: a bucket with its cards in display order. Ported from `KanbanColumn` in `src/queries/kanban.ts`.
+/// One kanban column: a bucket with its cards in display order.
 public struct KanbanColumn: Equatable, Sendable {
     public let bucket: BucketRecord
     public let tasks: [TaskRecord]
@@ -76,7 +76,7 @@ public enum Kanban {
         }
     }
 
-    /// One column of a filter-mode board: a title and a filter query. Ported from `BucketFilterConfig` in `bucketConfig.ts`.
+    /// One column of a filter-mode board: a title and a filter query.
     public struct FilterConfig: Equatable, Sendable {
         public let title: String
         public let filter: String
@@ -123,8 +123,8 @@ public enum Kanban {
         view.bucketConfigurationMode == .filter
     }
 
-    /// Columns for a filter-mode board. The buckets are synthetic (no server id), and a task can sit in several
-    /// columns or none, as on the server. Ported from `buildFilterColumns` in `src/queries/kanban.ts`.
+    /// Columns for a filter-mode board. The buckets are synthetic (no server id), and a task can sit in several columns
+    /// or none, as on the server.
     static func filterColumns(view: ViewRecord, configs: [FilterConfig], matches: [[TaskRecord]]) -> [KanbanColumn] {
         configs.enumerated().map { index, config in
             let bucket = BucketRecord(

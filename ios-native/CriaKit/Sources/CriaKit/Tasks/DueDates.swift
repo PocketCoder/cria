@@ -1,7 +1,7 @@
 import Foundation
 
-/// Due-date rules from `src/lib/dateFormat.ts`. All-day values are stored at exactly UTC midnight and keep the
-/// day that was picked whatever the timezone; timed values use the local day.
+/// Due-date rules. All-day values are stored at exactly UTC midnight and keep the day that was picked whatever the
+/// timezone; timed values use the local day.
 public enum DueDates {
     /// Shared formatters: `ISO8601DateFormatter` is thread-safe, and building one per call made sorting by due date
     /// allocate two per comparison.
@@ -69,13 +69,13 @@ public enum DueDates {
         return calendar.isDate(day, inSameDayAs: now)
     }
 
-    /// The deadline colour (design system v2): coral once the due day has come, overdue or due today.
+    /// The deadline colour: coral once the due day has come, overdue or due today.
     public static func isDeadlinePressing(_ iso: String, now: Date, calendar: Calendar = .cria) -> Bool {
         isOverdue(iso, now: now, calendar: calendar) || isDueToday(iso, now: now, calendar: calendar)
     }
 
-    /// Evening (design system v2's This Evening on Today): a timed value at or after `startHour` (Settings > Dates and
-    /// time, 18:00 by default) on its day. All-day values are never evening, and nothing is with the group off (nil).
+    /// The This Evening group on Today: a timed value at or after `startHour` (Settings > Dates and time, 18:00 by
+    /// default) on its day. All-day values are never evening, and nothing is with the group off (nil).
     public static func isEvening(_ iso: String, calendar: Calendar = .cria, startHour: Int? = CriaRules.current.eveningHour) -> Bool {
         guard let startHour, hasTimeOfDay(iso), let date = parse(iso) else { return false }
         return calendar.component(.hour, from: date) >= startHour

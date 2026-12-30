@@ -18,8 +18,7 @@ public struct ProjectTaskCounts: Equatable, Sendable {
     }
 }
 
-/// What only the server knows about a project: its owner and when it was created. Ported from `getProjectInfo` in
-/// `src/api/projects.ts`.
+/// What only the server knows about a project: its owner and when it was created.
 public struct ProjectServerInfo: Decodable, Equatable, Sendable {
     public let ownerName: String?
     public let created: String?

@@ -7,7 +7,6 @@ public enum AuthStatus: Equatable, Sendable {
 }
 
 /// Owns the signed-in session: credentials, token refresh and the sign-out policy.
-/// Ported from `src/auth/store.ts` and the refresh logic in `src/api/client.ts`.
 public actor AuthSession: SessionProviding {
     /// A genuinely revoked token keeps 401ing (the 60s sync alone hits several endpoints), but a single
     /// stray 401 is transient, so only this many in a row with no success between sign the user out.

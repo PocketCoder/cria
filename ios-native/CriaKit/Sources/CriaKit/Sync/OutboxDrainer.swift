@@ -5,7 +5,7 @@ public protocol OutboxExecutor: Sendable {
     func execute(_ op: OutboxRow, api: ApiClient, store: CriaStore) async throws
 }
 
-/// Drains the outbox FIFO with exponential backoff. Ported from `drainOutbox` in `src/sync/push.ts`.
+/// Drains the outbox FIFO with exponential backoff.
 ///
 /// An actor replaces the `__cria_isDraining__` global: bus triggers, the periodic tick and the manual
 /// button can all fire at once, and a second drain while one is running must be a no-op.

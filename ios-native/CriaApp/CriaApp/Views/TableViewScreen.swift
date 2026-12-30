@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The table view. On iPhone each task is a row with its title and the chosen columns as chips; on wide screens it
 /// is a horizontally scrolling grid with sortable headers. Both sort from the same Sort menu, and the column and
-/// sort choices persist like the desktop's.
+/// sort choices are remembered.
 struct TableViewScreen: View {
     let services: AppServices
     let projectLocalId: String

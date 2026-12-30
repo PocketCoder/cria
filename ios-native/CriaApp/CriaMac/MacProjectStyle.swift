@@ -141,8 +141,8 @@ struct MacProjectIconChoice: Identifiable, Sendable {
 struct MacProjectGlyph: View {
     let project: ProjectRecord
     var size: CGFloat = 10
-    /// Design system v2: the share of the project's tasks done, filled into the ring as a pie. Nil draws the bare
-    /// ring (no tasks, or a caller without counts).
+    /// The share of the project's tasks done, filled into the ring as a pie. Nil draws the bare ring (no tasks, or a
+    /// caller without counts).
     var progress: Double?
     @Environment(\.preferences) private var preferences
 

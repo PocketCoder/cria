@@ -84,7 +84,7 @@ struct TableGridView: View {
                 }
             }
             .frame(width: tableWidth, alignment: .leading)
-            // Design v2: no card behind the table, it sits on the canvas with hairlines between rows.
+            // No card behind the table, it sits on the canvas with hairlines between rows.
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(minWidth: minSize.width, minHeight: minSize.height, alignment: .topLeading)

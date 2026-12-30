@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the sync banner shows. Ported from `src/stores/syncProgress`.
+/// What the sync banner shows.
 public struct SyncStatus: Equatable, Sendable {
     public struct StepError: Equatable, Sendable {
         public let step: String
@@ -51,7 +51,7 @@ public final class SyncStatusHub: @unchecked Sendable {
 }
 
 /// Ties the pull, push and reconcile pieces together: the periodic tick, the manual "force sync", and the outbox
-/// trigger. Ported from `usePeriodicSync.ts` and `forceSync.ts`.
+/// trigger.
 public actor SyncCoordinator {
     private let puller: Puller
     private let drainer: OutboxDrainer

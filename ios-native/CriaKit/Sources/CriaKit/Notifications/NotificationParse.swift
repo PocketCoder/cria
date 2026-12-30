@@ -6,8 +6,8 @@ public struct ParsedNotification: Equatable, Sendable {
     public let taskServerId: Int?
 }
 
-/// Human-readable text for Vikunja in-app notifications. Ported from `src/lib/notificationParse.ts`. Payload shapes
-/// mirror the server's `ToDB()` structs; everything is defensive and unknown names fall back to the raw name.
+/// Human-readable text for Vikunja in-app notifications. Payload shapes mirror the server's `ToDB()` structs;
+/// everything is defensive and unknown names fall back to the raw name.
 public enum NotificationParse {
     public static func parse(name: String, payload: JSONValue?) -> ParsedNotification {
         let doer = userName(payload?["doer"])
@@ -83,7 +83,7 @@ public extension Collection where Element == AppNotification {
 }
 
 public enum NotificationPolling {
-    /// How often the bell re-reads the inbox while the app is active (`NotificationBell.tsx` polls at 30 s too).
+    /// How often the bell re-reads the inbox while the app is active.
     public static let interval: Duration = .seconds(30)
 }
 

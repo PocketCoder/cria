@@ -13,7 +13,7 @@ public struct ReminderReconcile: Equatable, Sendable {
     public let removeIdentifiers: [String]
 }
 
-/// Reconciles local reminders against the OS pending list. Replaces desktop polling; iOS holds at most 64 pending.
+/// Reconciles local reminders against the OS pending list. iOS holds at most 64 pending.
 public enum ReminderSchedule {
     public static let identifierPrefix = "cria.reminder."
     public static let osLimit = 60

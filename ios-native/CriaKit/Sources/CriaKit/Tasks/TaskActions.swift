@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// "Defer" presets for a due date. Ported from `src/lib/defer.ts`.
+/// "Defer" presets for a due date.
 public enum DeferPreset: String, CaseIterable, Sendable {
     case oneDay, threeDays, oneWeek, nextMonday
 
@@ -47,9 +47,9 @@ extension CriaStore {
     /// User mutation: a copy of the task in the same project, in one transaction (the copy, its labels and reminders,
     /// and their outbox ops, so either all of it is saved or none). Returns the copy.
     ///
-    /// Copied, as `duplicateTask` in `src/db/tasks.ts` does: title (unchanged), description, due, start and end dates,
-    /// priority, percent done and colour. Also copied: repeat settings, labels and reminders. Not copied: done state,
-    /// favourite, subtasks and other relations, assignees, attachments and comments (Tauri leaves these out too).
+    /// Copied: title (unchanged), description, due, start and end dates, priority, percent done and colour. Also
+    /// copied: repeat settings, labels and reminders. Not copied: done state, favourite, subtasks and other relations,
+    /// assignees, attachments and comments.
     @discardableResult
     public func duplicateTask(localId: String) throws -> TaskRecord {
         try userWrite(announcing: [.tasks, .labels, .outbox]) { connection in
@@ -135,7 +135,7 @@ extension AppServices {
     }
 }
 
-/// Builds Vikunja web addresses. Ported from `copyTaskLink` and `commentPermalink` in the Tauri app.
+/// Builds Vikunja web addresses.
 public enum TaskLinks {
     public static func taskURL(base: String?, taskServerId: Int?) -> URL? {
         guard let base, !base.isEmpty, let taskServerId, taskServerId > 0 else { return nil }

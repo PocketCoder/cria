@@ -1,8 +1,7 @@
 import Foundation
 
-/// Natural language to a Vikunja filter query, and the subtask de-duplication. Ported from `filterInstructions`,
-/// `cleanFilter` and `BreakDown.tsx` in the Tauri build. The model writes dates as `now+7d` style offsets, which
-/// the filter parser resolves; it never does date maths itself.
+/// Natural language to a Vikunja filter query, and the subtask de-duplication. The model writes dates as `now+7d` style
+/// offsets, which the filter parser resolves; it never does date maths itself.
 extension AIPrompts {
     // MARK: Filter from text
 

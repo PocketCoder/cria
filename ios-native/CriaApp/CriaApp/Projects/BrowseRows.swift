@@ -27,7 +27,7 @@ struct FilterEditorTarget: Identifiable {
 struct ProjectRowView: View {
     let row: ProjectTreeRow
     let openCount: Int
-    /// Design system v2: the share of tasks done, drawn as a pie inside a ring in place of the plain dot.
+    /// The share of tasks done, drawn as a pie inside a ring in place of the plain dot.
     var progress: Double?
     let onToggle: () -> Void
     @Environment(\.preferences) private var preferences

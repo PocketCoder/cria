@@ -2,7 +2,7 @@ import CriaKit
 import SwiftUI
 
 /// Today's empty state: "Nothing left today", a picker to pull a task due this week forward, and a few things to work
-/// on. Shown in place of the task rows when no open task is due. Ported from `NothingDue` in the desktop app.
+/// on. Shown in place of the task rows when no open task is due.
 struct TodayEmptyView: View {
     let services: AppServices
     @State private var live: LiveValue<TodayEmptyData>

@@ -8,9 +8,8 @@ import BackgroundTasks
 /// Runs `work` so it survives the user switching to another app. Used for the on-device model, which can take a
 /// while on a long ramble.
 ///
-/// iOS 26 and later: a `BGContinuedProcessingTask` keeps the app running and shows a system Live Activity with
-/// progress and a cancel button (the same approach as the Tauri build, `src-tauri/swift/CriaAI/.../Background.swift`).
-/// Earlier systems get the usual grace period from `beginBackgroundTask`, about thirty seconds.
+/// iOS 26 and later: a `BGContinuedProcessingTask` keeps the app running and shows a system Live Activity with progress
+/// and a cancel button. Earlier systems get the usual grace period from `beginBackgroundTask`, about thirty seconds.
 /// Cancelling the calling task cancels `work`.
 enum BackgroundRun {
     static func run<T: Sendable>(title: String, work: @escaping @Sendable () async throws -> T) async throws -> T {

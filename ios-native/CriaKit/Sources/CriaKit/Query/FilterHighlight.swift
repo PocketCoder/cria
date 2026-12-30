@@ -24,9 +24,8 @@ public let otherFilterFields: Set<String> = [
 
 private let wordOperators: Set<String> = ["in", "like", "not"]
 
-/// Position-tracking lexer for the Vikunja filter syntax, used to colour the filter editor. Separate from the
-/// parser's tokenizer on purpose: this one never throws, and anything unrecognised is `.unknown`.
-/// Ported from `highlightSpans` in `src/lib/filterHighlight.ts`.
+/// Position-tracking lexer for the Vikunja filter syntax, used to colour the filter editor. Separate from the parser's
+/// tokenizer on purpose: this one never throws, and anything unrecognised is `.unknown`.
 public func highlightSpans(_ query: String) -> [HighlightSpan] {
     var lexer = HighlightLexer(chars: Array(query))
     lexer.run()

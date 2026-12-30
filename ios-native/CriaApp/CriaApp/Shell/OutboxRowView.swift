@@ -1,7 +1,7 @@
 import CriaKit
 import SwiftUI
 
-/// What the sync queue shows for a waiting or a failed change. Wording follows `src/lib/outboxFormat.ts`.
+/// What the sync queue shows for a waiting or a failed change.
 struct OutboxRowSummary {
     let id: Int
     let entity: String

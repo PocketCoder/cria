@@ -1,7 +1,7 @@
 import Foundation
 
 /// One Unsplash search result (Vikunja's `background.Image`). Unsplash asks for the photographer to be credited
-/// wherever a photo is offered, so the author comes along. Ported from `UnsplashImage` in `src/api/projects.ts`.
+/// wherever a photo is offered, so the author comes along.
 public struct UnsplashImage: Equatable, Sendable, Identifiable {
     public let id: String
     public let url: String
@@ -52,8 +52,8 @@ public struct UnsplashImage: Equatable, Sendable, Identifiable {
     }
 }
 
-/// Project background changes. All online-only: none of them goes through the outbox. Ported from the background
-/// functions in `src/api/projects.ts`; routes checked against Vikunja's `pkg/routes/routes.go`.
+/// Project background changes. All online-only: none of them goes through the outbox. Routes checked against Vikunja's
+/// `pkg/routes/routes.go`.
 public extension ApiClient {
     /// `GET /backgrounds/unsplash/search?s=&p=`. Entries without an id are dropped.
     func searchUnsplash(_ query: String, page: Int = 1) async throws -> [UnsplashImage] {

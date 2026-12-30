@@ -6,12 +6,12 @@ import SwiftUI
 /// is read-only: no dragging, no add row, no menu.
 struct KanbanColumnView: View {
     #if os(macOS)
-    // The Mac design: the card radius (v2), padding 8, the window's hover fill, a 1.5pt primary ring while dragged over.
+    // The Mac design: the card radius, padding 8, the window's hover fill, a 1.5pt primary ring while dragged over.
     private static let radius: CGFloat = Theme.cardRadius
     private static let padding: CGFloat = 8
     private static let dropOpacity = 1.0
     private static let dropWidth: CGFloat = 1.5
-    /// Design system v2: no tray behind the cards; the column only tints while a card is dragged over it.
+    /// No tray behind the cards; the column only tints while a card is dragged over it.
     private var columnFill: Color { .clear }
     /// The 30pt header with the name in SF 13 Semibold and the count in `l3`, and the 30pt Add task row.
     static let headerHeight: CGFloat = 30
@@ -23,7 +23,7 @@ struct KanbanColumnView: View {
     private static let padding: CGFloat = 12
     private static let dropOpacity = 0.6
     private static let dropWidth: CGFloat = 2
-    /// Design system v2: no tray behind the cards; the column only tints while a card is dragged over it.
+    /// No tray behind the cards; the column only tints while a card is dragged over it.
     private var columnFill: Color { .clear }
     static let headerHeight: CGFloat = 32
     private static let addRowHeight: CGFloat = 40
@@ -141,9 +141,8 @@ struct KanbanColumnView: View {
         #endif
     }
 
-    /// Design v2: a dashed slot above a card shows that the dragged one lands there. The slot and the card are one drop
-    /// target: with the slot outside it, the card slid out from under the finger as the slot appeared, and the two
-    /// took turns.
+    /// A dashed slot above a card shows that the dragged one lands there. The slot and the card are one drop target:
+    /// with the slot outside it, the card slid out from under the finger as the slot appeared, and the two took turns.
     @ViewBuilder private func slottedCard(_ plan: KanbanCardPlan, homes: [String: KanbanColumn]) -> some View {
         let taskLocalId = plan.task.localId
         VStack(alignment: .leading, spacing: 8) {

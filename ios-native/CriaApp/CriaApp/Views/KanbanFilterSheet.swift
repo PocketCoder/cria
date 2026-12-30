@@ -2,7 +2,7 @@ import CriaKit
 import SwiftUI
 
 /// The board's card filter: text, minimum priority, labels and whether done cards show. It only hides cards on this
-/// device, and each board remembers its own. Ported from `KanbanFilterPopup.tsx`.
+/// device, and each board remembers its own.
 struct KanbanFilterSheet: View {
     @Binding var filter: BoardFilter
     let labels: [LabelRecord]

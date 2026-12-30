@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-/// Server-to-local pull. Ported from `src/sync/pull.ts`. Every write here is a silent upsert: a pull must
-/// never announce changes, or the query that owns it refetches forever (AGENTS.md).
+/// Server-to-local pull. Every write here is a silent upsert: a pull must never announce changes, or the query that
+/// owns it refetches forever (AGENTS.md).
 public final class Puller: Sendable {
     let api: ApiClient
     let store: CriaStore

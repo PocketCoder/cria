@@ -1,7 +1,7 @@
 import CriaKit
 import SwiftUI
 
-/// The formatting bar above the Mac editor, as the design handoff lays it out: Bold, Italic, Strikethrough, Code, then
+/// The formatting bar above the Mac editor: Bold, Italic, Strikethrough, Code, then
 /// Heading, Bulleted, Numbered, Checklist and Link, with Mention on the right. Every button runs the same
 /// `EditorController` command as the iOS bar; ⌘B, ⌘I and ⌘U toggle bold, italic and underline (underline has no
 /// button), and ⌘L adds a link (⌘K opens the command palette). At 45% until the editor has the keyboard.
