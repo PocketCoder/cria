@@ -25,8 +25,10 @@ struct TaskMacMenuItems: View {
     let onFailure: (String) -> Void
     /// Nil leaves Subscribe out (the row's context menu has no room for a network call's failure).
     var onToggleSubscription: (@MainActor () -> Void)?
-    /// Nil leaves Defer out (as on iOS, only the lists offer it).
+    /// Nil leaves Postpone out (as on iOS, only the lists offer it).
     var onDefer: (@MainActor (DeferPreset) -> Void)?
+    /// Nil leaves Add Subtask out.
+    var onAddSubtask: (@MainActor () -> Void)?
     /// "Show Subtasks" or "Hide Subtasks", for a row that has subtasks; nil leaves it out.
     var collapseTitle: String?
     var onToggleCollapsed: (@MainActor () -> Void)?
@@ -41,18 +43,13 @@ struct TaskMacMenuItems: View {
             Button("Open", systemImage: "arrow.up.forward.square", action: onOpen)
                 .keyboardShortcut(.return, modifiers: [])
         }
-        Divider()
-        Menu("Deadline", systemImage: "flag") {
-            ForEach(QuickAddDatePreset.allCases, id: \.self) { preset in
-                Button(preset.title) { write(TaskPatch(dueDate: preset.isoWithDefaultTime)) }
-            }
-            Divider()
-            Button("Pick a date…", action: onPickDate)
-            // An empty value clears the date, as the detail's date rows do.
-            Button("No date") { write(TaskPatch(dueDate: "")) }.disabled(task.dueDate == nil)
+        if let onAddSubtask {
+            Button("Add Subtask\u{2026}", systemImage: "plus.square.on.square", action: onAddSubtask)
         }
+        Divider()
+        DeadlineMenu(dueDate: task.dueDate, onSet: { write(TaskPatch(dueDate: $0)) }, onPickDate: onPickDate)
         if let onDefer {
-            Menu("Defer", systemImage: "clock.arrow.circlepath") {
+            Menu("Postpone", systemImage: "clock.arrow.circlepath") {
                 ForEach(DeferPreset.allCases, id: \.self) { preset in
                     Button(preset.title) { onDefer(preset) }
                 }
@@ -76,6 +73,8 @@ struct TaskMacMenuItems: View {
         Menu("Move to", systemImage: "folder") {
             TaskRowProjectChoices(services: services, task: task, onFailure: onFailure)
         }
+        // Rows only, as Add Subtask is: the inspector's menu has neither.
+        if onAddSubtask != nil { SectionMoveMenu(taskLocalId: task.localId) }
         Divider()
         Button(task.isFavorite ? "Remove from Favourites" : "Add to Favourites", systemImage: "star") {
             write(TaskPatch(isFavorite: !task.isFavorite))
@@ -103,6 +102,7 @@ struct TaskMacMenuItems: View {
         }
         Divider()
         Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
+            .tint(Color(.destructive))
             .keyboardShortcut(.delete, modifiers: [])
     }
 

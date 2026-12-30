@@ -8,7 +8,7 @@ struct TaskQuickTarget: Equatable {
     let done: Bool
     let priority: Int
     let dueDate: String?
-    /// Nil leaves Star out, where the caller does not know it.
+    /// Nil leaves Favourites out, where the caller does not know it.
     var isFavorite: Bool?
 
     init(_ task: TaskRecord) {
@@ -57,22 +57,15 @@ struct TaskQuickActions: View {
         if let onOpen {
             Button("Open", systemImage: "arrow.up.forward.square") { finish(onOpen) }
         }
-        Button(target.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") {
-            write(TaskPatch(done: !target.done))
-        }
-        Button("Add subtask\u{2026}", systemImage: "plus.square.on.square") { onRequest(.subtask) }
+        // The row menu's order and words (`TaskRowLink`), in the Mac menu's capitals there.
+        Button(completeTitle, systemImage: "checkmark.circle") { write(TaskPatch(done: !target.done)) }
         if let isFavorite = target.isFavorite {
-            Button(isFavorite ? "Unstar" : "Star", systemImage: "star") { write(TaskPatch(isFavorite: !isFavorite)) }
-        }
-        Menu("Deadline", systemImage: "flag") {
-            ForEach(QuickAddDatePreset.allCases, id: \.self) { preset in
-                Button(preset.title) { write(TaskPatch(dueDate: preset.isoWithDefaultTime)) }
+            Button(isFavorite ? "Remove from Favourites" : "Add to Favourites", systemImage: "star") {
+                write(TaskPatch(isFavorite: !isFavorite))
             }
-            Divider()
-            Button("Pick a date\u{2026}") { onRequest(.date) }
-            // An empty value clears the date, as the task's own date rows do.
-            Button("No date") { write(TaskPatch(dueDate: "")) }.disabled(target.dueDate == nil)
         }
+        Button(Self.addSubtaskTitle, systemImage: "plus.square.on.square") { onRequest(.subtask) }
+        DeadlineMenu(dueDate: target.dueDate, onSet: { write(TaskPatch(dueDate: $0)) }, onPickDate: { onRequest(.date) })
         Menu("Priority", systemImage: "exclamationmark.circle") {
             ForEach(TableCells.priorityNames.indices.reversed(), id: \.self) { level in
                 Button {
@@ -97,12 +90,23 @@ struct TaskQuickActions: View {
         Button("Duplicate", systemImage: "doc.on.doc") {
             attempt { _ = try services.store.duplicateTask(localId: target.localId) }
         }
-        Button("Copy link", systemImage: "link") { copyLink() }
+        Button(Self.copyLinkTitle, systemImage: "link") { copyLink() }
         if let onDelete {
             if !asRows { Divider() }
             Button("Delete", systemImage: "trash", role: .destructive) { finish(onDelete) }
+                .tint(Color(.destructive))
         }
     }
+
+    #if os(macOS)
+    private var completeTitle: String { target.done ? "Mark as Not Done" : "Mark as Done" }
+    private static let addSubtaskTitle = "Add Subtask\u{2026}"
+    private static let copyLinkTitle = "Copy Link"
+    #else
+    private var completeTitle: String { target.done ? "Mark as not done" : "Complete" }
+    private static let addSubtaskTitle = "Add subtask"
+    private static let copyLinkTitle = "Copy link"
+    #endif
 
     private func finish(_ work: () -> Void) {
         work()
@@ -130,6 +134,25 @@ struct TaskQuickActions: View {
         Pasteboard.copy(url.absoluteString)
         Haptics.success()
         onFinish()
+    }
+}
+
+/// The Deadline submenu of the row, card and bar menus: the presets, a date sheet and clearing it.
+struct DeadlineMenu: View {
+    let dueDate: String?
+    /// An empty value clears the date, as the task's own date rows do.
+    let onSet: (String) -> Void
+    let onPickDate: () -> Void
+
+    var body: some View {
+        Menu("Deadline", systemImage: "flag") {
+            ForEach(QuickAddDatePreset.allCases, id: \.self) { preset in
+                Button(preset.title) { onSet(preset.isoWithDefaultTime) }
+            }
+            Divider()
+            Button("Pick a date\u{2026}", action: onPickDate)
+            Button("No date") { onSet("") }.disabled((dueDate ?? "").isEmpty)
+        }
     }
 }
 
@@ -247,7 +270,7 @@ struct TaskQuickSheet: View {
             .navigationTitle(target.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])

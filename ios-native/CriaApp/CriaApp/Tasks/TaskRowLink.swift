@@ -96,10 +96,10 @@ struct TaskRowLink: View {
             // Swipe actions reach VoiceOver on their own; these are the context-menu-only ones.
             Button("Deadline tomorrow") { dueTomorrow() }
             ForEach(DeferPreset.allCases, id: \.self) { preset in
-                Button("Defer: \(preset.title)") { deferTask(preset) }
+                Button("Postpone: \(preset.title)") { deferTask(preset) }
             }
             Button("Duplicate") { duplicate() }
-            if services.taskWebURL(item.task) != nil { Button("Copy link") { copyLink() } }
+            if item.task.serverId != nil { Button("Copy link") { copyLink() } } // The id: a URL per pass is wasted.
             if let selection { Button("Select") { selection.start(with: item.task.localId) } }
             if let collapsed = tree.isCollapsed {
                 Button(collapsed ? "Show subtasks" : "Hide subtasks") { tree.onToggleCollapsed() }
@@ -184,13 +184,12 @@ struct TaskRowLink: View {
 
     @ViewBuilder private var iosMenuItems: some View {
         Button(item.task.done ? "Mark as not done" : "Complete", systemImage: "checkmark.circle") { toggleWithHaptic() }
-        Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
+        Button(favouriteTitle, systemImage: "star") { toggleStar() }
         Button("Add subtask", systemImage: "plus.square.on.square") {
             if let inline { inline.addSubtask(to: item.task.localId) } else { quickRequest = .subtask }
         }
-        Button("Deadline tomorrow", systemImage: "sunrise") { dueTomorrow() }
-        Button("Deadline…", systemImage: "flag") { scheduling = true }
-        Menu("Defer", systemImage: "clock.arrow.circlepath") {
+        DeadlineMenu(dueDate: item.task.dueDate, onSet: { schedule($0, repeatValue: nil) }, onPickDate: { scheduling = true })
+        Menu("Postpone", systemImage: "clock.arrow.circlepath") {
             ForEach(DeferPreset.allCases, id: \.self) { preset in
                 Button(preset.title) { deferTask(preset) }
             }
@@ -211,6 +210,7 @@ struct TaskRowLink: View {
         }
         Divider()
         Button("Delete", systemImage: "trash", role: .destructive) { delete() }
+            .tint(Color(.destructive))
     }
 
     @ViewBuilder
@@ -226,7 +226,7 @@ struct TaskRowLink: View {
             Button("Deadline", systemImage: "flag") { scheduling = true }
                 .tint(Color(.sky500))
         case .star:
-            Button(item.task.isFavorite ? "Unstar" : "Star", systemImage: "star") { toggleStar() }
+            Button(favouriteTitle, systemImage: "star") { toggleStar() }
                 .tint(Color(.marigold500))
         case .delete:
             // Not `.destructive`: that role animates the row away before the write, even when it fails.
@@ -254,13 +254,11 @@ extension TaskRowLink {
             services: services, task: item.task, labels: item.labels, onOpen: macOpenAction,
             onToggleDone: { toggleWithHaptic() }, onPickDate: { scheduling = true }, onDuplicate: { duplicate() },
             onCopyLink: { copyLink() }, onDelete: { delete() }, onFailure: { failure = $0 },
-            onDefer: { deferTask($0) },
+            onDefer: { deferTask($0) }, onAddSubtask: { quickRequest = .subtask },
             collapseTitle: tree.isCollapsed.map { $0 ? "Show Subtasks" : "Hide Subtasks" },
             onToggleCollapsed: { tree.onToggleCollapsed() },
             onSelect: selection == nil ? nil : { selection?.start(with: item.task.localId) }
         )
-        Button("Add Subtask\u{2026}", systemImage: "plus.square.on.square") { quickRequest = .subtask }
-        SectionMoveMenu(taskLocalId: item.task.localId)
     }
 }
 #endif
@@ -294,6 +292,8 @@ extension TaskRowLink {
             }
         }
     }
+
+    private var favouriteTitle: String { item.task.isFavorite ? "Remove from Favourites" : "Add to Favourites" }
 
     private func toggleStar() {
         let patch = TaskPatch(isFavorite: !item.task.isFavorite)
@@ -368,7 +368,7 @@ extension TaskRowLink {
         toggle()
     }
 
-    /// Moves the due date on by the preset, counting from the later of the current date and today.
+    /// Moves the due date on by the preset (`DeferPreset`).
     fileprivate func deferTask(_ preset: DeferPreset) {
         let patch = TaskPatch(dueDate: preset.dueDate(from: item.task.dueDate))
         attempt { try undo.updateTask(services, localId: item.task.localId, patch: patch) }

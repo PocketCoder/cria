@@ -11,7 +11,7 @@ struct SelectionActions {
     let onDelete: () -> Void
 }
 
-/// The choices in the Defer menu.
+/// The choices in the Postpone menu.
 private struct DeferChoices: View {
     let onDefer: (DeferPreset) -> Void
 
@@ -80,7 +80,7 @@ struct SelectionToolbar: ToolbarContent {
     }
 
     private var deferMenu: some View {
-        Menu("Defer", systemImage: "clock.arrow.circlepath") { DeferChoices(onDefer: actions.onDefer) }.disabled(count == 0)
+        Menu("Postpone", systemImage: "clock.arrow.circlepath") { DeferChoices(onDefer: actions.onDefer) }.disabled(count == 0)
     }
 
     private var move: some View {
@@ -119,7 +119,7 @@ struct SelectionBar: View {
         HStack(spacing: 0) {
             Button(action: actions.onComplete) { barLabel("Complete", "checkmark.circle") }
             Button(action: actions.onDeadline) { barLabel("Deadline", "flag") }
-            Menu { DeferChoices(onDefer: actions.onDefer) } label: { barLabel("Defer", "clock.arrow.circlepath") }
+            Menu { DeferChoices(onDefer: actions.onDefer) } label: { barLabel("Postpone", "clock.arrow.circlepath") }
             Button(action: actions.onMove) { barLabel("Move", "folder") }
             Menu { PriorityChoices(onPriority: actions.onPriority) } label: { barLabel("Priority", TaskSymbol.priority) }
             Button(role: .destructive, action: actions.onDelete) { barLabel("Delete", "trash") }
@@ -173,7 +173,7 @@ struct BulkMoveSheet: View {
             .navigationTitle("Move to")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
             .task { projects = ProjectTree.visible((try? services.store.projects()) ?? []) }
         }
