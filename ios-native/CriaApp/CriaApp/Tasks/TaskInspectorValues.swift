@@ -91,7 +91,7 @@ struct InspectorRemindersValue: View {
             Section("Remind me at a set time") {
                 Button("In one hour") { add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600)))) }
                 Button("Pick a date and time…") {
-                    customDate = defaultCustomDate
+                    customDate = ReminderInput.suggestedTime(dueDate: task.dueDate)
                     choosingTime = true
                 }
             }
@@ -143,16 +143,6 @@ struct InspectorRemindersValue: View {
 
     private func readSystemDenied() async {
         systemDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
-    }
-
-    /// An hour before the due date when that is still ahead, else the next whole hour.
-    private var defaultCustomDate: Date {
-        let now = Date()
-        if let iso = task.dueDate, let due = DueDates.pickerDate(iso) {
-            let before = due.addingTimeInterval(-3600)
-            if before > now { return before }
-        }
-        return Calendar.cria.dateInterval(of: .hour, for: now)?.end ?? now.addingTimeInterval(3600)
     }
 
     private func add(_ input: ReminderInput) {

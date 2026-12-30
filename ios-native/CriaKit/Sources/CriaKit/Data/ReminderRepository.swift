@@ -50,6 +50,16 @@ public struct ReminderInput: Sendable {
         self.period = period
         self.relativeTo = relativeTo
     }
+
+    /// Where a picker for a fixed time starts: an hour before the due date when that is still ahead, else the next
+    /// whole hour.
+    public static func suggestedTime(dueDate: String?, now: Date = Date(), calendar: Calendar = .cria) -> Date {
+        if let due = dueDate.flatMap({ DueDates.pickerDate($0) }) {
+            let before = due.addingTimeInterval(-3600)
+            if before > now { return before }
+        }
+        return calendar.dateInterval(of: .hour, for: now)?.end ?? now.addingTimeInterval(3600)
+    }
 }
 
 extension CriaStore {

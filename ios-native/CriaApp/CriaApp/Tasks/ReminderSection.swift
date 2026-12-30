@@ -158,22 +158,14 @@ struct ReminderSection: View {
                 Button("In one hour", systemImage: "timer") {
                     add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600))))
                 }
-                Button("Pick a date and time…", systemImage: "clock") { state.customReminderStart = defaultCustomDate }
+                Button("Pick a date and time…", systemImage: "clock") {
+                    state.customReminderStart = ReminderInput.suggestedTime(dueDate: task.dueDate)
+                }
             }
             Button("Before or after a date…", systemImage: "calendar.badge.clock") { state.addingRelativeReminder = true }
         } label: {
             Label("Add reminder", systemImage: "bell.badge").foregroundStyle(Color(.primary))
         }
-    }
-
-    /// An hour before the due date when that is still ahead, else the next whole hour.
-    private var defaultCustomDate: Date {
-        let now = Date()
-        if let iso = task.dueDate, let due = DueDates.pickerDate(iso) {
-            let before = due.addingTimeInterval(-3600)
-            if before > now { return before }
-        }
-        return Calendar.cria.dateInterval(of: .hour, for: now)?.end ?? now.addingTimeInterval(3600)
     }
 
     @ViewBuilder private var presetButtons: some View {

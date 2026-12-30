@@ -2,6 +2,16 @@ import XCTest
 @testable import CriaKit
 
 final class ReminderRepositoryTests: XCTestCase {
+    func testSuggestedTimeIsAnHourBeforeAFutureDueDateElseTheNextHour() throws {
+        let now = try XCTUnwrap(DueDates.parse("2026-06-10T09:20:00Z"))
+        func suggested(_ due: String?) -> String {
+            ReminderInput.suggestedTime(dueDate: due, now: now).formatted(.iso8601)
+        }
+        XCTAssertEqual(suggested("2026-06-10T15:30:00Z"), "2026-06-10T14:30:00Z")
+        XCTAssertEqual(suggested("2026-06-10T10:00:00Z"), "2026-06-10T10:00:00Z", "an hour before has passed")
+        XCTAssertEqual(suggested(nil), "2026-06-10T10:00:00Z")
+    }
+
     func testAddAbsoluteReminderQueuesTaskUpdateAndRemoveClearsIt() throws {
         let store = try makeStore()
         let project = try seedProject(store)
