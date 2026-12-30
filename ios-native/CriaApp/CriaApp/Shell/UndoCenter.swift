@@ -223,8 +223,8 @@ struct UndoToast: View {
         }
         .sensoryFeedback(.warning, trigger: center.deletions)
         .sensoryFeedback(.success, trigger: center.restores)
-        .animation(.snappy, value: center.offer)
-        .animation(.snappy, value: center.failure)
+        .motion(.snappy, value: center.offer)
+        .motion(.snappy, value: center.failure)
     }
 }
 

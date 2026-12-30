@@ -165,7 +165,7 @@ struct ProjectScreen: View {
             return
         }
         await ProjectBackgroundLoader.load(services: services, serverId: serverId) { image in
-            withAnimation(.easeOut(duration: 0.25)) {
+            withMotion(.easeOut(duration: 0.25)) {
                 background = image
                 expectsBackground = image != nil
             }

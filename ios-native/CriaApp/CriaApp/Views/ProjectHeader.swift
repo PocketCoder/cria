@@ -92,15 +92,19 @@ struct ProjectHeader: View {
     }
 
     private var pills: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(views, id: \.localId) { view in pill(view) }
-                if canManage { managePill }
-                if let onInfo { infoPill(onInfo) }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(views, id: \.localId) { view in pill(view).id(view.localId) }
+                    if canManage { managePill }
+                    if let onInfo { infoPill(onInfo) }
+                }
             }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            .onAppear { proxy.scrollTo(selectedId) }
+            .onChange(of: selectedId) { _, id in withMotion { proxy.scrollTo(id) } }
         }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
         .sensoryFeedback(.selection, trigger: selectedId)
     }
 
