@@ -17,8 +17,16 @@ struct BucketEditSheet: View {
     @ViewBuilder private var sheetContent: some View {
         NavigationStack {
             Form {
-                CriaTextField("Title", text: $title)
-                CriaTextField("Limit (0 for none)", text: $limitText).keyboardType(.numberPad)
+                Section {
+                    LabeledContent("Title") {
+                        CriaTextField("Title", text: $title).multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("Card limit") {
+                        CriaTextField("0", text: $limitText).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                    }
+                } footer: {
+                    Text("0 means no limit.")
+                }
                 Section {
                     Button("Delete column", role: .destructive) { confirmingDelete = true }
                         .disabled(!edit.canDelete)
