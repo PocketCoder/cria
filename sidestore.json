@@ -32,12 +32,12 @@
       ],
       "versions": [
         {
-          "version": "0.17.645",
-          "buildVersion": "645",
-          "date": "2026-12-30T13:20:34Z",
-          "size": 15965206,
+          "version": "0.17.647",
+          "buildVersion": "647",
+          "date": "2026-12-30T17:36:51Z",
+          "size": 15974134,
           "downloadURL": "https://github.com/PocketCoder/cria/releases/download/nightly/Cria-iOS-Nightly-unsigned.ipa",
-          "localizedDescription": "dev @ 1ad0634"
+          "localizedDescription": "dev @ 9de5407"
         }
       ]
     }
