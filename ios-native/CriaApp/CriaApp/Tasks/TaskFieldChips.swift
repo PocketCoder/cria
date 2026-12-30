@@ -186,7 +186,7 @@ struct TaskParentLink: View {
 /// What the ••• menu needs for the fields that live there: progress, colour, and the start and end dates.
 struct TaskFieldMenuActions {
     let apply: (TaskPatch) -> Bool
-    let onPickDate: (TaskDateField) -> Void
+    let onPickSpan: () -> Void
     let hasSubtasks: Bool
     let onFollowSubtasks: () -> Void
 }
@@ -210,7 +210,7 @@ struct TaskFieldMenuItems: View {
             Picker("Colour", selection: Binding(get: { currentColour }, set: { setColour($0) })) {
                 Text("None").tag("")
                 ForEach(taskColours.indices, id: \.self) { index in
-                    Text(taskColourNames[index]).tag(taskColours[index])
+                    Label { Text(taskColourNames[index]) } icon: { colourSwatch(taskColours[index]) }.tag(taskColours[index])
                 }
             }
             .pickerStyle(.inline)
@@ -238,9 +238,9 @@ struct TaskFieldMenuItems: View {
         _ = actions.apply(patch)
     }
 
-    /// On opens the start date sheet; off clears both dates.
+    /// On opens the sheet for both dates; off clears them.
     private func setSpan(_ isOn: Bool) {
-        guard !isOn else { return actions.onPickDate(.start) }
+        guard !isOn else { return actions.onPickSpan() }
         var patch = TaskPatch()
         patch.startDate = ""
         patch.endDate = ""

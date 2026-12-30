@@ -87,6 +87,10 @@ extension QuickAddSheet {
             VStack(spacing: 0) {
                 ForEach(Array(subtasks.enumerated()), id: \.offset) { index, title in
                     subtaskRow {
+                        Circle()
+                            .strokeBorder(Color(.mutedForeground), lineWidth: 1.5)
+                            .frame(width: Theme.subtaskCheckSize, height: Theme.subtaskCheckSize)
+                            .accessibilityHidden(true)
                         Text(title).lineLimit(1)
                         Spacer(minLength: 4)
                         Button {
@@ -104,8 +108,9 @@ extension QuickAddSheet {
                 }
                 if addingSubtask {
                     subtaskRow {
+                        SubtaskPlusRing(target: Theme.subtaskCheckSize).foregroundStyle(Color(.primary))
                         TextField(
-                            "Subtask", text: $subtaskLine, prompt: Text("New subtask").foregroundStyle(Color(.mutedForeground))
+                            "New subtask", text: $subtaskLine, prompt: Text("New subtask").foregroundStyle(Color(.mutedForeground))
                         )
                         .focused($focused, equals: .subtask)
                         .submitLabel(.next)
@@ -118,13 +123,9 @@ extension QuickAddSheet {
 
     private func subtaskRow(@ViewBuilder _ content: () -> some View) -> some View {
         HStack(spacing: 10) {
-            Circle()
-                .strokeBorder(Color(.mutedForeground), lineWidth: 1.5)
-                .frame(width: 18, height: 18)
-                .accessibilityHidden(true)
             content()
         }
-        .font(.callout)
+        .font(Theme.rowTitle)
         .frame(minHeight: Theme.touchTarget)
     }
 
@@ -206,10 +207,17 @@ extension QuickAddSheet {
             if whenISO.isEmpty { barButton("Set when", systemImage: TaskSymbol.when) { pickerSheet = .when } }
             ForEach(preferences.custom.quickAddActions) { barField($0) }
             if !addingSubtask {
-                barButton("Add subtask", systemImage: "checklist") {
+                Button {
                     addingSubtask = true
                     focused = .subtask
+                } label: {
+                    SubtaskPlusRing(target: Theme.subtaskCheckSize)
+                        .foregroundStyle(Color(.mutedForeground))
+                        .frame(width: 40, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add subtask")
             }
             moreMenu
             Spacer(minLength: 4)

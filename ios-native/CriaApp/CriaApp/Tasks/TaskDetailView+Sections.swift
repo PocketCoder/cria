@@ -77,7 +77,7 @@ extension TaskDetailView {
         let state = sheets
         let taskId = taskLocalId
         return TaskFieldMenuActions(
-            apply: { apply($0) }, onPickDate: { editingDate = $0 },
+            apply: { apply($0) }, onPickSpan: { pickingSpan = true },
             hasSubtasks: feeds.relations.value.contains { $0.kind == "subtask" },
             onFollowSubtasks: { state.attempt { try store.followSubtaskProgress(taskLocalId: taskId) } }
         )

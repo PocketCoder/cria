@@ -28,6 +28,14 @@ struct RelationsSection: View {
     @Environment(\.preferences) private var preferences
     @AppStorage("cria.quickAddMagicMode") private var magicModeRaw = QuickAddMagicMode.default.rawValue
 
+    /// The done mark's width, which the add row's ring shares so circles and titles line up.
+    private static let markWidth: CGFloat = 28
+    #if os(macOS)
+    private static let subtaskPrompt = "Subtask, e.g. Book florist friday !2"
+    #else
+    private static let subtaskPrompt = "New subtask"
+    #endif
+
     var body: some View {
         Section {
             ForEach(ordered, id: \.identity) { relation in
@@ -68,7 +76,17 @@ struct RelationsSection: View {
             if addingSubtask {
                 subtaskField
             } else {
+                #if os(macOS)
                 Button("Add subtask", systemImage: "plus.circle") { addingSubtask = true }
+                #else
+                Button { addingSubtask = true } label: {
+                    HStack {
+                        SubtaskPlusRing(target: Self.markWidth)
+                        Text("Add subtask")
+                    }
+                    .foregroundStyle(Color(.primary))
+                }
+                #endif
             }
             suggestButton
             Button("Add relation", systemImage: "link.badge.plus") { state.addingRelation = true }
@@ -127,9 +145,13 @@ struct RelationsSection: View {
     @ViewBuilder
     private var subtaskField: some View {
         HStack {
+            #if os(macOS)
             Image(systemName: "circle").foregroundStyle(Color(.mutedForeground))
                 .accessibilityHidden(true)
-            CriaTextField("Subtask, e.g. Book florist friday !2", text: $subtaskTitle)
+            #else
+            SubtaskPlusRing(target: Self.markWidth).foregroundStyle(Color(.primary))
+            #endif
+            CriaTextField(Self.subtaskPrompt, text: $subtaskTitle)
                 .focused($subtaskFocused)
                 .submitLabel(.next)
                 .onAppear { subtaskFocused = true }
@@ -232,13 +254,15 @@ struct RelationsSection: View {
             } label: {
                 Image(systemName: symbol)
                     .foregroundStyle(relation.otherDone ? Color(.primary) : Color(.mutedForeground))
-                    .frame(minWidth: 28, minHeight: 28)
-                    .criaHitTarget(drawn: 28, keepsLayout: true)
+                    .frame(minWidth: Self.markWidth, minHeight: Self.markWidth)
+                    .criaHitTarget(drawn: Self.markWidth, keepsLayout: true)
             }
             .buttonStyle(.borderless)
             .macPointer()
+            .accessibilityLabel(relation.otherDone ? "Mark not done" : "Complete")
         } else {
             Image(systemName: symbol)
+                .accessibilityLabel(relation.otherDone ? "Done" : "Not done")
         }
     }
 }
@@ -256,6 +280,7 @@ struct RelationPickerSheet: View {
     @State private var kind = TaskRelationKind.subtask
     @State private var search = ""
     @State private var candidates: [TaskRecord] = []
+    @State private var projectTitles: [String: String] = [:]
     @State private var failure: String?
     @State private var title = ""
 
@@ -273,11 +298,21 @@ struct RelationPickerSheet: View {
                     Text(Self.direction(kind, this: title.isEmpty ? "this task" : "‘\(title)’"))
                 }
                 ForEach(filtered, id: \.localId) { task in
-                    Button(task.title) { add(task) }
+                    Button { add(task) } label: {
+                        VStack(alignment: .leading) {
+                            Text(task.title).foregroundStyle(Color(.foreground))
+                            if let project = projectTitles[task.projectLocalId] {
+                                Text(project).font(Theme.caption).foregroundStyle(Color(.mutedForeground))
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
                 }
             }
                 .criaSurface()
-            .searchable(text: $search)
+                .macRowButtons()
+            .sheetSearch($search, prompt: "Search", drawer: false)
             .navigationTitle("Add relation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -285,6 +320,9 @@ struct RelationPickerSheet: View {
                 // Every open task: read off the main thread, as a large account makes this a big read.
                 let store = services.store
                 let localId = taskLocalId
+                projectTitles = Dictionary(
+                    ((try? store.projects()) ?? []).map { ($0.localId, $0.title) }, uniquingKeysWith: { first, _ in first }
+                )
                 let read = await Task.detached(priority: .userInitiated) { () -> (String, [TaskRecord]) in
                     let open = (try? store.tasks(matching: TaskQuery(includeDone: false))) ?? []
                     return ((try? store.task(localId: localId))?.title ?? "", open)

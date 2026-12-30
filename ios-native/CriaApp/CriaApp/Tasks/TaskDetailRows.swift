@@ -81,6 +81,34 @@ struct DateFieldRow: View {
     }
 }
 
+/// The start and end dates together, from the ••• menu. Each change is saved at once.
+struct SpanSheet: View {
+    let task: TaskRecord
+    let apply: (TaskPatch) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DateFieldRow(title: "Start", systemImage: TaskSymbol.when, iso: task.startDate) { save(\.startDate, $0) }
+                DateFieldRow(title: "End", systemImage: "calendar", iso: task.endDate) { save(\.endDate, $0) }
+            }
+            .criaSurface()
+            .navigationTitle("Start and end dates")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium])
+        .macSheetFrame(width: 420, height: 240)
+    }
+
+    private func save(_ field: WritableKeyPath<TaskPatch, String?>, _ iso: String) {
+        var patch = TaskPatch()
+        patch[keyPath: field] = iso
+        apply(patch)
+    }
+}
+
 struct FlowLabels: View {
     let labels: [LabelRecord]
 
@@ -103,66 +131,40 @@ struct FlowLabels: View {
     }
 }
 
-/// Toggle existing labels on the task, or create one by typing its name.
+/// Toggle existing labels on the task, or create one by typing its name: quick add's picker, saving each change.
 struct LabelPickerSheet: View {
     let services: AppServices
     let taskLocalId: String
     let selected: [LabelRecord]
     let all: [LabelRecord]
-    @Environment(\.dismiss) private var dismiss
     @Environment(UndoCenter.self) private var undo: UndoCenter?
-    @State private var newTitle = ""
     @State private var failure: String?
 
-    var body: some View { sheetContent.macSheetFrame() }
-
-    @ViewBuilder private var sheetContent: some View {
-        NavigationStack {
-            List {
-                Section {
-                    HStack {
-                        TextField("New label", text: $newTitle).submitLabel(.done).onSubmit(create)
-                        Button("Add", action: create).disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                }
-                Section {
-                    ForEach(all, id: \.localId) { label in
-                        Button {
-                            do {
-                                try undo.toggleLabel(services, taskLocalId: taskLocalId, labelLocalId: label.localId)
-                            } catch {
-                                failure = ErrorMessage.text(for: error)
-                            }
-                        } label: {
-                            HStack {
-                                Text(label.title).foregroundStyle(Color(.foreground))
-                                Spacer()
-                                if selected.contains(where: { $0.localId == label.localId }) {
-                                    Image(systemName: "checkmark").foregroundStyle(Color(.primary))
-                                        .accessibilityHidden(true)
-                                }
-                            }
-                        }
-                        .accessibilityAddTraits(selected.contains(where: { $0.localId == label.localId }) ? .isSelected : [])
-                    }
-                }
-            }
-                .criaSurface()
-            .navigationTitle("Labels")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+    var body: some View {
+        QuickAddLabelPicker(services: services, selected: titles, all: all)
+            .presentationDetents([.medium, .large])
             .errorHaptic(failure)
             .failureAlert(message: $failure)
-        }
-        .presentationDetents([.medium, .large])
     }
 
-    private func create() {
-        let name = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
+    // ponytail: the picker goes by title, so two labels with the same name act as one.
+    private var titles: Binding<[String]> {
+        Binding(get: { selected.map(\.title) }, set: { save($0) })
+    }
+
+    private func save(_ titles: [String]) {
+        func same(_ first: String, _ second: String) -> Bool { first.caseInsensitiveCompare(second) == .orderedSame }
         do {
-            try services.store.applyLabels(byTitle: [name], toTask: taskLocalId)
-            newTitle = ""
+            for label in selected where !titles.contains(where: { same($0, label.title) }) {
+                try undo.toggleLabel(services, taskLocalId: taskLocalId, labelLocalId: label.localId)
+            }
+            for title in titles where !selected.contains(where: { same($0.title, title) }) {
+                if let label = all.first(where: { same($0.title, title) }) {
+                    try undo.toggleLabel(services, taskLocalId: taskLocalId, labelLocalId: label.localId)
+                } else {
+                    try services.store.applyLabels(byTitle: [title], toTask: taskLocalId)
+                }
+            }
         } catch {
             failure = ErrorMessage.text(for: error)
         }

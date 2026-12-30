@@ -28,7 +28,7 @@ struct SubtaskSheet: View {
                         .fontWeight(.semibold)
                         .frame(minHeight: Theme.touchTarget)
                 }
-                .padding(.leading, 10)
+                .padding(.horizontal, 10)
                 ForEach(added, id: \.localId) { subtask in
                     HStack(spacing: Theme.checkGap) {
                         Circle()
@@ -99,12 +99,15 @@ struct SubtaskSheet: View {
 
 /// A dashed ring where the next subtask's own will be.
 struct SubtaskPlusRing: View {
+    /// The width and height it takes up: that of the circles it lines up under.
+    var target = Theme.checkTarget
+
     var body: some View {
         Image(systemName: "plus")
             .font(.system(size: 10, weight: .bold))
             .frame(width: Theme.subtaskCheckSize, height: Theme.subtaskCheckSize)
             .overlay { Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 2.5])) }
-            .frame(width: Theme.checkTarget, height: Theme.checkTarget)
+            .frame(width: target, height: target)
             .accessibilityHidden(true)
     }
 }

@@ -78,15 +78,42 @@ struct AssigneeRow: View {
     }
 }
 
-/// Search the server's users and pick one to assign. The pick is handed back through `onPick`; TaskDetailView saves
-/// it once the sheet has gone, so a failure shows in the screen's own alert.
+extension View {
+    /// The search box of a picker sheet. On the Mac `.searchable` in a sheet is cut off by the title bar or sits above
+    /// it, so a plain field leads the content instead. `drawer` keeps the iOS field always on show.
+    @ViewBuilder
+    func sheetSearch(_ text: Binding<String>, prompt: String, drawer: Bool = true) -> some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            TextField(prompt, text: text)
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+            self
+        }
+        #else
+        if drawer {
+            searchable(text: text, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(prompt))
+        } else {
+            searchable(text: text)
+        }
+        #endif
+    }
+}
+
+/// Search the server's users and pick one to assign. Before anything is typed, and offline, it lists the people already
+/// known: those assigned in the task's project, then (online) the project's members. The pick is handed back through
+/// `onPick`; TaskDetailView saves it once the sheet has gone, so a failure shows in the screen's own alert.
 struct AssigneePickerSheet: View {
     let services: AppServices
+    var taskLocalId: String?
     /// Already assigned: shown ticked and not offered again.
     let assigned: Set<Int>
     let onPick: (UserResponse) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var known: [UserResponse] = []
     @State private var results: [UserResponse] = []
     /// The query the results belong to, so "no match" only shows once a search has come back.
     @State private var searched: String?
@@ -97,7 +124,7 @@ struct AssigneePickerSheet: View {
 
     @ViewBuilder private var sheetContent: some View {
         NavigationStack {
-            List(results, id: \.id) { user in
+            List(shown, id: \.id) { user in
                 Button {
                     onPick(user)
                     dismiss()
@@ -116,24 +143,64 @@ struct AssigneePickerSheet: View {
             }
             .criaSurface()
             .overlay { emptyState }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or username")
+            .sheetSearch($query, prompt: "Name or username")
             .navigationTitle("Assign")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .task(id: query) { await search() }
+            .task { await loadKnown() }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// The server's matches once they are in; until then, or when the search fails, the known people who match.
+    private var shown: [UserResponse] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return known }
+        if searched == trimmed, failure == nil { return results }
+        return known.filter {
+            $0.username.localizedCaseInsensitiveContains(trimmed) || Self.displayName($0).localizedCaseInsensitiveContains(trimmed)
+        }
+    }
+
+    private func loadKnown() async {
+        let store = services.store
+        guard let taskLocalId, let projectId = (try? store.task(localId: taskLocalId))?.projectLocalId else { return }
+        let assigneesByTask = (try? store.assigneesByTask(projectLocalId: projectId)) ?? [:]
+        add(assigneesByTask.values.flatMap { $0 }.compactMap { person in
+            person.username.flatMap { Self.user(id: person.userId, username: $0, name: person.displayName) }
+        })
+        // Members are online only: offline, the list stays as it is.
+        guard let serverId = (try? store.project(localId: projectId))?.serverId,
+              let members = try? await services.api.projectUsers(projectId: serverId) else { return }
+        add(members.compactMap { Self.user(id: $0.serverId, username: $0.username, name: $0.name) })
+    }
+
+    private func add(_ people: [UserResponse]) {
+        var seen = Set(known.map(\.id))
+        let new = people.filter { seen.insert($0.id).inserted }
+        known = (known + new).sorted { Self.displayName($0).localizedCaseInsensitiveCompare(Self.displayName($1)) == .orderedAscending }
+    }
+
+    /// `UserResponse` only comes from a decoder.
+    private static func user(id: Int, username: String, name: String?) -> UserResponse? {
+        var fields: [String: Any] = ["id": id, "username": username]
+        fields["name"] = name
+        guard let data = try? JSONSerialization.data(withJSONObject: fields) else { return nil }
+        return try? JSONDecoder().decode(UserResponse.self, from: data)
     }
 
     @ViewBuilder
     private var emptyState: some View {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
+        if !shown.isEmpty {
+            EmptyView()
+        } else if trimmed.isEmpty {
             ContentUnavailableView("Find someone", systemImage: "person.crop.circle.badge.plus",
                                    description: Text("Type a name or username."))
         } else if let failure, searched == trimmed {
             ContentUnavailableView("Couldn’t search", systemImage: "exclamationmark.triangle", description: Text(failure))
-        } else if results.isEmpty, searched == trimmed {
+        } else if searched == trimmed {
             ContentUnavailableView("Nobody matches ‘\(trimmed)’", systemImage: "person.slash")
         }
     }

@@ -11,8 +11,8 @@ let reminderPresets: [(title: String, period: Int)] = [
 ]
 
 /// The due date, its repeat and the reminders, together. Reminders ride the task update, so each change is queued
-/// like any edit. TaskDetailView observes the reminders, shows failures and presents the date sheet, so none of
-/// them hangs off a lazily created row. The pickers for a custom reminder show only after "Custom…" in the Add menu.
+/// like any edit. TaskDetailView observes the reminders, shows failures and presents the date and reminder sheets, so none of
+/// them hangs off a lazily created row.
 struct ReminderSection: View {
     @Environment(\.dateDisplay) private var dateDisplay
     @Environment(\.preferences) private var preferences
@@ -26,7 +26,6 @@ struct ReminderSection: View {
     let onPickDate: (TaskDateField) -> Void
     let apply: (TaskPatch) -> Void
     let onCustomRepeat: () -> Void
-    @State private var custom: Date?
     @State private var permission: UNAuthorizationStatus?
 
     var body: some View {
@@ -48,13 +47,7 @@ struct ReminderSection: View {
             if !reminders.isEmpty && (permission?.allowsDelivery == false || !preferences.notificationsEnabled) { notificationWarning }
             // The Add row is always here, so it carries the read. Again on coming back from Settings, so the warning
             // clears once notifications are allowed.
-            Group {
-                if let custom {
-                    customRows(custom)
-                } else {
-                    addMenu
-                }
-            }
+            addMenu
             .task(id: scenePhase) { permission = await NotificationPermission.status() }
         }
     }
@@ -152,37 +145,14 @@ struct ReminderSection: View {
                     if !DueDates.hasTimeOfDay(due) { Text("The deadline has no time, so these count from midnight") }
                 }
             }
-            Button("In one hour") { add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600)))) }
-            Button("Custom…", systemImage: "clock") { custom = defaultCustomDate }
+            Button("In one hour", systemImage: "timer") {
+                add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600))))
+            }
+            Button("Custom…", systemImage: "clock") { state.customReminderStart = defaultCustomDate }
             Button("Relative to a date…", systemImage: "calendar.badge.clock") { state.addingRelativeReminder = true }
         } label: {
             Label("Add reminder", systemImage: "bell.badge").foregroundStyle(Color(.primary))
         }
-    }
-
-    @ViewBuilder
-    private func customRows(_ date: Date) -> some View {
-        let isPast = date <= Date()
-        DatePicker(selection: Binding(get: { date }, set: { custom = $0 })) {
-            Label("Remind at", systemImage: "clock")
-        }
-        HStack {
-            Button("Cancel") { custom = nil }.macPointer()
-            Spacer()
-            if isPast {
-                Text("Pick a future time").font(Theme.caption).foregroundStyle(Color(.mutedForeground))
-            }
-            Button("Add") {
-                guard date > Date() else { return }
-                add(ReminderInput(triggerAt: DueDates.timedISO(date)))
-                custom = nil
-            }
-            .fontWeight(.semibold)
-            .disabled(isPast)
-            .macPointer()
-        }
-        // Borderless, or a tap anywhere in the row would run both buttons.
-        .buttonStyle(.borderless)
     }
 
     /// An hour before the due date when that is still ahead, else the next whole hour.

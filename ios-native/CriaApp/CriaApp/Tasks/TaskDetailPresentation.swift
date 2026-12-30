@@ -33,6 +33,8 @@ final class TaskDetailPresentation {
     var existingSubtasks: [String] = []
     var assigning = false
     var addingRelativeReminder = false
+    /// The time the "Custom…" reminder sheet opens on, while it is up.
+    var customReminderStart: Date?
     /// A short confirmation ("Link copied") shown over the screen for a moment.
     var notice: String?
     /// The user picked in the assign sheet, saved once the sheet has gone.
@@ -146,6 +148,9 @@ struct TaskDetailSheets: ViewModifier {
             .sheet(isPresented: $state.addingRelativeReminder) {
                 RelativeReminderSheet(services: services, taskLocalId: taskLocalId)
             }
+            .sheet(isPresented: state.isSet(\.customReminderStart)) {
+                FixedReminderSheet(services: services, taskLocalId: taskLocalId, old: nil, start: state.customReminderStart)
+            }
             .sheet(isPresented: $state.addingRelation) {
                 RelationPickerSheet(services: services, taskLocalId: taskLocalId)
             }
@@ -153,7 +158,7 @@ struct TaskDetailSheets: ViewModifier {
                 SubtaskSuggestionsSheet(services: services, taskLocalId: taskLocalId, existing: state.existingSubtasks)
             }
             .sheet(isPresented: $state.assigning, onDismiss: assignPicked) {
-                AssigneePickerSheet(services: services, assigned: assigned) { state.pickedAssignee = $0 }
+                AssigneePickerSheet(services: services, taskLocalId: taskLocalId, assigned: assigned) { state.pickedAssignee = $0 }
             }
             .photosPicker(isPresented: $state.choosingPhoto, selection: $state.photo, matching: .images)
             .onChange(of: state.photo) { _, item in

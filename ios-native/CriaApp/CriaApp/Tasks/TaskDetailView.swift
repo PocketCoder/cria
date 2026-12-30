@@ -27,6 +27,7 @@ struct TaskDetailView: View {
     @State var showLabels = false
     @State var editingRepeat = false
     @State var editingDate: TaskDateField?
+    @State var pickingSpan = false
     @State private var expandingDescription = false
     @State private var choosingPriority = false
     @State private var choosingMove = false
@@ -147,6 +148,9 @@ struct TaskDetailView: View {
         }
         .sheet(item: $editingDate) { field in
             if let task = live.value.task { dateSheet(field, task: task) }
+        }
+        .sheet(isPresented: $pickingSpan) {
+            if let task = live.value.task { SpanSheet(task: task) { _ = apply($0) } }
         }
         .navigationDestination(isPresented: $expandingDescription) {
             DescriptionEditorView(

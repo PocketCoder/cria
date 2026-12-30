@@ -1,11 +1,13 @@
 import CriaKit
 import SwiftUI
 
-/// Picks labels for a new task by title: existing labels, searchable, plus "Create" for a name with no label yet.
-/// Nothing is written here; the task's labels (and any new ones) are saved when the task is added.
+/// Picks labels by title: existing labels, searchable, plus "Create" for a name with no label yet. Nothing is written
+/// here: quick add saves them with the new task, `LabelPickerSheet` as each one changes.
 struct QuickAddLabelPicker: View {
     let services: AppServices
     @Binding var selected: [String]
+    /// The labels to offer, when the caller keeps them up to date; else they are read once.
+    var all: [LabelRecord]?
     @Environment(\.dismiss) private var dismiss
     @State private var labels: [LabelRecord] = []
     @State private var query = ""
@@ -30,13 +32,13 @@ struct QuickAddLabelPicker: View {
             }
             .criaSurface()
             .macRowButtons()
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search or create")
+            .sheetSearch($query, prompt: "Search or create")
             .textInputAutocapitalization(.never)
             .navigationTitle("Labels")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", systemImage: "checkmark") { dismiss() }
+                    Button("Done") { dismiss() }
                 }
             }
         }
@@ -61,7 +63,8 @@ struct QuickAddLabelPicker: View {
 
     /// Existing labels, then picks that have no label yet (typed or created here), filtered by the search.
     private var rows: [String] {
-        var titles = labels.map(\.title)
+        var seen = Set<String>()
+        var titles = offered.map(\.title).filter { seen.insert($0.lowercased()).inserted }
         for title in selected where !titles.contains(where: { $0.caseInsensitiveCompare(title) == .orderedSame }) {
             titles.append(title)
         }
@@ -76,6 +79,8 @@ struct QuickAddLabelPicker: View {
         return title
     }
 
+    private var offered: [LabelRecord] { all ?? labels }
+
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func isSelected(_ title: String) -> Bool {
@@ -83,7 +88,7 @@ struct QuickAddLabelPicker: View {
     }
 
     private func color(for title: String) -> Color {
-        let label = labels.first { $0.title.caseInsensitiveCompare(title) == .orderedSame }
+        let label = offered.first { $0.title.caseInsensitiveCompare(title) == .orderedSame }
         return Color(hexString: label?.hexColor) ?? Color(.meadow500)
     }
 
