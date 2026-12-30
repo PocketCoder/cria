@@ -213,7 +213,7 @@ struct DescriptionEditorView: View {
 
     var body: some View {
         EditorHost(services: services, taskLocalId: taskLocalId, initialHTML: initialHTML, controller: controller)
-            .navigationTitle("Description")
+            .navigationTitle("Notes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -269,6 +269,17 @@ struct CommentComposerSheet: View {
     @State private var controller = EditorController()
     @State private var confirmingDiscard = false
     @State private var failure: String?
+    /// Whether the text is blank, once it has been typed in; nil until then, when `initialHTML` says.
+    @State private var typedBlank: Bool?
+
+    private var isBlank: Bool { typedBlank ?? RichDocument(html: initialHTML).blocks.isEmpty }
+
+    /// Down and in to where the editor's text starts: the Mac has its formatting bar above it.
+    #if os(macOS)
+    private static let placeholderTop: CGFloat = 42
+    #else
+    private static let placeholderTop: CGFloat = 12
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -278,12 +289,29 @@ struct CommentComposerSheet: View {
                         .padding([.horizontal, .top])
                 }
                 EditorHost(services: services, taskLocalId: taskLocalId, initialHTML: initialHTML, controller: controller)
+                    .overlay(alignment: .topLeading) {
+                        if isBlank {
+                            Text("Write a comment")
+                                .foregroundStyle(Color(.mutedForeground))
+                                .padding(.top, Self.placeholderTop)
+                                .padding(.leading, 12)
+                                .allowsHitTesting(false)
+                        }
+                    }
             }
+                .onAppear {
+                    controller.onChange = {
+                        let text = controller.textView?.storage.string ?? ""
+                        typedBlank = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    }
+                }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
-                    ToolbarItem(placement: .confirmationAction) { Button("Send", action: send) }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(initialHTML.isEmpty ? "Send" : "Save", action: send).disabled(isBlank)
+                    }
                 }
                 .confirmationDialog("Discard this comment?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
                     Button("Discard", role: .destructive) { dismiss() }

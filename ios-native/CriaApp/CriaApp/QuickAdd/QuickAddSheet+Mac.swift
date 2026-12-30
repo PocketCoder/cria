@@ -3,7 +3,7 @@ import SwiftUI
 
 #if os(macOS)
 /// The Mac quick-add panel's layout (`QuickAddPanel`): a 20pt priority ring, the line in SF 20/28 with its parsed
-/// tokens tinted in place, the chips row, a hint and a footer with Ramble, From photo and Add Task. Same state and
+/// tokens tinted in place, the chips row, a hint and a footer with Ramble, From photo and Add task. Same state and
 /// actions as the sheet.
 extension QuickAddSheet {
     var panelForm: some View {
@@ -15,7 +15,7 @@ extension QuickAddSheet {
                     tintedField
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    TextField("Description", text: $note, axis: .vertical)
+                    TextField("Notes", text: $note, axis: .vertical)
                         .font(.system(size: 13))
                         .foregroundStyle(MacTheme.label2)
                         .lineLimit(1...4)
@@ -113,7 +113,7 @@ extension QuickAddSheet {
             Spacer(minLength: 8)
             Text("esc to close").font(.system(size: 12)).foregroundStyle(MacTheme.label3)
             Button(action: sendPressed) {
-                Text(queue.isEmpty && !multiple ? "Add Task ↩" : "\(sendLabel) ↩")
+                Text(queue.isEmpty && !multiple ? "Add task ↩" : "\(sendLabel) ↩")
                     .padding(.horizontal, 4)
                     .frame(height: 30)
             }
@@ -140,7 +140,7 @@ struct QuickAddPriorityRing: View {
 
 extension View {
     /// The footer's secondary buttons: bordered, so the accent tint stays on the text. The macOS 26 glass style
-    /// took the window's purple tint as a solid fill and competed with Add Task.
+    /// took the window's purple tint as a solid fill and competed with Add task.
     func macGlassButton() -> some View {
         buttonStyle(.bordered)
     }

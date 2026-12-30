@@ -1,7 +1,7 @@
 import CriaKit
 import SwiftUI
 
-/// Close, the more menu and Star for the open task. A toolbar group on iOS; in the Mac panel it sits in
+/// Close, the more menu and Favourites for the open task. A toolbar group on iOS; in the Mac panel it sits in
 /// `TaskPanelHeader`, because a SwiftUI `.toolbar` there lands in the one window toolbar, which re-tiled on every
 /// task switch.
 struct TaskDetailHeaderButtons: View {
@@ -18,12 +18,14 @@ struct TaskDetailHeaderButtons: View {
     var macMenu: TaskDetailMacMenuActions?
     #endif
 
+    private var favouriteTitle: String { task?.isFavorite == true ? "Remove from Favourites" : "Add to Favourites" }
+
     var body: some View {
         #if os(macOS)
         // The inspector's order: star and ⋯ together in one glass group, then close.
         if let task {
             HStack(spacing: 0) {
-                Button(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star", action: onToggleStar)
+                Button(favouriteTitle, systemImage: task.isFavorite ? "star.fill" : "star", action: onToggleStar)
                     .foregroundStyle(task.isFavorite ? Color(.primary) : MacTheme.label2)
                     .frame(width: 28, height: 28)
                 TaskDetailMenu(
@@ -47,7 +49,7 @@ struct TaskDetailHeaderButtons: View {
                 Button("Close", systemImage: "xmark", action: onClose).help("Close (Esc)")
             }
             TaskDetailMenu(services: services, task: task, state: state, onDuplicate: onDuplicate, fieldMenu: fieldMenu)
-            Button(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star", action: onToggleStar)
+            Button(favouriteTitle, systemImage: task.isFavorite ? "star.fill" : "star", action: onToggleStar)
                 .tint(task.isFavorite ? Color(.warning) : nil)
         }
         #endif

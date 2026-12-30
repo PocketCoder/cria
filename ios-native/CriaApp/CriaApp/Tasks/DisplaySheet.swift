@@ -53,7 +53,7 @@ struct DisplaySheet: View {
             .navigationTitle("Display")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .onChange(of: draft) { _, next in display.update { $0 = next } }
             .task {

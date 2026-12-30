@@ -253,11 +253,12 @@ struct InlineTaskCard: View {
         .buttonStyle(.plain)
     }
 
-    /// Star, priority, reminder, labels and people in place (repeat is in the Deadline sheet); everything else in All
+    /// Favourite, priority, reminder, labels and people in place (repeat is in the Deadline sheet); everything else in All
     /// details.
     private var fieldBar: some View {
         HStack(spacing: 4) {
-            fieldButton(task.isFavorite ? "Unstar" : "Star", systemImage: task.isFavorite ? "star.fill" : "star") {
+            let favouriteTitle = task.isFavorite ? "Remove from Favourites" : "Add to Favourites"
+            fieldButton(favouriteTitle, systemImage: task.isFavorite ? "star.fill" : "star") {
                 save(TaskPatch(isFavorite: !task.isFavorite))
             }
             Menu {
