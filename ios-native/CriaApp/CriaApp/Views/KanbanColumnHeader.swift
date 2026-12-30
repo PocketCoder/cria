@@ -43,6 +43,12 @@ extension KanbanColumnView {
         .accessibilityLabel("Collapse \(column.bucket.title)")
     }
 
+    #if os(macOS)
+    private static let menuWidth: CGFloat = 24
+    #else
+    private static let menuWidth: CGFloat = 36
+    #endif
+
     var columnMenu: some View {
         let roles = Kanban.roles(of: column.bucket, in: view)
         return Menu {
@@ -64,9 +70,11 @@ extension KanbanColumnView {
             Image(systemName: "ellipsis")
                 .font(Theme.rowSubtitle.weight(.semibold))
                 .foregroundStyle(Color(.mutedForeground))
-                .frame(width: 36, height: Self.headerHeight)
-                .kanbanHeaderTarget(width: 36, height: Self.headerHeight)
+                .frame(width: Self.menuWidth, height: Self.headerHeight)
+                .kanbanHeaderTarget(width: Self.menuWidth, height: Self.headerHeight)
         }
+        // No bezel or chevron on the Mac: a plain icon like the rest of the header.
+        .macChipMenu()
         .accessibilityLabel("Options for \(column.bucket.title)")
     }
 

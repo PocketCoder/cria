@@ -1,26 +1,29 @@
 import CriaKit
 import SwiftUI
 
-/// A card's assignees as overlapping initials, up to three and then a count.
+/// A card's assignees as initials in circles, up to three and then a count.
 struct KanbanAvatars: View {
     let assignees: [AssigneeRecord]
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 22
+    @ScaledMetric(relativeTo: .caption) private var fontSize: CGFloat = 12
 
     var body: some View {
-        HStack(spacing: -4) {
+        // Side by side: overlapped, "ML" and "RE" read as "MLRE".
+        HStack(spacing: 2) {
             ForEach(assignees.prefix(3), id: \.id) { person in
                 Text(AssigneeRow.initials(AssigneesSection.name(person)))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: fontSize, weight: .semibold))
                     .minimumScaleFactor(0.8)
                     .foregroundStyle(Color(.primary))
-                    .frame(width: 22, height: 22)
+                    .frame(width: size, height: size)
                     .background(Color(.heather600).opacity(0.2), in: Circle())
                     .overlay { Circle().strokeBorder(Color(.cell), lineWidth: 1.5) }
             }
             if assignees.count > 3 {
                 Text("+\(assignees.count - 3)")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: fontSize, weight: .medium))
                     .foregroundStyle(Color(.mutedForeground))
-                    .padding(.leading, 6)
+                    .padding(.leading, 2)
             }
         }
         .accessibilityHidden(true)

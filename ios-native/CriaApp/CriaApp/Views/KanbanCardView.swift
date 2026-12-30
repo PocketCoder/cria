@@ -74,7 +74,10 @@ struct KanbanCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if task.coverAttachmentServerId != nil {
-                openLink { KanbanCoverView(services: services, task: task, radius: Self.radius) }.buttonStyle(.plain)
+                openLink { KanbanCoverView(services: services, task: task, radius: Self.radius) }
+                    .buttonStyle(.plain)
+                    // VoiceOver opens the card from the header below; this would be a second, unnamed button.
+                    .accessibilityHidden(true)
             }
             header
             if !subtasks.isEmpty {
