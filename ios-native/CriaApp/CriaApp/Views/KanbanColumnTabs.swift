@@ -23,7 +23,8 @@ struct KanbanColumnTabs: View {
                 .padding(.horizontal, 20)
             }
             .scrollIndicators(.hidden)
-            .onChange(of: current) { _, id in
+            // `initial`: a board that opens on a later column has its tab in view too.
+            .onChange(of: current, initial: true) { _, id in
                 guard let id else { return }
                 withMotion(.snappy(duration: 0.2)) { reader.scrollTo(id, anchor: .center) }
             }
