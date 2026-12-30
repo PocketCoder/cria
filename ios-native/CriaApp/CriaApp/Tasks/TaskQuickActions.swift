@@ -164,9 +164,6 @@ struct TaskQuickPrompts: ViewModifier {
     @Binding var request: TaskQuickRequest?
     /// Told about a new subtask, so a board can put it in its parent's column.
     var onSubtask: (TaskRecord) -> Void = { _ in }
-    #if os(macOS)
-    @State private var subtaskTitle = ""
-    #endif
     @Environment(UndoCenter.self) private var undo: UndoCenter?
 
     func body(content: Content) -> some View {
@@ -181,12 +178,8 @@ struct TaskQuickPrompts: ViewModifier {
                 }
             }
             #else
-            .alert("Add subtask", isPresented: showing(.subtask)) {
-                TextField("Subtask", text: $subtaskTitle)
-                Button("Add") { addSubtask() }
-                Button("Cancel", role: .cancel) { subtaskTitle = "" }
-            } message: {
-                Text("Under \u{2018}\(target?.title ?? "")\u{2019}")
+            .sheet(isPresented: showing(.subtask)) {
+                MacSubtaskPrompt(parentTitle: target?.title ?? "", onAdd: addSubtask)
             }
             #endif
             .sheet(isPresented: showing(.date)) {
@@ -215,10 +208,8 @@ struct TaskQuickPrompts: ViewModifier {
 
     #if os(macOS)
     /// Read as quick add reads it: "Icing tomorrow !2" gets its date and priority.
-    private func addSubtask() {
-        let line = subtaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        subtaskTitle = ""
-        guard !line.isEmpty, let target else { return }
+    private func addSubtask(_ line: String) {
+        guard let target else { return }
         attempt {
             onSubtask(try services.store.createSubtask(parentLocalId: target.localId, parsed: parseQuickAddLine(line)))
         }
@@ -274,6 +265,48 @@ struct TaskQuickSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+#endif
+
+#if os(macOS)
+/// Asks for a subtask's name. A sheet, not an alert: an alert's text field cannot be given the keyboard, so typing
+/// needed a click first.
+private struct MacSubtaskPrompt: View {
+    let parentTitle: String
+    let onAdd: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @FocusState private var focused: Bool
+
+    private var line: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Add subtask").font(Theme.headline)
+            Text("Under \u{2018}\(parentTitle)\u{2019}")
+                .font(Theme.caption)
+                .foregroundStyle(Color(.mutedForeground))
+                .lineLimit(2)
+            TextField("Subtask", text: $title)
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Add") {
+                    onAdd(line)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(line.isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 340)
+        // A sheet opened from a list row would inherit the row's button style.
+        .buttonStyle(.automatic)
+        .onAppear { focused = true }
     }
 }
 #endif
