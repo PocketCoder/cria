@@ -35,8 +35,8 @@ struct ListWidgetEntity: AppEntity {
 
     private var symbol: String {
         switch source {
-        case .today?: return "star"
-        case .upcoming?: return "calendar"
+        case .today?: return "calendar"
+        case .upcoming?: return "calendar.badge.clock"
         case .inbox?: return "tray"
         case .project?: return "folder"
         case .savedFilter?: return "line.3.horizontal.decrease.circle"
