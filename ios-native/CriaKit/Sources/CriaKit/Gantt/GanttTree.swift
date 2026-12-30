@@ -118,10 +118,11 @@ public enum GanttTree {
 
     /// Day number to a midnight-UTC ISO string, Vikunja's date convention.
     public static func iso(fromDay day: Int) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.string(from: Date(timeIntervalSince1970: Double(day) * 86_400))
+        dayFormatter.string(from: Date(timeIntervalSince1970: Double(day) * 86_400))
     }
+
+    /// Shared, as in `DueDates`: the formatter is thread-safe, and building one per call showed up after every sync.
+    private nonisolated(unsafe) static let dayFormatter = ISO8601DateFormatter()
 
     /// `yyyy-MM-dd` for a day number.
     public static func dayText(_ day: Int) -> String {

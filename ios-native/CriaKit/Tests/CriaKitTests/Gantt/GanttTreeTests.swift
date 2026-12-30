@@ -2,6 +2,17 @@ import XCTest
 @testable import CriaKit
 
 final class GanttTreeTests: XCTestCase {
+    func testDayNumbersFormatAsMidnightUTC() {
+        let expected = [
+            0: "1970-01-01", -1: "1969-12-31", -365: "1969-01-01", -25_508: "1900-03-01", 11_016: "2000-02-29",
+            19_782: "2024-02-29", 20_453: "2025-12-31", 20_454: "2026-01-01"
+        ]
+        for (day, date) in expected {
+            XCTAssertEqual(GanttTree.iso(fromDay: day), date + "T00:00:00Z")
+            XCTAssertEqual(GanttTree.dayText(day), date)
+        }
+    }
+
     private struct Fixture {
         let id: Int
         var start: String?
