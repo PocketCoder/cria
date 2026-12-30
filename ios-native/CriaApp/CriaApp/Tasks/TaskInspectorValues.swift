@@ -208,7 +208,9 @@ struct InspectorLabelsValue: View {
                 showing = false
                 onEditLabels()
             }
-            .buttonStyle(.link)
+            .buttonStyle(.plain)
+            .foregroundStyle(Color(.primary))
+            .macPointer()
         }
         .padding(14)
         .frame(width: 280, alignment: .leading)

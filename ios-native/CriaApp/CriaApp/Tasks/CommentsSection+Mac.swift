@@ -93,7 +93,7 @@ struct MacCommentComposer: View {
         .padding(.trailing, 4)
         .frame(height: 30)
         .background(MacTheme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
-        .animation(.easeOut(duration: 0.15), value: trimmed.isEmpty)
+        .motion(.easeOut(duration: 0.15), value: trimmed.isEmpty)
     }
 
     private func send() {

@@ -79,12 +79,11 @@ struct TaskInspectorFieldBox: View {
         case .dates:
             InspectorFieldRow(title: "Dates", systemImage: "flag") { datesMenu }
         case .repeating:
-            InspectorFieldRow(title: "Repeat", systemImage: "repeat") { repeatMenu }.padding(.leading, indent)
+            InspectorFieldRow(title: "Repeat", systemImage: "repeat", indent: indent) { repeatMenu }
         case .reminder:
-            InspectorFieldRow(title: "Reminders", systemImage: "bell") {
+            InspectorFieldRow(title: "Reminders", systemImage: "bell", indent: indent) {
                 InspectorRemindersValue(services: services, task: task, reminders: reminders, state: state)
             }
-            .padding(.leading, indent)
         case .priority:
             InspectorFieldRow(title: "Priority", systemImage: TaskSymbol.priority) { priorityMenu }
         case .labels:
@@ -96,7 +95,7 @@ struct TaskInspectorFieldBox: View {
         }
     }
 
-    /// Repeat and Reminders sit under the Dates row when there is one.
+    /// Repeat and Reminders sit under the Dates row when there is one: their names are indented, not their values.
     private var indent: CGFloat { presence.hasDates ? 16 : 0 }
 
     private func summary(_ text: String) -> some View {
@@ -154,7 +153,7 @@ struct TaskInspectorFieldBox: View {
             if assignees.isEmpty {
                 summary("None")
             } else {
-                HStack(spacing: -6) {
+                HStack(spacing: -2) {
                     ForEach(assignees.prefix(5)) { person in
                         Text(initials(person))
                             .font(.system(size: 12, weight: .semibold))

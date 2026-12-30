@@ -5,6 +5,8 @@ import SwiftUI
 struct InspectorFieldRow<Value: View>: View {
     let title: String
     let systemImage: String
+    /// Moves the icon and title in; the title gives up the same width, so values stay in one column.
+    var indent: CGFloat = 0
     @ViewBuilder let value: Value
 
     var body: some View {
@@ -14,10 +16,11 @@ struct InspectorFieldRow<Value: View>: View {
                 .foregroundStyle(MacTheme.label2)
                 .frame(width: 18)
                 .accessibilityHidden(true)
+                .padding(.leading, indent)
             Text(title)
                 .font(.system(size: 13))
                 .foregroundStyle(MacTheme.label2)
-                .frame(width: 84, alignment: .leading)
+                .frame(width: 84 - indent, alignment: .leading)
             value
             Spacer(minLength: 0)
         }

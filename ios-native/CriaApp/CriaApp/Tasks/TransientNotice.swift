@@ -24,7 +24,7 @@ private struct TransientNotice: ViewModifier {
                         .allowsHitTesting(false)
                 }
             }
-            .animation(.snappy, value: text)
+            .motion(.snappy, value: text)
             .task(id: text) {
                 guard text != nil else { return }
                 try? await Task.sleep(for: .seconds(1.6))

@@ -11,7 +11,7 @@ import UIKit
 @MainActor @Observable
 final class DescriptionDraft {
     let controller = EditorController()
-    /// Drives the "Add description" placeholder.
+    /// Drives the "Add notes" placeholder.
     private(set) var isEmpty = true
     /// The stored description the editor last showed or saved, handed to the full-screen editor.
     @ObservationIgnored private(set) var baselineHTML = ""
@@ -132,7 +132,7 @@ struct DescriptionField: View {
             }
             .buttonStyle(.borderless)
             .macPointer()
-            .accessibilityLabel("Expand description")
+            .accessibilityLabel("Expand notes")
         }
         #endif
     }
@@ -174,10 +174,10 @@ struct DescriptionField: View {
                         .allowsHitTesting(false)
                 }
             }
-            .animation(.easeOut(duration: 0.15), value: focused)
+            .motion(.easeOut(duration: 0.15), value: focused)
             .modifier(MacEditorFocusReader(controller: draft.controller, focused: $focused))
     }
     #else
-    private static var placeholder: LocalizedStringKey { "Add description" }
+    private static var placeholder: LocalizedStringKey { "Add notes" }
     #endif
 }
