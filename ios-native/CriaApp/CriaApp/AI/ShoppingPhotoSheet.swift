@@ -58,10 +58,10 @@ struct ShoppingPhotoSheet: View {
             .navigationTitle("List from photo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { finish() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish() } }
                 if !items.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(ShoppingItems.addButtonLabel(ShoppingItems.selected(items).count), systemImage: "checkmark") { save() }
+                        Button(ShoppingItems.addButtonLabel(ShoppingItems.selected(items).count)) { save() }
                             .disabled(tidying || ShoppingItems.selected(items).isEmpty || projectId.isEmpty)
                             .modifier(CriaProminentToolbarButton())
                     }

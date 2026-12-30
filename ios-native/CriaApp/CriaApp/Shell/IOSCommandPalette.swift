@@ -55,7 +55,7 @@ struct IOSCommandPalette: View {
             }
             .navigationTitle("Command palette")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .task {
             focused = true

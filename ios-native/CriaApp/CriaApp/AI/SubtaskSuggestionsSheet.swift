@@ -46,10 +46,10 @@ struct SubtaskSuggestionsSheet: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         if !suggestions.isEmpty {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Add \(chosen.count)", systemImage: "checkmark") { add() }
+                Button("Add \(chosen.count)") { add() }
                     .disabled(working || chosen.isEmpty)
                     .modifier(CriaProminentToolbarButton())
             }

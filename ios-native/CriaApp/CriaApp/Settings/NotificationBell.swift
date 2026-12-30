@@ -62,7 +62,7 @@ struct NotificationBell: View {
                 NavigationStack {
                     NotificationsView(services: services, onClose: { showing = false })
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { Button("Done") { showing = false } }
+                            ToolbarItem(placement: .confirmationAction) { Button("Done") { showing = false } }
                         }
                 }
                 .macSheetFrame()

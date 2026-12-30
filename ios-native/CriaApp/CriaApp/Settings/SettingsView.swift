@@ -84,7 +84,7 @@ private struct PhoneSettingsView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", systemImage: "checkmark") { dismiss() }.modifier(CriaProminentToolbarButton())
+                    Button("Done") { dismiss() }.modifier(CriaProminentToolbarButton())
                 }
             }
             // Runs again on coming back from the Notifications screen, where the answer can change.

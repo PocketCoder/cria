@@ -108,10 +108,10 @@ struct RambleSheet: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { close() } }
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { close() } }
         if !proposals.isEmpty {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Add \(Ramble.taskCount(chosen.count))", systemImage: "checkmark") { save() }
+                Button("Add \(Ramble.taskCount(chosen.count))") { save() }
                     .disabled(chosen.isEmpty)
                     .modifier(CriaProminentToolbarButton())
             }
