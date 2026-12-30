@@ -145,6 +145,8 @@ public final class Puller: Sendable {
                 return missing
             }
         }
+        // A parent is often stored before its subtasks: fill in those links now that every task is.
+        if !decoded.isEmpty { try store.resolveRelationsFromServer() }
         // A task whose project is not stored yet (a projects step that failed this cycle, or a project made
         // elsewhere moments ago) was skipped. Stamping now would put it behind the delta window for good, so it
         // never arrived; leaving the watermark makes the next cycle fetch it again once its project is here.

@@ -188,6 +188,21 @@ extension CriaStore {
     }
 }
 
+extension CriaStore {
+    /// Silent: fills in the local id of relations stored before their other task was. Only unresolved rows that now
+    /// have a match are written, so an ordinary sync writes nothing.
+    func resolveRelationsFromServer() throws {
+        try database.writer.write { connection in
+            try connection.execute(sql: """
+                UPDATE OR IGNORE task_relations
+                   SET other_task_local_id = (SELECT local_id FROM tasks WHERE server_id = other_task_server_id)
+                 WHERE other_task_local_id IS NULL
+                   AND other_task_server_id IN (SELECT server_id FROM tasks WHERE server_id IS NOT NULL)
+                """)
+        }
+    }
+}
+
 /// Identity of a reminder for carrying its `notified` flag across a pull.
 private struct ReminderKey: Hashable {
     let reminderAt: String?
