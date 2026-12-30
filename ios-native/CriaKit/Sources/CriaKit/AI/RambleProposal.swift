@@ -179,7 +179,7 @@ public extension Ramble {
 
 public extension CriaStore {
     /// Creates the task a reviewed proposal describes. A missing project falls back to `fallbackProjectId`; labels
-    /// are applied best effort (as for a typed quick-add line). Returns nil when the title is empty.
+    /// and people are saved with it or not at all. Returns nil when the title is empty.
     @discardableResult
     func createTask(from proposal: RambleProposal, fallbackProjectId: String) throws -> TaskRecord? {
         let title = proposal.title.trimmingCharacters(in: .whitespacesAndNewlines)

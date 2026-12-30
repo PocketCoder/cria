@@ -147,7 +147,7 @@ extension CriaStore {
         return past.count
     }
 
-    private static func insertReminder(_ connection: Database, taskLocalId: String, _ input: ReminderInput) throws {
+    static func insertReminder(_ connection: Database, taskLocalId: String, _ input: ReminderInput) throws {
         var resolved = input.triggerAt
         let relative = input.period != nil && input.relativeTo != nil
         if let period = input.period, let anchor = input.relativeTo {
@@ -179,7 +179,7 @@ extension CriaStore {
         return connection.changesCount > 0
     }
 
-    private static func markTaskChanged(_ connection: Database, localId: String) throws {
+    static func markTaskChanged(_ connection: Database, localId: String) throws {
         let now = isoNow()
         try connection.execute(sql: "UPDATE tasks SET dirty = 1, updated_at = ? WHERE local_id = ?", arguments: [now, localId])
         guard let record = try CriaStore.fetchTask(connection, localId: localId) else { throw CriaStoreError.notFound(localId) }

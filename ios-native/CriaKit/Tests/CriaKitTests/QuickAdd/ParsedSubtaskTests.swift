@@ -39,7 +39,7 @@ final class ParsedSubtaskTests: XCTestCase {
         let store = try makeStore()
         let project = try seedProject(store)
         let item = QuickAddBatchItem(input: TaskInput(title: "Pack", projectLocalId: project), subtaskTitles: ["Socks !2"])
-        let created = try store.persistQuickAddBatch([item]) { parseQuickAddTask($0) }
+        let created = try store.persistQuickAddItem(item) { parseQuickAddTask($0) }
         XCTAssertEqual(created.map(\.title), ["Pack", "Socks"])
         XCTAssertEqual(created[1].priority, 2)
     }

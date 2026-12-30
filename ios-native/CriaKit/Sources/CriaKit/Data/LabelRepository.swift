@@ -39,24 +39,28 @@ extension CriaStore {
     }
 
     public func labels() throws -> [LabelRecord] {
-        try database.writer.read { connection in
-            try Row.fetchAll(connection, sql: """
-                SELECT \(CriaStore.labelColumns) FROM labels
-                 WHERE deleted = 0 ORDER BY title COLLATE NOCASE ASC
-                """).map(LabelRecord.init(row:))
-        }
+        try database.writer.read(CriaStore.fetchLabels)
+    }
+
+    static func fetchLabels(_ connection: Database) throws -> [LabelRecord] {
+        try Row.fetchAll(connection, sql: """
+            SELECT \(CriaStore.labelColumns) FROM labels
+             WHERE deleted = 0 ORDER BY title COLLATE NOCASE ASC
+            """).map(LabelRecord.init(row:))
     }
 
     public func labels(forTask taskLocalId: String) throws -> [LabelRecord] {
-        try database.writer.read { connection in
-            try Row.fetchAll(connection, sql: """
-                SELECT l.local_id, l.server_id, l.title, l.description, l.hex_color, l.updated_at
-                  FROM labels l
-                  JOIN task_labels tl ON tl.label_local_id = l.local_id
-                 WHERE tl.task_local_id = ? AND tl.deleted = 0 AND l.deleted = 0
-                 ORDER BY l.title COLLATE NOCASE ASC
-                """, arguments: [taskLocalId]).map(LabelRecord.init(row:))
-        }
+        try database.writer.read { connection in try CriaStore.fetchLabels(connection, forTask: taskLocalId) }
+    }
+
+    static func fetchLabels(_ connection: Database, forTask taskLocalId: String) throws -> [LabelRecord] {
+        try Row.fetchAll(connection, sql: """
+            SELECT l.local_id, l.server_id, l.title, l.description, l.hex_color, l.updated_at
+              FROM labels l
+              JOIN task_labels tl ON tl.label_local_id = l.local_id
+             WHERE tl.task_local_id = ? AND tl.deleted = 0 AND l.deleted = 0
+             ORDER BY l.title COLLATE NOCASE ASC
+            """, arguments: [taskLocalId]).map(LabelRecord.init(row:))
     }
 
     /// Silent server merge for one label. A dirty row is left alone; if the server also changed it, a conflict is recorded.
@@ -105,27 +109,31 @@ extension CriaStore {
     /// User mutation: links the label to the task, or unlinks it if already linked. Queues the change.
     public func toggleTaskLabel(taskLocalId: String, labelLocalId: String) throws {
         try userWrite(announcing: [.tasks, .labels, .outbox]) { connection in
-            let now = isoNow()
-            let linked = try Bool.fetchOne(connection, sql: """
-                SELECT EXISTS(SELECT 1 FROM task_labels
-                               WHERE task_local_id = ? AND label_local_id = ? AND deleted = 0)
-                """, arguments: [taskLocalId, labelLocalId]) ?? false
-            let nowDeleted = linked
-            try connection.execute(sql: """
-                INSERT INTO task_labels (task_local_id, label_local_id, updated_at, dirty, deleted)
-                VALUES (?, ?, ?, 1, ?)
-                ON CONFLICT (task_local_id, label_local_id)
-                DO UPDATE SET deleted = excluded.deleted, dirty = 1, updated_at = excluded.updated_at
-                """, arguments: [taskLocalId, labelLocalId, now, nowDeleted])
-            let entityId = "\(taskLocalId):\(labelLocalId)"
-            try connection.enqueue(
-                .taskLabel,
-                localId: entityId,
-                operation: nowDeleted ? .delete : .create,
-                payload: ["task_local_id": taskLocalId, "label_local_id": labelLocalId],
-                at: now
-            )
+            try CriaStore.toggleTaskLabel(connection, taskLocalId: taskLocalId, labelLocalId: labelLocalId)
         }
+    }
+
+    static func toggleTaskLabel(_ connection: Database, taskLocalId: String, labelLocalId: String) throws {
+        let now = isoNow()
+        let linked = try Bool.fetchOne(connection, sql: """
+            SELECT EXISTS(SELECT 1 FROM task_labels
+                           WHERE task_local_id = ? AND label_local_id = ? AND deleted = 0)
+            """, arguments: [taskLocalId, labelLocalId]) ?? false
+        let nowDeleted = linked
+        try connection.execute(sql: """
+            INSERT INTO task_labels (task_local_id, label_local_id, updated_at, dirty, deleted)
+            VALUES (?, ?, ?, 1, ?)
+            ON CONFLICT (task_local_id, label_local_id)
+            DO UPDATE SET deleted = excluded.deleted, dirty = 1, updated_at = excluded.updated_at
+            """, arguments: [taskLocalId, labelLocalId, now, nowDeleted])
+        let entityId = "\(taskLocalId):\(labelLocalId)"
+        try connection.enqueue(
+            .taskLabel,
+            localId: entityId,
+            operation: nowDeleted ? .delete : .create,
+            payload: ["task_local_id": taskLocalId, "label_local_id": labelLocalId],
+            at: now
+        )
     }
 
     /// Silent: replaces a task's reminders with the server's. Skipped while the task has a pending local edit (a

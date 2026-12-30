@@ -23,18 +23,33 @@ extension CriaStore {
     /// in `projectLocalId` unless a typed `+project` names another one; `dueDate` is used when the line gives none.
     @discardableResult
     public func createTask(parsed: QuickAddResult, projectLocalId: String, dueDate: String? = nil) throws -> TaskRecord {
+        let item = try QuickAddBatchItem(
+            parsed: parsed, projectLocalId: projectLocalId, projects: try projects(), dueDate: dueDate,
+            untitled: "A task needs a title."
+        )
+        return try userWrite(announcing: [.tasks, .labels, .outbox]) { connection in
+            try CriaStore.insertQuickAdd(connection, item)
+        }
+    }
+}
+
+extension QuickAddBatchItem {
+    /// What a parsed line describes. Throws `untitled` as the reason when the line has no title.
+    init(
+        parsed: QuickAddResult, projectLocalId: String, projects: [ProjectRecord], dueDate: String? = nil, untitled: String
+    ) throws {
         let title = parsed.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { throw ValidationError(message: "A task needs a title.") }
+        guard !title.isEmpty else { throw ValidationError(message: untitled) }
         let fields = QuickAddFields(
             dueDate: parsed.dueDate ?? dueDate, priority: parsed.priority ?? 0, repeatAfter: parsed.repeatAfter,
             repeatMode: parsed.repeatMode, startDate: parsed.startDate, endDate: parsed.endDate
         )
         guard let input = buildQuickAddInput(
-            title: title, projectTitle: parsed.projectTitle, projects: try projects(),
+            title: title, projectTitle: parsed.projectTitle, projects: projects,
             selectedProjectId: projectLocalId, fallbackProjectId: projectLocalId, fields: fields
         ) else { throw CriaStoreError.notFound(projectLocalId) }
-        return try persistQuickAdd(
-            input, labelTitles: parsed.labelTitles, assigneeUsernames: parsed.assigneeUsernames, reminders: parsed.reminders
+        self.init(
+            input: input, labelTitles: parsed.labelTitles, assigneeUsernames: parsed.assigneeUsernames, reminders: parsed.reminders
         )
     }
 }

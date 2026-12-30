@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 
 /// Fields the quick-add form holds outside the typed line (the pickers).
 public struct QuickAddFields: Equatable, Sendable {
@@ -229,113 +230,92 @@ public enum QuickAddReminder: Codable, Hashable, Sendable {
     }
 }
 
-/// One task queued in quick add's multiple mode. A subtask belongs to the nearest queued task above it that is not one.
+/// One task quick add saves, with everything typed or picked for it.
 public struct QuickAddBatchItem: Codable, Equatable, Sendable {
     public var input: TaskInput
     public var labelTitles: [String]
     public var assigneeUsernames: [String]
     public var reminders: [QuickAddReminder]
-    public var isSubtask: Bool
     /// Subtasks typed under this task, created in its project and linked to it.
     public var subtaskTitles: [String]
 
     public init(
         input: TaskInput, labelTitles: [String] = [], assigneeUsernames: [String] = [], reminders: [QuickAddReminder] = [],
-        isSubtask: Bool = false, subtaskTitles: [String] = []
+        subtaskTitles: [String] = []
     ) {
         self.input = input
         self.labelTitles = labelTitles
         self.assigneeUsernames = assigneeUsernames
         self.reminders = reminders
-        self.isSubtask = isSubtask
         self.subtaskTitles = subtaskTitles
     }
 }
 
 extension CriaStore {
-    /// Creates the task, then applies the labels (typed and picked; a title with no label yet creates one) and the
-    /// reminders, best effort: a bad label or reminder never fails the create. Relative reminders are dropped when the
-    /// task has no due date to follow.
-    /// Typed `@name` assignees are queued by username and resolved when the op is pushed (the user's id is not known
-    /// offline), so they are never lost; a name that matches nobody is dropped at that point.
+    /// Creates the task with its labels (typed and picked; a title with no label yet creates one), reminders and
+    /// assignees in one transaction: all of it is saved, or it throws and nothing is, so the caller can try again.
+    /// Relative reminders are dropped when the task has no due date to follow. Typed `@name` assignees are queued by
+    /// username and resolved when the op is pushed (the user's id is not known offline); a name that matches nobody is
+    /// dropped at that point.
     @discardableResult
     public func persistQuickAdd(
         _ input: TaskInput, labelTitles: [String], assigneeUsernames: [String] = [], reminders: [QuickAddReminder] = []
     ) throws -> TaskRecord {
-        let created = try createTask(input)
-        if !labelTitles.isEmpty {
-            try? applyLabels(byTitle: labelTitles, toTask: created.localId)
+        let item = QuickAddBatchItem(
+            input: input, labelTitles: labelTitles, assigneeUsernames: assigneeUsernames, reminders: reminders
+        )
+        return try userWrite(announcing: [.tasks, .labels, .outbox]) { connection in
+            try CriaStore.insertQuickAdd(connection, item)
         }
+    }
+
+    /// The task and what belongs to it, inside a write the caller holds. Its typed subtasks are the caller's to add.
+    static func insertQuickAdd(_ connection: Database, _ item: QuickAddBatchItem) throws -> TaskRecord {
+        let created = try insertTask(connection, item.input)
+        try applyLabels(connection, byTitle: item.labelTitles, toTask: created.localId)
         var seen = Set<QuickAddReminder>()
-        for reminder in reminders where seen.insert(reminder).inserted {
-            guard let reminderInput = reminder.input(dueDate: input.dueDate) else { continue }
-            try? addReminder(taskLocalId: created.localId, reminderInput)
+        for reminder in item.reminders where seen.insert(reminder).inserted {
+            guard let reminderInput = reminder.input(dueDate: item.input.dueDate) else { continue }
+            try insertReminder(connection, taskLocalId: created.localId, reminderInput)
+            try markTaskChanged(connection, localId: created.localId)
         }
-        try? queueAssignees(assigneeUsernames, toTask: created.localId)
+        try queueAssignees(connection, item.assigneeUsernames, toTask: created.localId)
         return created
     }
 
     /// A subtask typed with Quick Add Magic: the parsed title, date, priority, repeat, labels, assignees and
-    /// reminders. It goes in the parent's project unless a typed `+project` matches another one.
+    /// reminders. It goes in the parent's project unless a typed `+project` matches another one. The task and its link
+    /// are saved together.
     @discardableResult
     public func createSubtask(parentLocalId: String, parsed: QuickAddResult) throws -> TaskRecord {
         guard let parent = try task(localId: parentLocalId) else { throw CriaStoreError.notFound(parentLocalId) }
-        guard !parsed.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw ValidationError(message: "A subtask needs a title.")
+        let item = try QuickAddBatchItem(
+            parsed: parsed, projectLocalId: parent.projectLocalId, projects: try projects(), untitled: "A subtask needs a title."
+        )
+        return try userWrite(announcing: [.tasks, .labels, .outbox]) { connection in
+            try CriaStore.insertSubtask(connection, item, parentLocalId: parentLocalId)
         }
-        let child = try createTask(parsed: parsed, projectLocalId: parent.projectLocalId)
-        try addRelation(taskLocalId: parentLocalId, otherTaskLocalId: child.localId, kind: .subtask)
+    }
+
+    static func insertSubtask(_ connection: Database, _ item: QuickAddBatchItem, parentLocalId: String) throws -> TaskRecord {
+        let child = try insertQuickAdd(connection, item)
+        try insertRelation(connection, taskLocalId: parentLocalId, otherTaskLocalId: child.localId, kind: .subtask)
         return child
     }
 
-    /// Creates quick add's tasks in order, each followed by its typed subtasks. A queued subtask is created in the
-    /// project of the task it belongs to and linked to it; one queued first, with nothing above it, is a plain task.
-    /// With `parse`, each typed subtask line is read with Quick Add Magic (date, priority, labels, project and so on).
-    @discardableResult
-    public func persistQuickAddBatch(
-        _ items: [QuickAddBatchItem], parse: ((String) -> QuickAddResult)? = nil
-    ) throws -> [TaskRecord] {
-        var created: [TaskRecord] = []
-        var parent: TaskRecord?
-        for item in items {
-            var input = item.input
-            let owner = item.isSubtask ? parent : nil
-            if let owner { input.projectLocalId = owner.projectLocalId }
-            let record = try persistQuickAdd(
-                input, labelTitles: item.labelTitles, assigneeUsernames: item.assigneeUsernames, reminders: item.reminders
-            )
-            if let owner {
-                try addRelation(taskLocalId: owner.localId, otherTaskLocalId: record.localId, kind: .subtask)
-            } else {
-                parent = record
-            }
-            created.append(record)
-            for title in item.subtaskTitles where !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                if let parse {
-                    created.append(try createSubtask(parentLocalId: record.localId, parsed: parse(title)))
-                } else {
-                    created.append(try createSubtask(parentLocalId: record.localId, title: title))
-                }
-            }
-        }
-        return created
-    }
-
     /// Queues one assign op per distinct username (case-insensitive).
-    func queueAssignees(_ usernames: [String], toTask taskLocalId: String) throws {
+    static func queueAssignees(_ connection: Database, _ usernames: [String], toTask taskLocalId: String) throws {
         var seen = Set<String>()
         let names = usernames
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "@ ")) }
             .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
         guard !names.isEmpty else { return }
-        try userWrite(announcing: [.outbox]) { connection in
-            let now = isoNow()
-            for name in names {
-                try connection.enqueue(
-                    .taskAssignee, localId: taskLocalId, operation: .add,
-                    payload: ["task_local_id": taskLocalId, "username": name], at: now
-                )
-            }
+        let now = isoNow()
+        for name in names {
+            try connection.enqueue(
+                .taskAssignee, localId: taskLocalId, operation: .add,
+                payload: ["task_local_id": taskLocalId, "username": name], at: now
+            )
         }
     }
 }

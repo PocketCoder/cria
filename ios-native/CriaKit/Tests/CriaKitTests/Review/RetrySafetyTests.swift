@@ -23,6 +23,22 @@ final class RetrySafetyTests: XCTestCase {
         XCTAssertEqual(Set(try store.tasks(matching: TaskQuery()).map(\.title)), ["Pack", "Socks"])
     }
 
+    /// The labels, reminders and people belong to the task: when one cannot be saved, no task is left without it.
+    func testAFailedPartSavesNothing() throws {
+        let store = try makeStore()
+        let project = try seedProject(store)
+        try runSQL(store, """
+            CREATE TRIGGER refuse BEFORE INSERT ON outbox WHEN NEW.entity_type = 'task_assignee'
+            BEGIN SELECT RAISE(ABORT, 'refused'); END
+            """)
+        XCTAssertThrowsError(try store.persistQuickAdd(
+            TaskInput(title: "Pack", projectLocalId: project), labelTitles: ["trip"], assigneeUsernames: ["sam"]
+        ))
+        XCTAssertTrue(try store.tasks(matching: TaskQuery()).isEmpty)
+        XCTAssertTrue(try store.labels().isEmpty)
+        XCTAssertEqual(try store.outboxCount(), 0)
+    }
+
     func testTimeTrackingCheckThrowsWhenTheServerFails() async throws {
         let server = StubServer()
         server.json("GET /info", "{}", status: 503)

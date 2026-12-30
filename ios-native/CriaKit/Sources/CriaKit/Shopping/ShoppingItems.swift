@@ -89,8 +89,8 @@ public enum ShoppingItems {
 }
 
 public extension CriaStore {
-    /// One task per chosen item in `projectId`, optionally tagged (a label failure is not fatal). `onSaved` fires
-    /// after each create, so a mid-batch failure still tells the caller which ones landed.
+    /// One task per chosen item in `projectId`, optionally tagged. `onSaved` fires after
+    /// each create, so a mid-batch failure still tells the caller which ones landed.
     func createTasks(
         fromItems chosen: [DraftItem],
         projectId: String,
@@ -99,8 +99,8 @@ public extension CriaStore {
     ) throws {
         let tag = label.trimmingCharacters(in: .whitespaces)
         for item in chosen {
-            let created = try createTask(TaskInput(title: item.text.trimmingCharacters(in: .whitespaces), projectLocalId: projectId))
-            if !tag.isEmpty { try? applyLabels(byTitle: [tag], toTask: created.localId) }
+            let input = TaskInput(title: item.text.trimmingCharacters(in: .whitespaces), projectLocalId: projectId)
+            try persistQuickAdd(input, labelTitles: [tag])
             onSaved(item)
         }
     }

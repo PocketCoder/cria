@@ -1,23 +1,22 @@
 import Foundation
 
 public extension CriaStore {
-    /// Creates one quick-add task with its typed subtasks, all or nothing: when a subtask is refused (a
-    /// `+project` that is archived, say), what was already created is deleted again, so trying again cannot make duplicates.
-    /// The item is saved on its own, so `isSubtask` is not read.
+    /// Creates one quick-add task with its typed subtasks in one transaction: when a subtask is refused (a `+project`
+    /// that is archived, say), nothing is saved, so trying again cannot make duplicates.
     @discardableResult
     func persistQuickAddItem(_ item: QuickAddBatchItem, parse: (String) -> QuickAddResult) throws -> [TaskRecord] {
-        let parent = try persistQuickAdd(
-            item.input, labelTitles: item.labelTitles, assigneeUsernames: item.assigneeUsernames, reminders: item.reminders
-        )
-        var created = [parent]
-        do {
-            for title in item.subtaskTitles where !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                created.append(try createSubtask(parentLocalId: parent.localId, parsed: parse(title)))
+        let projects = try projects()
+        let subtasks = try item.subtaskTitles
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map { title in
+                try QuickAddBatchItem(
+                    parsed: parse(title), projectLocalId: item.input.projectLocalId, projects: projects,
+                    untitled: "A subtask needs a title."
+                )
             }
-        } catch {
-            for record in created.reversed() { try? deleteTask(localId: record.localId) }
-            throw error
+        return try userWrite(announcing: [.tasks, .labels, .outbox]) { connection in
+            let parent = try CriaStore.insertQuickAdd(connection, item)
+            return try [parent] + subtasks.map { try CriaStore.insertSubtask(connection, $0, parentLocalId: parent.localId) }
         }
-        return created
     }
 }

@@ -76,38 +76,11 @@ final class QuickAddReminderPhraseTests: XCTestCase {
         XCTAssertEqual(Customisation(values: ["dayReminderMinute": .number(5_000)]).dayReminderMinute, 540, "out of range")
     }
 
-    func testBatchLinksSubtasksToTheTaskAboveInItsProject() throws {
-        let store = try makeStore()
-        let home = try seedProject(store)
-        let work = try seedProject(store, serverId: 2, title: "Work")
-        let items = [
-            QuickAddBatchItem(input: TaskInput(title: "Pack", projectLocalId: home)),
-            QuickAddBatchItem(input: TaskInput(title: "Socks", projectLocalId: work), isSubtask: true),
-            QuickAddBatchItem(input: TaskInput(title: "Charger", projectLocalId: home), isSubtask: true),
-            QuickAddBatchItem(input: TaskInput(title: "Book taxi", projectLocalId: work))
-        ]
-        let created = try store.persistQuickAddBatch(items)
-
-        XCTAssertEqual(created.map(\.title), ["Pack", "Socks", "Charger", "Book taxi"])
-        XCTAssertEqual(created.map(\.projectLocalId), [home, home, home, work])
-        let subtasks = try store.relations(forTask: created[0].localId).filter { $0.kind == "subtask" }
-        XCTAssertEqual(Set(subtasks.map(\.otherTitle)), ["Socks", "Charger"])
-        XCTAssertTrue(try store.relations(forTask: created[3].localId).isEmpty)
-    }
-
-    func testFirstQueuedSubtaskIsAPlainTask() throws {
-        let store = try makeStore()
-        let project = try seedProject(store)
-        let alone = QuickAddBatchItem(input: TaskInput(title: "Alone", projectLocalId: project), isSubtask: true)
-        let created = try store.persistQuickAddBatch([alone])
-        XCTAssertTrue(try store.relations(forTask: created[0].localId).isEmpty)
-    }
-
     func testTypedSubtasksAreCreatedUnderTheirTask() throws {
         let store = try makeStore()
         let project = try seedProject(store)
         let item = QuickAddBatchItem(input: TaskInput(title: "Pack", projectLocalId: project), subtaskTitles: ["Socks", " ", "Charger"])
-        let created = try store.persistQuickAddBatch([item])
+        let created = try store.persistQuickAddItem(item) { parseQuickAddTask($0) }
         XCTAssertEqual(created.map(\.title), ["Pack", "Socks", "Charger"])
         let subtasks = try store.relations(forTask: created[0].localId).filter { $0.kind == "subtask" }
         XCTAssertEqual(Set(subtasks.map(\.otherTitle)), ["Socks", "Charger"])

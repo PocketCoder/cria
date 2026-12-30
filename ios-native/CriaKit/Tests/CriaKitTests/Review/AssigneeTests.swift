@@ -28,7 +28,7 @@ final class AssigneeTests: XCTestCase {
         try seedProject(store)
         let json = taskJSON(id: 5, title: "Task")
         let local = try XCTUnwrap(store.upsertTaskFromServer(try decodeFixture(TaskResponse.self, json), rawJSON: json))
-        try store.queueAssignees(["sam"], toTask: local)
+        try await store.database.writer.write { try CriaStore.queueAssignees($0, ["sam"], toTask: local) }
         let head = try XCTUnwrap(store.outboxHead())
         let transport = StubTransport { request, _ in
             let path = request.url?.path ?? ""
