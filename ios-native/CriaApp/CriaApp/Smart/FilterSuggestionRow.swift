@@ -25,10 +25,21 @@ struct FilterSuggestionRow: View {
 
     private func chips(_ options: [String], context: AutocompleteContext) -> some View {
         ForEach(options, id: \.self) { option in
-            Button { apply(option, context: context) } label: { CriaChip(text: option, tint: Color(.primary)) }
+            Button { apply(option, context: context) } label: { CriaChip(text: title(option, context), tint: Color(.primary)) }
                 .buttonStyle(.plain)
                 .macPointer()
         }
+    }
+
+    /// Field names in words; the query itself keeps the field's own name.
+    private static let fieldTitles = [
+        "done": "Done", "priority": "Priority", "percentDone": "Progress", "dueDate": "Deadline", "startDate": "Start date",
+        "endDate": "End date", "doneAt": "Completed on", "created": "Created", "updated": "Updated", "labels": "Labels",
+        "assignees": "Assignees", "project": "Project", "reminders": "Reminders", "created_by": "Created by"
+    ]
+
+    private func title(_ option: String, _ context: AutocompleteContext) -> String {
+        context.kind == .field ? Self.fieldTitles[option] ?? option : option
     }
 
     private var suggestions: [String] {
