@@ -15,29 +15,29 @@ struct TableStyledCell: View {
         switch column {
         case .startDate:
             if let start = task.startDate {
-                Label(DueDates.label(start, now: now, display: dateDisplay), systemImage: TaskSymbol.when)
+                let text = DueDates.label(start, now: now, display: dateDisplay)
+                Label(text, systemImage: TaskSymbol.when)
                     .labelStyle(TableIconLabel())
                     .foregroundStyle(Color(.warningText))
-                    .accessibilityLabel("When: \(DueDates.label(start, now: now))")
+                    .accessibilityLabel("When: \(dateDisplay == .standard ? text : DueDates.label(start, now: now))")
             } else {
                 blank
             }
         case .dueDate:
             if let due = task.dueDate {
                 let pressing = DueDates.isDeadlinePressing(due, now: now) && !task.done
-                Label(DueDates.label(due, now: now, display: dateDisplay), systemImage: task.repeatAfter > 0 ? "repeat" : "flag")
+                let text = DueDates.label(due, now: now, display: dateDisplay)
+                Label(text, systemImage: task.repeatAfter > 0 ? "repeat" : "flag")
                     .labelStyle(TableIconLabel())
                     .foregroundStyle(pressing ? Color(.destructive) : Color(.mutedForeground))
-                    .accessibilityLabel("Deadline: \(DueDates.label(due, now: now))")
+                    .accessibilityLabel("Deadline: \(dateDisplay == .standard ? text : DueDates.label(due, now: now))")
             } else {
                 blank
             }
         case .done:
             // The list's ring: the priority colour, filled with the accent once done.
             let ring = ThemeToken.priority(task.priority).map { Color($0) } ?? Color(.mutedForeground)
-            Circle()
-                .strokeBorder(task.done ? Color(.primary) : ring, lineWidth: 1.5)
-                .background(Circle().fill(task.done ? Color(.primary) : .clear))
+            doneMark(ring)
                 .frame(width: 16, height: 16)
                 .accessibilityLabel(task.done ? "Done" : "Not done")
         default:
@@ -55,6 +55,25 @@ struct TableStyledCell: View {
                 blank
             }
         }
+    }
+
+    /// The Mac's is the lists' done mark, a tick on the filled ring.
+    @ViewBuilder private func doneMark(_ ring: Color) -> some View {
+        #if os(macOS)
+        ZStack {
+            Circle().fill(task.done ? ring : .clear)
+            Circle().strokeBorder(ring, lineWidth: 1.5)
+            if task.done {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 8, weight: .heavy))
+                    .foregroundStyle(PriorityCheck.tick(task.priority))
+            }
+        }
+        #else
+        Circle()
+            .strokeBorder(task.done ? Color(.primary) : ring, lineWidth: 1.5)
+            .background(Circle().fill(task.done ? Color(.primary) : .clear))
+        #endif
     }
 
     private var blank: some View {

@@ -192,7 +192,7 @@ struct TableViewScreen: View {
                             services: services, item: item, columns: shownColumns, extras: extras,
                             assignees: assigneeFeed.value[item.task.localId] ?? [], onEdit: editAction
                         )
-                        .modifier(TableRowReorder(id: item.task.localId, isHandle: true) { moveRow($0, onto: $1) })
+                        .modifier(TableRowReorder(id: item.task.localId) { moveRow($0, onto: $1) })
                     }
                 } header: {
                     sortHeader

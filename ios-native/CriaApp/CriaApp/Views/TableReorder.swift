@@ -2,36 +2,42 @@ import CriaKit
 import SwiftUI
 
 /// Drag a table row onto another to move it there. The row's first cell (or the whole compact row) is the handle;
-/// any cell is a drop target. `onMove` gets the dragged task and the task it was dropped on.
+/// the whole row is a drop target. `onMove` gets the dragged task and the task it was dropped on.
 struct TableRowReorder: ViewModifier {
     let id: String
-    let isHandle: Bool
     let onMove: (String, String) -> Void
 
     func body(content: Content) -> some View {
-        if isHandle {
-            content.draggable(KanbanPayload.make(id)).dropDestination(for: String.self) { items, _ in drop(items) }
-        } else {
-            content.dropDestination(for: String.self) { items, _ in drop(items) }
-        }
-    }
-
-    private func drop(_ items: [String]) -> Bool {
-        guard let movedId = items.first.flatMap(KanbanPayload.taskId(from:)), movedId != id else { return false }
-        onMove(movedId, id)
-        return true
+        content.modifier(TableDragHandle(id: id, isHandle: true)).modifier(TableDropTarget(id: id, onMove: onMove))
     }
 }
 
-/// Makes a grid cell part of drag-to-reorder: the first cell of a row lifts it, any cell takes a drop.
-struct TableReorderHandle: ViewModifier {
+/// Lifts the row, where `isHandle`.
+struct TableDragHandle: ViewModifier {
     let id: String
-    let isFirst: Bool
+    let isHandle: Bool
+
+    func body(content: Content) -> some View {
+        if isHandle {
+            content.draggable(KanbanPayload.make(id))
+        } else {
+            content
+        }
+    }
+}
+
+/// Takes a dropped row, where there is an `onMove`.
+struct TableDropTarget: ViewModifier {
+    let id: String
     let onMove: ((String, String) -> Void)?
 
     func body(content: Content) -> some View {
         if let onMove {
-            content.modifier(TableRowReorder(id: id, isHandle: isFirst, onMove: onMove))
+            content.dropDestination(for: String.self) { items, _ in
+                guard let movedId = items.first.flatMap(KanbanPayload.taskId(from:)), movedId != id else { return false }
+                onMove(movedId, id)
+                return true
+            }
         } else {
             content
         }
