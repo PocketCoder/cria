@@ -184,7 +184,7 @@ struct MacProjectMenu: View {
         Button("Info", systemImage: "info.circle") { sheets.projectInfo = ProjectShareTarget(project: project) }
         Button("Edit…", systemImage: "pencil") { sheets.projectEditor = .edit(project) }
         Button("New Sub-project…", systemImage: "folder.badge.plus") { sheets.projectEditor = .createChild(parent: project.localId) }
-        Button(project.isFavorite ? "Unfavourite" : "Favourite", systemImage: "star") {
+        Button(project.isFavorite ? "Remove from Favourites" : "Add to Favourites", systemImage: "star") {
             sheets.toggleFavourite(project, services: services)
         }
         MacProjectIconMenu(project: project, services: services) { sheets.iconPicker = ProjectShareTarget(project: project) }
@@ -198,13 +198,14 @@ struct MacProjectMenu: View {
     }
 }
 
-/// `g a`: every label, with edit and delete, as the desktop app's label manager. Its own edit and delete state: the
+/// `g a`: every label, with new, edit and delete, as the desktop app's label manager. Its own edit and delete state: the
 /// window's sheets cannot present over this one.
 private struct MacLabelManager: View {
     let services: AppServices
     @Environment(\.dismiss) private var dismiss
     @State private var live: LiveValue<[LabelRecord]>
     @State private var editing: LabelEditTarget?
+    @State private var creating = false
     @State private var pendingDelete: LabelDeleteTarget?
     @State private var failure: String?
 
@@ -218,23 +219,29 @@ private struct MacLabelManager: View {
 
     var body: some View {
         NavigationStack {
-            List(live.value, id: \.localId) { label in
-                HStack {
-                    Image(systemName: "tag.fill")
-                        .foregroundStyle(Color(hexString: label.hexColor) ?? Color(.mutedForeground))
-                    Text(label.title)
-                    Spacer()
-                    Button("Edit") { editing = LabelEditTarget(label: label) }
-                    Button("Delete", role: .destructive) {
-                        let count = (try? services.store.taskCount(forLabel: label.localId)) ?? 0
-                        pendingDelete = LabelDeleteTarget(label: label, taskCount: count)
+            List {
+                ForEach(live.value, id: \.localId) { label in
+                    HStack {
+                        Image(systemName: "tag.fill")
+                            .foregroundStyle(Color(hexString: label.hexColor) ?? Color(.mutedForeground))
+                        Text(label.title)
+                        Spacer()
+                        Menu {
+                            actions(for: label)
+                        } label: {
+                            Image(systemName: "ellipsis.circle").foregroundStyle(Color(.mutedForeground))
+                        }
+                        .menuStyle(.button)
+                        .buttonStyle(.borderless)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .accessibilityLabel("Actions for \(label.title)")
                     }
+                    .contextMenu { actions(for: label) }
                 }
+                Button("New label\u{2026}", systemImage: "plus") { creating = true }
             }
             .macRowButtons()
-            .overlay {
-                if live.value.isEmpty { ContentUnavailableView("No labels", systemImage: "tag") }
-            }
             .navigationTitle("Labels")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -242,6 +249,7 @@ private struct MacLabelManager: View {
         }
         .macSheetFrame()
         .sheet(item: $editing) { target in LabelEditorSheet(services: services, label: target.label) }
+        .sheet(isPresented: $creating) { LabelEditorSheet(services: services, label: nil) }
         .alert(
             "Delete label?",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
@@ -256,6 +264,14 @@ private struct MacLabelManager: View {
         }
         .failureAlert("Could not delete", message: $failure)
         .task { await live.run() }
+    }
+
+    @ViewBuilder private func actions(for label: LabelRecord) -> some View {
+        Button("Edit\u{2026}", systemImage: "pencil") { editing = LabelEditTarget(label: label) }
+        Button("Delete\u{2026}", systemImage: "trash", role: .destructive) {
+            let count = (try? services.store.taskCount(forLabel: label.localId)) ?? 0
+            pendingDelete = LabelDeleteTarget(label: label, taskCount: count)
+        }
     }
 }
 

@@ -10,11 +10,12 @@ struct LabelEditTarget: Identifiable {
     var id: String { label.localId }
 }
 
-/// Renames and recolours a label. A colour set elsewhere (Vikunja-web allows any) is offered as an extra swatch, so
+/// Creates a label, or renames and recolours one. A colour set elsewhere (Vikunja-web allows any) is offered as an extra swatch, so
 /// saving keeps it; the colour picker sets any other.
 struct LabelEditorSheet: View {
     let services: AppServices
-    let label: LabelRecord
+    /// Nil for a new label.
+    let label: LabelRecord?
     var onSaved: (LabelRecord) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
@@ -31,7 +32,7 @@ struct LabelEditorSheet: View {
     /// The fixed swatches, then the label's stored colour and the picked one when they are not among them.
     private var swatches: [String] {
         var all = SwatchColour.all
-        for extra in [Self.normalised(label.hexColor), colour].compactMap({ $0 }) where !all.contains(extra) {
+        for extra in [Self.normalised(label?.hexColor), colour].compactMap({ $0 }) where !all.contains(extra) {
             all.append(extra)
         }
         return all
@@ -61,18 +62,18 @@ struct LabelEditorSheet: View {
                 }
             }
                 .criaSurface()
-            .navigationTitle("Edit label")
+            .navigationTitle(label == nil ? "New label" : "Edit label")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
+                    Button(label == nil ? "Add" : "Save", action: save)
                         .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .onAppear {
-                title = label.title
-                colour = Self.normalised(label.hexColor)
+                title = label?.title ?? ""
+                colour = Self.normalised(label?.hexColor)
             }
         }
     }
@@ -86,7 +87,11 @@ struct LabelEditorSheet: View {
 
     private func save() {
         do {
-            let saved = try services.store.updateLabel(localId: label.localId, title: title, hexColor: colour)
+            let saved = if let label {
+                try services.store.updateLabel(localId: label.localId, title: title, hexColor: colour)
+            } else {
+                try services.store.createLabel(title: title.trimmingCharacters(in: .whitespacesAndNewlines), hexColor: colour)
+            }
             onSaved(saved)
             dismiss()
         } catch LabelEditError.emptyTitle {
