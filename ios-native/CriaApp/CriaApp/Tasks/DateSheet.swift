@@ -57,9 +57,9 @@ struct DateSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark") { finish(composedISO) }
+                    Button("Save") { finish(composedISO) }
                         .disabled(day == nil)
                 }
             }
@@ -75,11 +75,31 @@ struct DateSheet: View {
         CriaCalendar(selection: selection)
             .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
         #else
-        DatePicker("Day", selection: selection, displayedComponents: .date)
-            .datePickerStyle(.graphical)
-            .labelsHidden()
+        // The graphical DatePicker always draws a chosen day. With no date yet, the multiple-date one can draw none:
+        // today only looks like today, and a tap chooses (or, on the chosen day, clears) it.
+        if iso == nil {
+            MultiDatePicker("Day", selection: Binding(get: { pickedDays }, set: { pick($0) }))
+                .labelsHidden()
+        } else {
+            DatePicker("Day", selection: selection, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+        }
         #endif
     }
+
+    #if os(iOS)
+    private static let dayParts: Set<Calendar.Component> = [.calendar, .era, .year, .month, .day]
+
+    private var pickedDays: Set<DateComponents> {
+        day.map { [Calendar.cria.dateComponents(Self.dayParts, from: $0)] } ?? []
+    }
+
+    /// One day at a time: the newly tapped one replaces the last.
+    private func pick(_ days: Set<DateComponents>) {
+        day = days.subtracting(pickedDays).first.flatMap { Calendar.cria.date(from: $0) }
+    }
+    #endif
 
     @ViewBuilder private var typeSection: some View {
         Section {
@@ -221,7 +241,7 @@ extension QuickAddDatePreset {
 
     var symbol: String {
         switch self {
-        case .today: return "star"
+        case .today: return "calendar"
         case .tomorrow: return "sun.max"
         case .thisWeekend: return "sofa"
         case .nextWeek: return "arrow.forward.square"

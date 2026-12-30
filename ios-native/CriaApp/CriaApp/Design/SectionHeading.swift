@@ -42,10 +42,10 @@ extension CriaSectionHeading where Trailing == EmptyView {
 }
 
 enum TodayGroupStyle {
-    /// Today's groups: the filled marigold star on Today, the sky moon on This Evening. Overdue has no symbol.
+    /// Today's groups: the marigold calendar on Today, the sky moon on This Evening. Overdue has no symbol.
     static func symbol(forTodayGroup key: String) -> (name: String, tint: Color)? {
         switch key {
-        case "today": return ("star.fill", Color(.warning))
+        case "today": return ("calendar", Color(.warning))
         case SmartViewGrouping.eveningKey: return ("moon.fill", Color(.info))
         default: return nil
         }
