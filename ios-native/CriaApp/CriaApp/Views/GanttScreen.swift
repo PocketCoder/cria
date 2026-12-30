@@ -128,7 +128,7 @@ struct GanttScreen: View {
                     Toggle("Reorder rows", systemImage: "arrow.up.arrow.down", isOn: $reordering)
                     #endif
                     Button("Filters", systemImage: "line.3.horizontal.decrease.circle") { filtering = true }
-                    Button("Date Tasks Without Dates", systemImage: "calendar.badge.plus") { triage = undated }
+                    Button("Date tasks without dates", systemImage: "calendar.badge.plus") { triage = undated }
                         .disabled(undated.isEmpty || triage != nil)
                 }
             }
