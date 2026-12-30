@@ -9,7 +9,7 @@ public enum SwipeAction: String, CaseIterable, Sendable {
         case .none: return "None"
         case .complete: return "Complete"
         case .schedule: return "Deadline"
-        case .star: return "Star"
+        case .star: return "Favourites"
         case .delete: return "Delete"
         }
     }

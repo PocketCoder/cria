@@ -97,7 +97,9 @@ struct DateSheet: View {
 
     /// One day at a time: the newly tapped one replaces the last.
     private func pick(_ days: Set<DateComponents>) {
-        day = days.subtracting(pickedDays).first.flatMap { Calendar.cria.date(from: $0) }
+        // Compared as dates: the picker's components need not equal ours part for part.
+        let current = day.map { Calendar.cria.startOfDay(for: $0) }
+        day = days.compactMap { Calendar.cria.date(from: $0) }.first { $0 != current }
     }
     #endif
 
