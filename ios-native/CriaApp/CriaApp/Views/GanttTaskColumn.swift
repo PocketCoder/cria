@@ -40,7 +40,8 @@ struct GanttTaskColumn: View {
                 }
                 Button { onOpen(node.taskLocalId) } label: {
                     HStack(spacing: 10) {
-                        ring(node)
+                        // Completing happens in the list.
+                        MacDoneMark(priority: node.priority, done: node.done).frame(width: 16, height: 16).accessibilityHidden(true)
                         Text(node.title)
                             .font(.system(size: 13.5))
                             .strikethrough(node.done)
@@ -65,16 +66,6 @@ struct GanttTaskColumn: View {
             }
         }
         .frame(width: GanttChart.Layout.taskColumn, height: height, alignment: .top)
-    }
-
-    /// The list's ring: the priority colour, filled with the accent once done. Completing happens in the list.
-    private func ring(_ node: GanttNode) -> some View {
-        let colour = ThemeToken.priority(node.priority).map { Color($0) } ?? Color(.mutedForeground)
-        return Circle()
-            .strokeBorder(node.done ? Color(.primary) : colour, lineWidth: 1.5)
-            .background(Circle().fill(node.done ? Color(.primary) : .clear))
-            .frame(width: 16, height: 16)
-            .accessibilityHidden(true)
     }
 }
 #endif

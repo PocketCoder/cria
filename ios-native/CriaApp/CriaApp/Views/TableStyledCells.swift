@@ -60,15 +60,7 @@ struct TableStyledCell: View {
     /// The Mac's is the lists' done mark, a tick on the filled ring.
     @ViewBuilder private func doneMark(_ ring: Color) -> some View {
         #if os(macOS)
-        ZStack {
-            Circle().fill(task.done ? ring : .clear)
-            Circle().strokeBorder(ring, lineWidth: 1.5)
-            if task.done {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 8, weight: .heavy))
-                    .foregroundStyle(PriorityCheck.tick(task.priority))
-            }
-        }
+        MacDoneMark(priority: task.priority, done: task.done)
         #else
         Circle()
             .strokeBorder(task.done ? Color(.primary) : ring, lineWidth: 1.5)
@@ -124,3 +116,25 @@ struct TableHairline: View {
         Rectangle().fill(Color(.border).opacity(strong ? 1 : 0.6)).frame(height: 1)
     }
 }
+
+#if os(macOS)
+/// The lists' done mark where it only shows the state (the table and the Gantt's task column): the priority ring, filled
+/// and ticked once done.
+struct MacDoneMark: View {
+    let priority: Int
+    let done: Bool
+
+    var body: some View {
+        let ring = ThemeToken.priority(priority).map { Color($0) } ?? Color(.mutedForeground)
+        ZStack {
+            Circle().fill(done ? ring : .clear)
+            Circle().strokeBorder(ring, lineWidth: 1.5)
+            if done {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 8, weight: .heavy))
+                    .foregroundStyle(PriorityCheck.tick(priority))
+            }
+        }
+    }
+}
+#endif
