@@ -70,7 +70,8 @@ struct ProjectEditorSheet: View {
         return "New project"
     }
 
-    var body: some View { sheetContent.macSheetFrame() }
+    // Tall enough on the Mac for the identifier's help text to sit above the buttons.
+    var body: some View { sheetContent.macSheetFrame(height: 560) }
 
     @ViewBuilder private var sheetContent: some View {
         NavigationStack {

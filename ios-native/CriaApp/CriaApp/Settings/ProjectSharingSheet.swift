@@ -37,7 +37,7 @@ struct ProjectSharingSheet: View {
 
     @ViewBuilder private var sheetContent: some View {
         NavigationStack {
-            List {
+            Form {
                 usersSection
                 teamsSection
                 linksSection
@@ -81,16 +81,14 @@ struct ProjectSharingSheet: View {
                 permissionRow(share.name ?? share.username, share.permission) { level in
                     act { try await services.api.updateProjectUser(projectId: projectId, username: share.username, permission: level) }
                 }
-                .swipeActions(allowsFullSwipe: false) {
-                    Button("Remove", role: .destructive) {
-                        pendingRemoval = PendingRemoval(
-                            title: "\(share.name ?? share.username) will lose access to this project.", confirmLabel: "Remove"
-                        ) { try await services.api.removeProjectUser(projectId: projectId, username: share.username) }
-                    }
+                .removeAction("Remove") {
+                    pendingRemoval = PendingRemoval(
+                        title: "\(share.name ?? share.username) will lose access to this project.", confirmLabel: "Remove"
+                    ) { try await services.api.removeProjectUser(projectId: projectId, username: share.username) }
                 }
             }
             HStack {
-                TextField("Add by username", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                CriaTextField("Add by username", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .disabled(projectId == 0)
                 Button("Add") {
                     let target = username
@@ -106,21 +104,28 @@ struct ProjectSharingSheet: View {
         }
     }
 
-    private var teamsSection: some View {
+    private var unsharedTeams: [Team] {
+        allTeams.filter { team in !teamShares.contains { $0.serverId == team.serverId } }
+    }
+
+    /// Hidden when there is no team to list or add, or it would be a bare heading.
+    @ViewBuilder private var teamsSection: some View {
+        if !teamShares.isEmpty || !unsharedTeams.isEmpty { teamRows }
+    }
+
+    private var teamRows: some View {
         Section("Teams") {
             ForEach(teamShares) { share in
                 permissionRow(share.name, share.permission) { level in
                     act { try await services.api.updateProjectTeam(projectId: projectId, teamId: share.serverId, permission: level) }
                 }
-                .swipeActions(allowsFullSwipe: false) {
-                    Button("Remove", role: .destructive) {
-                        pendingRemoval = PendingRemoval(
-                            title: "Members of \(share.name) will lose access to this project.", confirmLabel: "Remove"
-                        ) { try await services.api.removeProjectTeam(projectId: projectId, teamId: share.serverId) }
-                    }
+                .removeAction("Remove") {
+                    pendingRemoval = PendingRemoval(
+                        title: "Members of \(share.name) will lose access to this project.", confirmLabel: "Remove"
+                    ) { try await services.api.removeProjectTeam(projectId: projectId, teamId: share.serverId) }
                 }
             }
-            let unshared = allTeams.filter { team in !teamShares.contains { $0.serverId == team.serverId } }
+            let unshared = unsharedTeams
             if !unshared.isEmpty {
                 Menu("Add team") {
                     ForEach(unshared) { team in
@@ -144,12 +149,10 @@ struct ProjectSharingSheet: View {
                             .font(Theme.caption).foregroundStyle(Color(.mutedForeground))
                     }
                 }
-                .swipeActions(allowsFullSwipe: false) {
-                    Button("Delete", role: .destructive) {
-                        pendingRemoval = PendingRemoval(
-                            title: "Anyone with this link will lose access.", confirmLabel: "Delete link"
-                        ) { try await services.api.deleteLinkShare(projectId: projectId, shareId: share.id) }
-                    }
+                .removeAction("Delete") {
+                    pendingRemoval = PendingRemoval(
+                        title: "Anyone with this link will lose access.", confirmLabel: "Delete link"
+                    ) { try await services.api.deleteLinkShare(projectId: projectId, shareId: share.id) }
                 }
             }
             Button("New link…") { creatingLink = true }
@@ -202,5 +205,15 @@ struct ProjectSharingSheet: View {
             await load()
             if let failure { errorMessage = failure }
         }
+    }
+}
+
+private extension View {
+    /// Swipe to remove, plus the same on right-click on the Mac, whose grouped forms have no swipe.
+    func removeAction(_ title: String, perform: @escaping () -> Void) -> some View {
+        swipeActions(allowsFullSwipe: false) { Button(title, role: .destructive, action: perform) }
+            #if os(macOS)
+            .contextMenu { Button(title, role: .destructive, action: perform) }
+            #endif
     }
 }

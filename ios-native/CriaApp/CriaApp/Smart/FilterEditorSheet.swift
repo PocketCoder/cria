@@ -52,10 +52,19 @@ struct FilterEditorSheet: View {
                     FilterSuggestionRow(services: services, query: $query)
                     #if os(macOS)
                     Text("Combine with && and ||. Compare with = != > >= < <=, in or like. Dates: now, now+7d, now-1w.")
-                        .font(Theme.caption)
+                        .font(.callout)
                         .foregroundStyle(Color(.mutedForeground))
                     #endif
-                    if let parseError { Text(parseError).font(Theme.caption).foregroundStyle(Color(.destructive)) }
+                    if let parseError {
+                        Text(parseError)
+                            #if os(macOS)
+                            // The Mac's footnote is under 12pt.
+                            .font(.callout)
+                            #else
+                            .font(Theme.caption)
+                            #endif
+                            .foregroundStyle(Color(.destructive))
+                    }
                     Toggle("Include tasks with empty values", isOn: $includeNulls)
                 } header: {
                     Text("Filter")
