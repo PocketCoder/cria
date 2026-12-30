@@ -12,9 +12,16 @@ struct MacSignal: View {
     var spoken: String?
 
     var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: systemImage)
-            if let text { Text(text).monospacedDigit() }
+        // A lone glyph needs no stack round it: rows carry several of these.
+        Group {
+            if let text {
+                HStack(spacing: 3) {
+                    Image(systemName: systemImage)
+                    Text(text).monospacedDigit()
+                }
+            } else {
+                Image(systemName: systemImage)
+            }
         }
         .foregroundStyle(tint)
         .accessibilityElement(children: .ignore)

@@ -134,6 +134,8 @@ struct SmartViewScreen: View {
     var body: some View {
         // Filtering, sorting and regrouping run once per pass, not once per place that needs the result.
         let displayed = allDisplayed
+        // Nested once per pass, for the rows and the task order alike.
+        let nested = visible(displayed).map { (group: $0, rows: rows($0.items)) }
         List {
             #if os(macOS)
             MacSmartHeader(
@@ -152,8 +154,8 @@ struct SmartViewScreen: View {
             #if !os(macOS)
             nothingPlanned(displayed)
             #endif
-            ForEach(visible(displayed)) { group in
-                groupSection(group)
+            ForEach(nested, id: \.group.id) { group, rows in
+                groupSection(group, rows: rows)
             }
             if hasAnyTasks && displayed.isEmpty && display.hasFilters {
                 Section {
@@ -168,7 +170,7 @@ struct SmartViewScreen: View {
         // Built once the first read is in, so rows do not draw title-high and then grow (see TaskListView).
         .id(live.value.loaded)
         #endif
-        .publishesTaskOrder(visible(displayed).flatMap { rows($0.items).map(\.id) })
+        .publishesTaskOrder(nested.flatMap { $0.rows.map(\.id) })
         .criaTaskList()
         // The default top margin and section gaps left a band of empty space under the title.
         .contentMargins(.top, 0, for: .scrollContent)
@@ -281,9 +283,8 @@ extension SmartViewScreen {
 
     private var showsProject: Bool { !isInbox }
 
-    private func groupSection(_ group: DisplaySection) -> some View {
+    private func groupSection(_ group: DisplaySection, rows: [NestedTaskItem]) -> some View {
         Section {
-            let rows = self.rows(group.items)
             let edges = TaskGroupEdges(rows)
             ForEach(rows) { row in
                 TaskRowLink(

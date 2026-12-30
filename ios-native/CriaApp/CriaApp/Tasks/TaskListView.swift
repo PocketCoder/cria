@@ -65,15 +65,16 @@ struct TaskListView: View {
 
     var body: some View {
         let shown = sections
+        // Nested once per pass, for the rows and the task order alike.
+        let nested = shown.map { (section: $0, rows: self.rows($0.items)) }
         List {
             #if os(macOS)
             if showsProject {
                 MacContentHeader(title: renamedTitle ?? title, subtitle: macSubtitle).asListRow()
             }
             #endif
-            ForEach(shown) { section in
+            ForEach(nested, id: \.section.id) { section, rows in
                 Section {
-                    let rows = self.rows(section.items)
                     let edges = TaskGroupEdges(rows)
                     ForEach(rows) { row in
                         TaskRowLink(
@@ -118,7 +119,7 @@ struct TaskListView: View {
         #if os(macOS)
         .environment(\.recentlyCompleted, recent)
         #endif
-        .publishesTaskOrder(shown.flatMap { rows($0.items).map(\.id) })
+        .publishesTaskOrder(nested.flatMap { $0.rows.map(\.id) })
         .criaTaskList()
         .overlay {
             if live.value.loaded && live.value.items.isEmpty {
@@ -179,7 +180,7 @@ struct TaskListView: View {
 
     private var emptyMessage: String {
         switch source {
-        case .favorites: return "Star a task to see it here."
+        case .favorites: return "Add a task to Favourites to see it here."
         case .unread: return "Tasks with comments you have not read show here."
         case .label: return "No tasks carry this label."
         case .project: return "Nothing here yet."
