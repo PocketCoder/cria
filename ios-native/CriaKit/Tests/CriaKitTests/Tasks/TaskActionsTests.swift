@@ -32,9 +32,12 @@ final class DeferPresetTests: XCTestCase {
         XCTAssertEqual(defer_(.oneWeek, "2026-01-01T00:00:00Z"), "2026-06-03T00:00:00Z")
     }
 
-    func testNextMondayIgnoresTheCurrentDue() {
+    func testNextMondayCountsFromTheLaterOfDueAndToday() {
         XCTAssertEqual(defer_(.nextMonday, nil), "2026-06-01T00:00:00Z")
-        XCTAssertEqual(defer_(.nextMonday, "2026-07-15T00:00:00Z"), "2026-06-01T00:00:00Z")
+        XCTAssertEqual(defer_(.nextMonday, "2026-05-20T00:00:00Z"), "2026-06-01T00:00:00Z")
+        // A later due date is never moved earlier: Wed 15 July goes to Mon 20 July, a Monday to the one after.
+        XCTAssertEqual(defer_(.nextMonday, "2026-07-15T00:00:00Z"), "2026-07-20T00:00:00Z")
+        XCTAssertEqual(defer_(.nextMonday, "2026-07-20T00:00:00Z"), "2026-07-27T00:00:00Z")
         // On a Monday it is the Monday after, never today.
         let monday = DueDates.parse("2026-06-01T14:00:00Z")
         XCTAssertEqual(defer_(.nextMonday, nil, now: monday), "2026-06-08T00:00:00Z")

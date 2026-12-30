@@ -14,19 +14,17 @@ public enum DeferPreset: String, CaseIterable, Sendable {
         }
     }
 
-    /// The due date after deferring. The interval presets count from the later of the current due date and today, so
-    /// deferring an overdue task always lands in the future (no due date counts from today). "Next Monday" is the
-    /// Monday after today whatever the current due date. A timed due date keeps its time of day; an all-day one stays
+    /// The due date after deferring. Every preset counts from the later of the current due date and today, so
+    /// deferring never moves a date earlier and an overdue task always lands in the future (no due date counts from
+    /// today). "Next Monday" is the first Monday after that day. A timed due date keeps its time of day; an all-day one stays
     /// all-day. The result is written as `DueDates` writes values. Reminders are left alone.
     public func dueDate(from currentDue: String?, now: Date = Date(), calendar: Calendar = .cria) -> String {
         let today = calendar.startOfDay(for: now)
-        let day: Date
-        if self == .nextMonday {
-            day = calendar.nextDate(after: today, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime) ?? today
-        } else {
-            let due = currentDue.flatMap { DueDates.calendarDate($0, calendar: calendar) } ?? today
-            day = calendar.date(byAdding: .day, value: interval, to: max(due, today)) ?? today
-        }
+        let due = currentDue.flatMap { DueDates.calendarDate($0, calendar: calendar) } ?? today
+        let from = max(due, today)
+        let day = self == .nextMonday
+            ? calendar.nextDate(after: from, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime) ?? from
+            : calendar.date(byAdding: .day, value: interval, to: from) ?? from
         guard let currentDue, DueDates.hasTimeOfDay(currentDue), let time = DueDates.parse(currentDue) else {
             return DueDates.allDayISO(for: day, calendar: calendar)
         }
