@@ -58,7 +58,7 @@ struct MacCommands: Commands {
                 .disabled(actions == nil)
             Divider()
             viewItem("List", kind: "list")
-            viewItem("Kanban", kind: "kanban")
+            viewItem("Board", kind: "kanban")
             viewItem("Table", kind: "table")
             viewItem("Gantt", kind: "gantt")
             Button("Show Project Info") { actions?.toggleProjectInfo() }
@@ -81,7 +81,8 @@ struct MacCommands: Commands {
             // Not in the design's menu, kept so a manual sync still has a home and a key.
             Divider()
             Button("Sync Now") { actions?.syncNow() }.keyboardShortcut("r").disabled(actions == nil)
-            Button("Full Sync") { actions?.fullSync() }.keyboardShortcut("r", modifiers: [.command, .shift]).disabled(actions == nil)
+            Button("Fetch Everything Again") { actions?.fullSync() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(actions == nil)
         }
         CommandMenu("Task") {
             if actions?.hasCommandTarget != true {

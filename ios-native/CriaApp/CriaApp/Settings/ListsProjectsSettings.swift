@@ -29,7 +29,7 @@ struct ListsProjectsSections: View {
                 Text("List").tag("list")
                 Text("Gantt").tag("gantt")
                 Text("Table").tag("table")
-                Text("Kanban").tag("kanban")
+                Text("Board").tag("kanban")
             }
             .disabled(!model.loaded || !serverEditable)
             Toggle(isOn: $prefs.value.custom.syncProjectViews) {

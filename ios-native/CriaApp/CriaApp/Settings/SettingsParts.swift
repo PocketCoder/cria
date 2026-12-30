@@ -56,10 +56,16 @@ struct SettingRow: View {
 struct SettingsLinkRow<Destination: View>: View {
     let title: String
     let value: String
+    /// Red title on the Mac, for a row that leads to something irreversible.
+    let isDestructive: Bool
     let destination: () -> Destination
 
-    init(_ title: String, value: String = "", @ViewBuilder destination: @escaping () -> Destination) {
+    init(
+        _ title: String, value: String = "", isDestructive: Bool = false,
+        @ViewBuilder destination: @escaping () -> Destination
+    ) {
         self.title = title
+        self.isDestructive = isDestructive
         self.value = value
         self.destination = destination
     }
@@ -68,7 +74,7 @@ struct SettingsLinkRow<Destination: View>: View {
         #if os(macOS)
         MacSettingsSheetLink(destination: destination) {
             HStack {
-                Text(title)
+                Text(title).foregroundStyle(isDestructive ? Color(.destructive) : Color(.foreground))
                 Spacer(minLength: 12)
                 Text(value).foregroundStyle(Color(.mutedForeground)).lineLimit(1)
             }

@@ -34,6 +34,9 @@ struct MacSidebar: View {
     @AppStorage("mac.sidebar.filters") private var showFilters = true
     @AppStorage("mac.sidebar.labels") private var showLabels = true
     @State private var showingArchived = false
+    /// The project last clicked in the Projects list. A favourite is listed twice, and only one row is highlighted:
+    /// that one, else the Favourites one.
+    @State private var clickedInProjects: MacSelection?
 
     private var sheets: MacSidebarActions { actions.sidebar }
 
@@ -92,13 +95,18 @@ struct MacSidebar: View {
             // only on hover.
             Section {
                 if showFavourites {
-                    Label("Starred", systemImage: "star")
+                    Label("Favourite tasks", systemImage: "star")
                         .macSidebarRow(.favorites)
                         .tag(MacSelection.favorites)
                     if showFavouriteProjects {
                         ForEach(live.value.favourites, id: \.localId) { project in
                             MacProjectLabel(project: project, services: services, sheets: sheets)
                         }
+                        .environment(\.macSidebarSelection, clickedInProjects == actions.selection ? nil : actions.selection)
+                        .environment(\.macSidebarSelect, {
+                            clickedInProjects = nil
+                            actions.selection = $0
+                        })
                     }
                 }
             } header: {
@@ -107,6 +115,11 @@ struct MacSidebar: View {
             Section {
                 if showProjects {
                     MacProjectBranch(parent: nil, children: live.value.children, services: services, sheets: sheets)
+                        .environment(\.macSidebarSelection, highlightedInProjects)
+                        .environment(\.macSidebarSelect, {
+                            clickedInProjects = $0
+                            actions.selection = $0
+                        })
                     Button { showingArchived = true } label: {
                         Label("Archived projects", systemImage: "archivebox")
                     }
@@ -158,6 +171,14 @@ struct MacSidebar: View {
         }
     }
 
+    /// The selection as the Projects list shows it: nothing while the Favourites row for it has the highlight.
+    private var highlightedInProjects: MacSelection? {
+        let selection = actions.selection
+        guard showFavourites, showFavouriteProjects, clickedInProjects != selection,
+              live.value.favourites.contains(where: { .project($0.localId) == selection }) else { return selection }
+        return nil
+    }
+
     @ViewBuilder private var filterRows: some View {
         ForEach(live.value.filters, id: \.serverId) { filter in
             Label(filter.title, systemImage: "line.3.horizontal.decrease")
@@ -204,7 +225,7 @@ struct MacSidebar: View {
     /// Tasks with comments not read yet. Its count always shows: it is news, not a backlog.
     private var unreadRow: some View {
         HStack {
-            Label("Unread", systemImage: "circle.fill")
+            Label("Unread", systemImage: "bubble.left")
             Spacer()
             if counts.value.unread > 0 {
                 Text("\(counts.value.unread)").font(.system(size: 12)).foregroundStyle(MacTheme.label2).monospacedDigit()

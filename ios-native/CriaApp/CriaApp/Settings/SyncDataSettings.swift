@@ -37,7 +37,7 @@ struct SyncDataSections: View {
         Section("Your data") {
             if !isLinkShare {
                 SettingsLinkRow("Export") { ExportSettingsView(services: services) }
-                SettingsLinkRow("Delete account") { DeleteAccountView(services: services) }
+                SettingsLinkRow("Delete account", isDestructive: true) { DeleteAccountView(services: services) }
             }
             WipeDeviceButton(services: services, onSignOut: onSignOut)
         }

@@ -11,6 +11,9 @@ struct BrowseData: Equatable, Sendable {
     var savedFilters: [SavedFilterRecord] = []
     var labels: [LabelRecord] = []
     var labelCounts: [String: Int] = [:]
+    /// The default project when it is called Inbox and has no sub-projects: the Inbox row then stands for it, so it
+    /// is not listed a second time under Projects.
+    var inbox: ProjectRecord?
 }
 
 /// Browse tab: Favourites, then the project tree with colours, task counts, create and edit.
@@ -45,15 +48,22 @@ struct BrowseView: View {
         let store = services.store
         _live = State(initialValue: LiveValue(initial: BrowseData()) {
             observeStore(store, kinds: [.projects, .tasks, .savedFilters, .labels]) { reading in
-                BrowseData(
-                    projects: ProjectTree.visible(try reading.projects()),
+                let projects = ProjectTree.visible(try reading.projects())
+                let inboxId = services.rememberedDefaultProjectLocalId()
+                let inbox = projects.first {
+                    $0.localId == inboxId && $0.title.caseInsensitiveCompare("Inbox") == .orderedSame
+                }
+                let hasChildren = projects.contains { $0.parentLocalId == inboxId }
+                return BrowseData(
+                    projects: projects,
                     openCounts: try reading.openTaskCounts(),
                     progress: try reading.taskCountsByProject().compactMapValues(\.fractionDone),
                     favouriteCount: try reading.favouriteTaskCount(),
                     unreadCount: try reading.unreadTaskCount(),
                     savedFilters: try reading.savedFilters(),
                     labels: try reading.labels(),
-                    labelCounts: try reading.openTaskCountsByLabel()
+                    labelCounts: try reading.openTaskCountsByLabel(),
+                    inbox: hasChildren ? nil : inbox
                 )
             }
         })
@@ -83,9 +93,7 @@ struct BrowseView: View {
     var body: some View {
         List {
             Section {
-                NavigationLink(value: Route.inbox) {
-                    Label { Text("Inbox") } icon: { Image(systemName: "tray").foregroundStyle(Color(.sky500)) }
-                }
+                inboxRow
                 NavigationLink(value: Route.favorites) {
                     Label { Text("Favourites") } icon: { Image(systemName: "star.fill").foregroundStyle(Color(.marigold500)) }
                         .badge(live.value.favouriteCount)
@@ -93,7 +101,7 @@ struct BrowseView: View {
                 // Link shares have no unread state.
                 if !isLinkShare {
                     NavigationLink(value: Route.unread) {
-                        Label { Text("Unread") } icon: { Image(systemName: "circle.fill").foregroundStyle(Color(.primary)) }
+                        Label { Text("Unread") } icon: { Image(systemName: "bubble.left").foregroundStyle(Color(.primary)) }
                             .badge(live.value.unreadCount)
                     }
                 }
@@ -205,9 +213,26 @@ extension BrowseView {
         }
     }
 
+    /// A link share has no default project, so it keeps the plain row.
+    @ViewBuilder var inboxRow: some View {
+        if let inbox = live.value.inbox, !isLinkShare {
+            NavigationLink(value: Route.project(inbox.localId)) {
+                inboxLabel.badge(live.value.openCounts[inbox.localId] ?? 0)
+            }
+            .contextMenu { projectMenu(inbox) }
+        } else {
+            NavigationLink(value: Route.inbox) { inboxLabel }
+        }
+    }
+
+    private var inboxLabel: some View {
+        Label { Text("Inbox") } icon: { Image(systemName: "tray").foregroundStyle(Color(.sky500)) }
+    }
+
     @ViewBuilder var projectsSection: some View {
         Section("Projects") {
-            let rows = ProjectTree.rows(live.value.projects, collapsed: collapsed)
+            let listed = live.value.projects.filter { isLinkShare || $0.localId != live.value.inbox?.localId }
+            let rows = ProjectTree.rows(listed, collapsed: collapsed)
             ForEach(rows, id: \.project.localId) { row in
                 ProjectRowView(
                     row: row,
@@ -225,7 +250,7 @@ extension BrowseView {
                 }
                 .contextMenu { projectMenu(row.project) }
                 .swipeActions(edge: .leading) {
-                    Button(row.project.isFavorite ? "Unfavourite" : "Favourite", systemImage: "star") {
+                    Button(row.project.isFavorite ? "Remove from Favourites" : "Add to Favourites", systemImage: "star") {
                         do {
                             try services.store.setProjectFavorite(localId: row.project.localId, isFavorite: !row.project.isFavorite)
                         } catch {
