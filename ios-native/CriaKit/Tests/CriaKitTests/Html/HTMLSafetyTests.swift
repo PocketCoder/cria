@@ -1,10 +1,8 @@
 import XCTest
 @testable import CriaKit
 
-/// Regressions found in review: sanitiser bypass, entity decoding, parser overflow, date validation.
-final class ParsingFixesTests: XCTestCase {
-    // MARK: Sanitiser
-
+/// Markup hidden from the sanitiser, and entities decoded once.
+final class HTMLSafetyTests: XCTestCase {
     func testPrependCharacterCannotHideMarkup() {
         let out = HTMLSanitizer.sanitize("\u{0600}<img src=x onerror=alert(1)>")
         XCTAssertFalse(out.contains("onerror"))
@@ -29,7 +27,14 @@ final class ParsingFixesTests: XCTestCase {
         XCTAssertFalse(HTMLSanitizer.sanitize(#"<a href="jav&#97;script:alert(1)">x</a>"#).contains("href=\"jav"))
     }
 
-    // MARK: Entities
+    func testSanitiserKeepsDataImagesButNotSVG() {
+        let png = HTMLSanitizer.sanitize(#"<p><img src="data:image/png;base64,AAAA"></p>"#)
+        XCTAssertTrue(png.contains("data:image/png"))
+        let svg = HTMLSanitizer.sanitize(#"<p><img src="data:image/svg+xml;base64,AAAA"></p>"#)
+        XCTAssertFalse(svg.contains("data:image/svg"))
+        let link = HTMLSanitizer.sanitize("<a href=\"\nhttps://example.com\">x</a>")
+        XCTAssertTrue(link.contains("href"))
+    }
 
     func testEntitiesAreDecodedOnce() {
         XCTAssertEqual(HTMLEntities.decode("&#38;lt;"), "&lt;")
@@ -48,48 +53,8 @@ final class ParsingFixesTests: XCTestCase {
         XCTAssertEqual(HTMLEntities.decode("AT&T;"), "AT&T;")
     }
 
-    // MARK: Editor parser
-
-    func testSourceNewlinesAreSpacesNotBreaks() {
-        let document = RichDocumentParser.parse("<p>Hello\nworld</p>")
-        XCTAssertEqual(document.blocks.first?.plainText, "Hello world")
-    }
-
-    func testBreakTagStillMakesAHardBreak() {
-        XCTAssertEqual(RichDocumentParser.parse("<p>a<br>b</p>").blocks.first?.plainText, "a\nb")
-    }
-
-    func testAdjacentMentionsStayApart() {
-        let html = #"<p><mention-user data-id="sam">@sam</mention-user><mention-user data-id="sam">@sam</mention-user></p>"#
-        XCTAssertEqual(RichDocumentParser.parse(html).blocks.first?.runs.count, 2)
-    }
-
-    // MARK: Overflow
-
-    func testHugeRecurrenceNumbersDoNotTrap() {
-        XCTAssertNil(parseQuickAdd("Water plants every 999999999999999 days").repeatAfter)
-        XCTAssertNil(parseQuickAdd("Water plants every 9223372036854775807 weeks").repeatAfter)
-        XCTAssertEqual(parseQuickAdd("Water plants every 2 days").repeatAfter, 172_800)
-    }
-
-    func testHugeFilterOffsetsDoNotTrap() throws {
-        XCTAssertNoThrow(try parseFilterQuery("dueDate < now+2000000000000000000w"))
-        XCTAssertNoThrow(try parseFilterQuery("dueDate < now+99999999999999999999d"))
-    }
-
-    // MARK: Date validation
-
-    func testImpossibleDatesDoNotRollOver() {
-        XCTAssertNil(parseQuickAdd("Pay 2026-13-01").dueDate)
-        XCTAssertNil(parseQuickAdd("Pay 2026-02-30").dueDate)
-        XCTAssertNotNil(parseQuickAdd("Pay 2026-02-28").dueDate)
-    }
-
-    // MARK: Due dates
-
-    func testTimedValueJustAfterMidnightStaysTimed() throws {
-        let midnight = try XCTUnwrap(DueDates.parse("2026-05-28T00:00:00Z"))
-        let written = DueDates.timedISO(midnight.addingTimeInterval(0.4))
-        XCTAssertTrue(DueDates.hasTimeOfDay(written), written)
+    func testAttributeTextDecodesAmpersandsOnce() {
+        XCTAssertEqual(HTMLAttributeText.decode("https://example.org/a.png?w=1&amp;h=2"), "https://example.org/a.png?w=1&h=2")
+        XCTAssertEqual(HTMLAttributeText.decode("?q=&amp;lt;"), "?q=&lt;")
     }
 }

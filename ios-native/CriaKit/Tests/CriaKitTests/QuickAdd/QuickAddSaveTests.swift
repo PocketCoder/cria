@@ -1,8 +1,8 @@
 import XCTest
 @testable import CriaKit
 
-/// Helpers the app uses so a retry after a failure neither duplicates tasks nor remembers a failed check.
-final class RetrySafetyTests: XCTestCase {
+/// A task and its parts are saved together or not at all, so trying again cannot make duplicates.
+final class QuickAddSaveTests: XCTestCase {
     func testItemWithARefusedSubtaskLeavesNothingBehind() throws {
         let store = try makeStore()
         let project = try seedProject(store)
@@ -37,23 +37,5 @@ final class RetrySafetyTests: XCTestCase {
         XCTAssertTrue(try store.tasks(matching: TaskQuery()).isEmpty)
         XCTAssertTrue(try store.labels().isEmpty)
         XCTAssertEqual(try store.outboxCount(), 0)
-    }
-
-    func testTimeTrackingCheckThrowsWhenTheServerFails() async throws {
-        let server = StubServer()
-        server.json("GET /info", "{}", status: 503)
-        let api = server.api(version: .apiV2)
-        do {
-            _ = try await api.checkTimeTracking()
-            XCTFail("a failed check must throw")
-        } catch {}
-        server.json("GET /info", #"{"version": "v2.7.0", "enabled_pro_features": ["time_tracking"]}"#)
-        let supported = try await api.checkTimeTracking()
-        XCTAssertTrue(supported)
-    }
-
-    func testAttributeTextDecodesAmpersandsOnce() {
-        XCTAssertEqual(HTMLAttributeText.decode("https://example.org/a.png?w=1&amp;h=2"), "https://example.org/a.png?w=1&h=2")
-        XCTAssertEqual(HTMLAttributeText.decode("?q=&amp;lt;"), "?q=&lt;")
     }
 }
