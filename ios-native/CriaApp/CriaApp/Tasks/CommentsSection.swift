@@ -143,8 +143,13 @@ struct CommentsSection: View {
     private static let quickEmojis = ["👍", "❤️", "😂", "🎉", "👀", "🙏"]
 
     private func react(_ comment: CommentRecord, _ emoji: String) {
-        let services = services
-        Task { await services.toggleCommentReaction(commentLocalId: comment.localId, emoji: emoji) }
+        Task {
+            do {
+                try await services.toggleCommentReaction(commentLocalId: comment.localId, emoji: emoji)
+            } catch {
+                state.failure = ErrorMessage.text(for: error)
+            }
+        }
     }
 
 }

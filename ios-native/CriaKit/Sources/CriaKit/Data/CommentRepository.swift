@@ -251,7 +251,7 @@ extension CriaStore {
 
     /// Optimistic local half of a reaction toggle: adds the user's reaction, or removes it if already present.
     /// Returns true if the reaction was added, false if removed, nil if nothing changed (unknown or deleted comment,
-    /// or a user without a server id). The caller sends the matching API request; the next pull corrects a failure.
+    /// or a user without a server id). The caller sends the matching API request, and toggles again if it fails.
     @discardableResult
     public func toggleCommentReaction(commentLocalId: String, emoji: String, user: ReactionUserRecord) throws -> Bool? {
         guard let userId = user.id, userId != 0 else { return nil }

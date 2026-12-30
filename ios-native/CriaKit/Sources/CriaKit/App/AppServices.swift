@@ -181,11 +181,11 @@ public final class AppServices: Sendable {
 
     // MARK: Comment reactions
 
-    /// Toggles the current user's reaction: optimistic local write, then the API call. Like the web client, a
-    /// failure is corrected by the next pull. Needs a known user and a pushed comment. Toggles run one at a time so
+    /// Toggles the current user's reaction: optimistic local write, then the API call. When that fails the local
+    /// change is taken back and the error thrown. Needs a known user and a pushed comment. Toggles run one at a time so
     /// a quick add-then-remove reaches the server in that order; the user is read once and cached.
-    public func toggleCommentReaction(commentLocalId: String, emoji: String) async {
-        await reactions.run { [self] in await performReactionToggle(commentLocalId: commentLocalId, emoji: emoji) }
+    public func toggleCommentReaction(commentLocalId: String, emoji: String) async throws {
+        try await reactions.run { [self] in try await performReactionToggle(commentLocalId: commentLocalId, emoji: emoji) }
     }
 
     /// Bytes of an image in a description or comment that lives on the Vikunja server (an uploaded attachment), fetched
@@ -220,21 +220,28 @@ public final class AppServices: Sendable {
 
     /// The signed-in user, read once per session (nil until a read succeeds).
     public func signedInUser() async -> UserResponse? {
-        await currentUser.get(api)
+        try? await currentUser.get(api)
     }
 
-    private func performReactionToggle(commentLocalId: String, emoji: String) async {
-        guard let user = await currentUser.get(api),
-              let comment = try? store.comment(localId: commentLocalId), comment.serverId != 0,
-              let added = try? store.toggleCommentReaction(
-                  commentLocalId: commentLocalId,
-                  emoji: emoji,
-                  user: ReactionUserRecord(id: user.id, name: user.name, username: user.username)
-              ) else { return }
-        if added {
-            try? await api.addCommentReaction(commentId: comment.serverId, emoji: emoji)
-        } else {
-            try? await api.removeCommentReaction(commentId: comment.serverId, emoji: emoji)
+    private func performReactionToggle(commentLocalId: String, emoji: String) async throws {
+        let user = try await currentUser.get(api)
+        let reactor = ReactionUserRecord(id: user.id, name: user.name, username: user.username)
+        guard let comment = try store.comment(localId: commentLocalId), comment.serverId != 0,
+              let added = try store.toggleCommentReaction(commentLocalId: commentLocalId, emoji: emoji, user: reactor)
+        else { return }
+        do {
+            if added {
+                try await api.addCommentReaction(commentId: comment.serverId, emoji: emoji)
+            } else {
+                try await api.removeCommentReaction(commentId: comment.serverId, emoji: emoji)
+            }
+        } catch {
+            // A pull during the request may already have put the server's reactions back.
+            let reactors = try store.comment(localId: commentLocalId)?.reactions?[emoji] ?? []
+            if reactors.contains(where: { $0.id == user.id }) == added {
+                try store.toggleCommentReaction(commentLocalId: commentLocalId, emoji: emoji, user: reactor)
+            }
+            throw error
         }
     }
 
@@ -273,25 +280,26 @@ public final class AppServices: Sendable {
 actor CurrentUserCache {
     private var user: UserResponse?
 
-    func get(_ api: ApiClient) async -> UserResponse? {
+    func get(_ api: ApiClient) async throws -> UserResponse {
         if let user { return user }
-        user = try? await api.currentUser()
-        return user
+        let read = try await api.currentUser()
+        user = read
+        return read
     }
 }
 
 /// Runs async jobs strictly one after another, in the order they were queued.
 actor SerialQueue {
-    private var tail: Task<Void, Never>?
+    private var tail: Task<Void, any Error>?
 
-    func run(_ job: @escaping @Sendable () async -> Void) async {
+    func run(_ job: @escaping @Sendable () async throws -> Void) async throws {
         let previous = tail
         let next = Task {
-            await previous?.value
-            await job()
+            _ = await previous?.result
+            try await job()
         }
         tail = next
-        await next.value
+        try await next.value
     }
 }
 
