@@ -72,7 +72,7 @@ struct DateSheet: View {
     @ViewBuilder private var dayPicker: some View {
         let selection = Binding(get: { day ?? Calendar.cria.startOfDay(for: Date()) }, set: { day = $0 })
         #if os(macOS)
-        CriaCalendar(selection: selection)
+        CriaCalendar(selection: selection, hasSelection: day != nil)
             .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
         #else
         // The graphical DatePicker always draws a chosen day. With no date yet, the multiple-date one can draw none:

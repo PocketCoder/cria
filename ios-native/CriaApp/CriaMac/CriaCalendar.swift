@@ -8,11 +8,14 @@ import SwiftUI
 /// the selection's time of day, so a reminder's time survives. Arrow keys move the day once it has been clicked.
 struct CriaCalendar: View {
     @Binding var selection: Date
+    /// False while no date is chosen: no day is drawn as picked, and `selection` is only where the arrow keys start.
+    private let hasSelection: Bool
     @AppStorage(GeneralSettings.weekStartDefaultsKey) private var weekStart = GeneralSettings.defaultWeekStart
     @State private var month: Date
 
-    init(selection: Binding<Date>) {
+    init(selection: Binding<Date>, hasSelection: Bool = true) {
         _selection = selection
+        self.hasSelection = hasSelection
         _month = State(initialValue: Self.startOfMonth(selection.wrappedValue))
     }
 
@@ -88,7 +91,7 @@ struct CriaCalendar: View {
 
     private func dayCell(_ day: Date) -> some View {
         let inMonth = calendar.isDate(day, equalTo: month, toGranularity: .month)
-        let isSelected = calendar.isDate(day, inSameDayAs: selection)
+        let isSelected = hasSelection && calendar.isDate(day, inSameDayAs: selection)
         let isToday = calendar.isDateInToday(day)
         return Button { pick(day) } label: {
             Text(day.formatted(.dateTime.day()))
