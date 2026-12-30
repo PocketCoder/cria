@@ -115,7 +115,7 @@ struct PriorityCheck: View {
         ThemeToken.priority(priority) == nil ? Color(.primaryForeground) : Color(.priorityForeground)
     }
 
-    private var ring: CGFloat { size * min(max(typeScale, 1), 1.6) }
+    private var ring: CGFloat { Self.ring(size, typeScale) }
 
     var body: some View {
         #if os(macOS)
@@ -150,7 +150,7 @@ struct PriorityCheck: View {
                 SpringKeyframe(0.92, duration: 0.11)
                 SpringKeyframe(1.0, duration: 0.12)
             }
-            .frame(width: max(Theme.checkTarget, ring), height: max(Theme.checkTarget, ring))
+            .frame(width: Self.target(ring), height: Self.target(ring))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

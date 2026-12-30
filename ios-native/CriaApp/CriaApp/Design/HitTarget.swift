@@ -15,3 +15,11 @@ extension View {
         #endif
     }
 }
+
+extension PriorityCheck {
+    /// The ring at a text size: it grows with Dynamic Type, up to 1.6 times.
+    static func ring(_ size: CGFloat, _ typeScale: CGFloat) -> CGFloat { size * min(max(typeScale, 1), 1.6) }
+
+    /// The ring's tap area, keeping the same space round a ring that has grown.
+    static func target(_ ring: CGFloat) -> CGFloat { max(Theme.checkTarget, ring + Theme.checkTarget - Theme.checkSize) }
+}

@@ -16,7 +16,7 @@ struct TaskSelectableRow: View {
                     .font(.title3)
                     .foregroundStyle(picked ? Color(.primary) : Color(.mutedForeground))
                     .accessibilityHidden(true)
-                TaskRowView(item: item, showProject: showProject, tree: tree) {}
+                TaskRowView(item: item, showProject: showProject, tree: tree, selecting: true) {}
                     .allowsHitTesting(false)
             }
             #if os(iOS)

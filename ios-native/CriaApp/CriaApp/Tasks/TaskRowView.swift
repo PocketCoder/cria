@@ -14,11 +14,17 @@ struct TaskRowView: View {
     var tree = TaskRowTree()
     /// Just ticked: shown done and faded while the row waits a beat before it is saved and leaves the list.
     var completing = false
+    /// The screen is selecting (iOS): the selection circle stands in for the done ring.
+    var selecting = false
     /// Set while the title is being renamed in place (a double-click on the Mac).
     var rename: RowRename?
     let onToggle: () -> Void
 
     private var task: TaskRecord { item.task }
+
+    #if os(iOS)
+    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
+    #endif
 
     /// The row shows done at once and saves a moment later (`TaskRowLink.toggle`), so the ring always plays.
     private func ringTapped() -> Bool {
@@ -32,10 +38,12 @@ struct TaskRowView: View {
         #else
         // The ring is centred on the title's line, whatever the text size.
         HStack(alignment: .rowTitleMid, spacing: Theme.checkGap) {
-            PriorityCheck(
-                priority: task.priority, isDone: task.done || completing,
-                size: tree.depth > 0 ? Theme.subtaskCheckSize : Theme.checkSize, action: ringTapped
-            )
+            if !selecting {
+                PriorityCheck(
+                    priority: task.priority, isDone: task.done || completing,
+                    size: tree.depth > 0 ? Theme.subtaskCheckSize : Theme.checkSize, action: ringTapped
+                )
+            }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     titleText
@@ -90,7 +98,7 @@ struct TaskRowView: View {
         if let summary = item.summary, !task.done { parts.append(summary) }
         #endif
         if let parent = tree.parentTitle { parts.append("subtask of \(parent)") }
-        if task.isFavorite { parts.append("starred") }
+        if task.isFavorite { parts.append("favourite") }
         if let start = whenDate {
             parts.append("starts \(DueDates.label(start, now: Date(), display: dateDisplay))")
         }
@@ -138,23 +146,30 @@ struct TaskRowView: View {
     /// One unbroken line from a parent's ring to its last subtask's: through this row, down to its ring, or from under it.
     @ViewBuilder private var guides: some View {
         #if os(iOS)
-        let lines = tree.guides
-        let middle = Theme.checkTarget / 2
+        let lines = selecting ? SubtaskGuides() : tree.guides
+        let middle = ringMiddle
         ZStack(alignment: .topLeading) {
             ForEach(lines.through, id: \.self) { level in guide(level) }
             if lines.endsAtRow { guide(tree.depth - 1).frame(height: middle) }
-            if lines.startsBelow { guide(tree.depth).padding(.top, middle + Theme.checkSize / 2 + 4) }
+            if lines.startsBelow {
+                guide(tree.depth).padding(.top, middle + PriorityCheck.ring(Theme.checkSize, typeScale) / 2 + 4)
+            }
         }
         .accessibilityHidden(true)
         #endif
     }
 
     #if os(iOS)
+    /// The centre of the ring's target, which grows with the ring at large text sizes.
+    private var ringMiddle: CGFloat {
+        PriorityCheck.target(PriorityCheck.ring(tree.depth > 0 ? Theme.subtaskCheckSize : Theme.checkSize, typeScale)) / 2
+    }
+
     private func guide(_ level: Int) -> some View {
         Rectangle()
             .fill(Color(.mutedForeground).opacity(0.4))
             .frame(width: 1.5)
-            .offset(x: CGFloat(level) * TaskListNesting.indent + Theme.checkTarget / 2 - 0.75)
+            .offset(x: CGFloat(level) * TaskListNesting.indent + ringMiddle - 0.75)
     }
     #endif
 
@@ -165,38 +180,49 @@ struct TaskRowView: View {
         let signals = !task.done && TaskRowSignals.hasAny(item, repeatShownByDue: dueChipRepeats)
         let when = whenDate
         if others + (due == nil ? 0 : 1) + (when == nil ? 0 : 1) > 0 || showsPriority || tree.progress != nil || signals {
-            // Chips stack at accessibility sizes, where a row of them would truncate.
-            let layout = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
-            layout {
-                if let progress = tree.progress { subtaskChip(progress) }
-                if let when {
-                    CriaChip(
-                        text: DueDates.label(when, now: Date(), display: dateDisplay),
-                        systemImage: TaskSymbol.when, tint: Color(.warningText)
-                    )
-                }
-                if let due {
-                    // Design system v2: the due date is the deadline, flagged, and coral once it is today or past.
-                    let pressing = DueDates.isDeadlinePressing(due, now: Date())
-                    CriaChip(
-                        text: DueDates.label(due, now: Date(), display: dateDisplay),
-                        systemImage: task.repeatAfter > 0 ? "repeat" : "flag",
-                        tint: pressing ? Color(.destructive) : Color(.mutedForeground)
-                    )
-                }
-                if showsPriority { PriorityChip(priority: task.priority) }
-                if showProject && !task.done, let title = item.projectTitle {
-                    CriaChip(text: title, tint: Color(.mutedForeground))
-                }
-                if signals {
-                    TaskRowSignals(item: item, repeatShownByDue: dueChipRepeats)
-                }
-                if !task.done {
-                    ForEach(item.labels.prefix(3), id: \.localId) { label in
-                        CriaChip(text: label.title, systemImage: "tag", tint: Color(hexString: label.hexColor) ?? Color(.info))
+            // Chips stack at accessibility sizes, where a row of them would truncate. Otherwise, when they do not all
+            // fit, labels drop one at a time, then the project name shrinks; the deadline is never cut.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) { chips(labels: 3) }
+            } else {
+                // Widest first: the first that fits whole is shown, else the last.
+                ViewThatFits(in: .horizontal) {
+                    ForEach([3, 2, 1, 0], id: \.self) { count in
+                        HStack(spacing: 6) { chips(labels: count) }
                     }
                 }
+            }
+        }
+    }
+
+    @ViewBuilder private func chips(labels: Int) -> some View {
+        if let progress = tree.progress { subtaskChip(progress).fixedSize() }
+        if let when = whenDate {
+            CriaChip(
+                text: DueDates.label(when, now: Date(), display: dateDisplay),
+                systemImage: TaskSymbol.when, tint: Color(.warningText)
+            )
+        }
+        if !task.done, let due = task.dueDate {
+            // Design system v2: the due date is the deadline, flagged, and coral once it is today or past.
+            let pressing = DueDates.isDeadlinePressing(due, now: Date())
+            CriaChip(
+                text: DueDates.label(due, now: Date(), display: dateDisplay),
+                systemImage: task.repeatAfter > 0 ? "repeat" : "flag",
+                tint: pressing ? Color(.destructive) : Color(.mutedForeground)
+            )
+            .layoutPriority(1)
+        }
+        if PriorityChip.shows(task, differentiates: differentiates) { PriorityChip(priority: task.priority) }
+        if showProject && !task.done, let title = item.projectTitle {
+            CriaChip(text: title, tint: Color(.mutedForeground))
+        }
+        if !task.done && TaskRowSignals.hasAny(item, repeatShownByDue: dueChipRepeats) {
+            TaskRowSignals(item: item, repeatShownByDue: dueChipRepeats).fixedSize()
+        }
+        if !task.done {
+            ForEach(item.labels.prefix(labels), id: \.localId) { label in
+                CriaChip(text: label.title, systemImage: "tag", tint: Color(hexString: label.hexColor) ?? Color(.info))
             }
         }
     }
@@ -333,7 +359,7 @@ extension TaskRowView {
             Spacer(minLength: 0)
             if showProject, let project = item.projectTitle {
                 HStack(spacing: 4) {
-                    Circle().fill(MacTheme.label3).frame(width: 7, height: 7)
+                    MacProjectDot(projectLocalId: task.projectLocalId)
                     Text(project)
                 }
             }

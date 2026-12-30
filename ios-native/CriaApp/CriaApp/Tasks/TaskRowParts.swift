@@ -63,6 +63,20 @@ final class TaskMenuChoices {
     }
 }
 
+/// The dot before a Mac row's project name, in the project's colour when the window's project list has it. Its own
+/// view, so a change to the projects redraws the dot, not the row.
+struct MacProjectDot: View {
+    let projectLocalId: String
+    @Environment(TaskMenuChoices.self) private var choices: TaskMenuChoices?
+
+    var body: some View {
+        let hex = choices?.projects.first { $0.localId == projectLocalId }?.hexColor ?? ""
+        Circle()
+            .fill(hex.isEmpty ? MacTheme.label3 : MacTheme.projectColour(hex: hex))
+            .frame(width: 7, height: 7)
+    }
+}
+
 /// The task menu's label submenu: every label, ticked when the task has it.
 struct TaskRowLabelChoices: View {
     let services: AppServices
