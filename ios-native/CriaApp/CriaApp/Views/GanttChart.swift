@@ -31,6 +31,11 @@ struct GanttChart: View {
     @State private var trayDrops = 0
     /// The part of the chart in view, for the labels of bars scrolled out of it. Written here, read only by them.
     @State private var viewport = GanttViewport()
+    #if os(macOS)
+    /// One per scroll direction: each pauses only what its own scroll view holds.
+    @State private var downScroll = MacBoardScroll()
+    @State private var sidewaysScroll = MacBoardScroll()
+    #endif
     @Environment(NavigationModel.self) private var navigation
 
     private static let todayId = "gantt-today"
@@ -97,10 +102,22 @@ struct GanttChart: View {
             HStack(alignment: .top, spacing: 0) {
                 GanttTaskColumn(nodes: nodes, rows: rows, height: height, onOpen: open, onReorder: onReorder)
                 Divider()
-                ScrollView(.horizontal) { chart(height: height, placements: placements) }
-                    .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport.rect = $1 })
-                    .overlay(alignment: .topLeading) { edgeLabels(placements, followsRows: false) }
+                ScrollView(.horizontal) {
+                    chart(height: height, placements: placements)
+                        .modifier(MacPointerPause(scroll: sidewaysScroll))
+                }
+                .onScrollPhaseChange { _, phase in sidewaysScroll.phaseChanged(to: phase, dragging: isDragging) }
+                .onScrollGeometryChange(for: CGRect.self, of: Self.visibleRect, action: { viewport.rect = $1 })
+                .overlay(alignment: .topLeading) {
+                    edgeLabels(placements, followsRows: false)
+                        .modifier(MacPointerPause(scroll: sidewaysScroll))
+                }
             }
+            .modifier(MacPointerPause(scroll: downScroll))
+        }
+        .onScrollPhaseChange { _, phase in downScroll.phaseChanged(to: phase, dragging: isDragging) }
+        .onScrollGeometryChange(for: Range<Int>.self, of: Self.rowWindow) { _, window in
+            if viewport.rows != window { viewport.rows = window }
         }
         #else
         // A lifted bar keeps the chart still, or the drag would scroll it as well.
@@ -121,6 +138,21 @@ struct GanttChart: View {
     private static func visibleRect(_ geometry: ScrollGeometry) -> CGRect {
         CGRect(origin: geometry.contentOffset, size: geometry.containerSize)
     }
+
+    #if os(macOS)
+    /// A held button may be a bar, row or tray task being dragged, which still needs hit testing as the chart scrolls.
+    private var isDragging: Bool { drag != nil || NSEvent.pressedMouseButtons != 0 }
+
+    /// The chart rows worth drawing: those in view and a block either side, in blocks of eight so that most scroll
+    /// steps change nothing.
+    private static func rowWindow(_ geometry: ScrollGeometry) -> Range<Int> {
+        let block = 8
+        let visible = visibleRect(geometry)
+        let first = Int(max(visible.minY - Layout.header, 0) / Layout.row) / block
+        let last = Int(max(visible.maxY - Layout.header, 0) / Layout.row) / block
+        return max(first - 1, 0) * block..<(last + 2) * block
+    }
+    #endif
 
     private func open(_ taskLocalId: String) {
         navigation.state.push(.task(taskLocalId))
@@ -143,9 +175,11 @@ struct GanttChart: View {
             .accessibilityHidden(true)
             GanttMonthNames(viewport: viewport, range: range, dayWidth: dayWidth)
             todayAnchor
-            ForEach(Array(placements.enumerated()), id: \.element.taskLocalId) { index, place in
-                bar(place, index: index)
-            }
+            // The arrows are drawn above whatever bars there are, so one reaching past the screen still shows.
+            GanttRowWindow(
+                viewport: viewport, placements: placements, rows: rows, keeps: drag?.taskLocalId,
+                content: { place, index in bar(place, index: index) }
+            )
             #if os(iOS)
             GanttSectionHeadings(viewport: viewport, headings: rows.headings)
             #endif

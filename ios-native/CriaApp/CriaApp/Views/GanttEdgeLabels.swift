@@ -7,6 +7,34 @@ import SwiftUI
 @MainActor @Observable
 final class GanttViewport {
     var rect = CGRect.zero
+    /// The Mac's chart rows in or near view. The first value covers any window until the scroll view reports.
+    var rows = 0..<64
+
+    /// Whether a chart row is worth drawing. iOS draws them all.
+    func shows(row: Int) -> Bool {
+        #if os(macOS)
+        rows.contains(row)
+        #else
+        true
+        #endif
+    }
+}
+
+/// The bars of the rows in view, and of the one being dragged wherever it is. Its own view, so scrolling to other rows
+/// redraws these and not the chart.
+struct GanttRowWindow<Content: View>: View {
+    let viewport: GanttViewport
+    let placements: [GanttPlacement]
+    let rows: GanttRows
+    let keeps: String?
+    let content: (GanttPlacement, Int) -> Content
+
+    var body: some View {
+        let shown = placements.enumerated().filter {
+            $0.element.taskLocalId == keeps || viewport.shows(row: rows.row(of: $0.offset))
+        }
+        ForEach(shown, id: \.element.taskLocalId) { index, place in content(place, index) }
+    }
 }
 
 /// Bars scrolled out of view keep a label at the edge they are past, the later ones with their start day; a tap opens
@@ -26,7 +54,7 @@ struct GanttEdgeLabels: View {
             ForEach(Array(placements.enumerated()), id: \.element.taskLocalId) { index, place in
                 let top = GanttChart.Layout.header + GanttChart.Layout.barTop(rows.row(of: index))
                 let rowY = top - (followsRows ? visible.minY : 0)
-                if visible.width > 0, rowY >= (followsRows ? 0 : GanttChart.Layout.header - 4) {
+                if visible.width > 0, viewport.shows(row: rows.row(of: index)), rowY >= (followsRows ? 0 : GanttChart.Layout.header - 4) {
                     if place.left + place.width < visible.minX {
                         label("\u{2039} \(nodes[index].title)", id: place.taskLocalId, leading: true)
                             .offset(y: rowY)

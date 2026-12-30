@@ -28,10 +28,11 @@ struct GanttTaskColumn: View {
     let onReorder: (String, Int) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let headings = Dictionary(rows.headings.map { ($0.row, $0) }, uniquingKeysWith: { first, _ in first })
+        LazyVStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: GanttChart.Layout.header)
             ForEach(Array(nodes.enumerated()), id: \.element.taskLocalId) { index, node in
-                if let heading = rows.headings.first(where: { $0.row == rows.row(of: index) - 1 }) {
+                if let heading = headings[rows.row(of: index) - 1] {
                     GanttHeadingLabel(heading: heading)
                         .padding(.leading, 20)
                         .frame(maxWidth: .infinity, minHeight: GanttChart.Layout.row, alignment: .bottomLeading)
@@ -62,7 +63,6 @@ struct GanttTaskColumn: View {
                     return true
                 }
             }
-            Spacer(minLength: 0)
         }
         .frame(width: GanttChart.Layout.taskColumn, height: height, alignment: .top)
     }
