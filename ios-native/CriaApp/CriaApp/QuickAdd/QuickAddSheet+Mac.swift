@@ -9,13 +9,13 @@ extension QuickAddSheet {
     var panelForm: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
-                if !queue.isEmpty { QuickAddQueueList(queue: $queue) }
+                if !model.queue.isEmpty { QuickAddQueueList(queue: $model.queue) }
                 HStack(spacing: 12) {
-                    QuickAddPriorityRing(priority: priority)
+                    QuickAddPriorityRing(priority: model.priority)
                     tintedField
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    TextField("Notes", text: $note, axis: .vertical)
+                    TextField("Notes", text: $model.note, axis: .vertical)
                         .font(.system(size: 13))
                         .foregroundStyle(MacTheme.label2)
                         .lineLimit(1...4)
@@ -24,7 +24,7 @@ extension QuickAddSheet {
                     panelChips
                     panelHint
                     addedLine
-                    if let errorMessage {
+                    if let errorMessage = model.errorMessage {
                         Text(errorMessage).foregroundStyle(Color(.destructive)).font(.system(size: 12))
                     }
                 }
@@ -43,7 +43,7 @@ extension QuickAddSheet {
     /// copy of the line drawn underneath in the same font with clear glyphs, so it lines up with what is typed.
     private var tintedField: some View {
         ZStack(alignment: .leading) {
-            if parsedSomething {
+            if model.parsedSomething {
                 Text(tokenUnderlay)
                     .font(.system(size: 20))
                     .lineLimit(1)
@@ -51,7 +51,7 @@ extension QuickAddSheet {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            TextField("Buy milk tomorrow *errand !2", text: $line)
+            TextField("Buy milk tomorrow *errand !2", text: $model.line)
                 .font(.system(size: 20))
                 .focused($focused, equals: .title)
                 .onSubmit(returnPressed)
@@ -62,7 +62,7 @@ extension QuickAddSheet {
 
     private var tokenUnderlay: AttributedString {
         var output = AttributedString()
-        for token in parsed.tokens {
+        for token in model.parsed.tokens {
             var piece = AttributedString(token.text)
             piece.foregroundColor = .clear
             if let tint = tokenTint(token.kind) { piece.backgroundColor = tint.opacity(0.14) }
@@ -113,16 +113,74 @@ extension QuickAddSheet {
             Spacer(minLength: 8)
             Text("esc to close").font(.system(size: 12)).foregroundStyle(MacTheme.label3)
             Button(action: sendPressed) {
-                Text(queue.isEmpty && !multiple ? "Add task ↩" : "\(sendLabel) ↩")
+                Text(model.queue.isEmpty && !model.multiple ? "Add task ↩" : "\(model.sendLabel) ↩")
                     .padding(.horizontal, 4)
                     .frame(height: 30)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(!canSend)
+            .disabled(!model.canSend)
         }
         .font(.system(size: 13))
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
+    }
+
+    var multipleToggle: some View {
+        Button { model.multiple.toggle() } label: {
+            Image(systemName: "list.bullet")
+                .font(.body.weight(.semibold))
+                .frame(width: Theme.roundButton, height: Theme.roundButton)
+                .foregroundStyle(model.multiple ? Color(.primaryForeground) : Color(.primary))
+                .background(model.multiple ? Color(.primary) : Color(.primarySoft), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .macPointer()
+        .sensoryFeedback(.selection, trigger: model.multiple)
+        .accessibilityLabel("Add several tasks")
+        .accessibilityAddTraits(model.multiple ? .isSelected : [])
+    }
+
+    /// The subtasks typed for this task, then a field for the next one: Return adds it and keeps the field open.
+    @ViewBuilder var subtaskSection: some View {
+        ForEach(Array(model.subtasks.enumerated()), id: \.offset) { index, title in
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(Color(.mutedForeground))
+                    .accessibilityHidden(true)
+                Text(title).font(Theme.rowSubtitle).lineLimit(1)
+                Spacer(minLength: 4)
+                Button {
+                    withMotion(.snappy) { _ = model.subtasks.remove(at: index) }
+                } label: {
+                    Image(systemName: "xmark").frame(width: 28, height: 28).criaHitTarget(drawn: 28, keepsLayout: true)
+                }
+                .buttonStyle(.borderless)
+                .macPointer()
+                .foregroundStyle(Color(.mutedForeground))
+                .accessibilityLabel("Remove subtask \(title)")
+            }
+        }
+        if model.addingSubtask {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(Color(.mutedForeground))
+                    .accessibilityHidden(true)
+                TextField("Subtask", text: $model.subtaskLine)
+                    .font(Theme.rowSubtitle)
+                    .focused($focused, equals: .subtask)
+                    .submitLabel(.next)
+                    .onSubmit(addSubtaskLine)
+            }
+        } else {
+            Button {
+                model.addingSubtask = true
+                focused = .subtask
+            } label: {
+                Label("Add subtask", systemImage: "plus").font(.system(size: 13, weight: .medium))
+            }
+            .buttonStyle(.borderless)
+            .macPointer()
+            .foregroundStyle(Color(.primary))
+            .macHoverable()
+        }
     }
 }
 

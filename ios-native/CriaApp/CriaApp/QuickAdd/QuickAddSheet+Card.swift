@@ -30,18 +30,18 @@ extension QuickAddSheet {
 
     private var cardFields: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !queue.isEmpty { QuickAddQueueList(queue: $queue) }
+            if !model.queue.isEmpty { QuickAddQueueList(queue: $model.queue) }
             HStack(alignment: .top, spacing: Self.ringGap) {
                 ring
                 VStack(alignment: .leading, spacing: 6) {
                     QuickAddTitleField(
-                        text: $line, tokens: parsed.tokens, overridden: picked, labelTint: labelTint,
-                        returnKey: multiple ? .next : .done, focusRequest: titleFocusRequest, onReturn: returnPressed
+                        text: $model.line, tokens: model.parsed.tokens, overridden: model.picked, labelTint: labelTint,
+                        returnKey: model.multiple ? .next : .done, focusRequest: titleFocusRequest, onReturn: returnPressed
                     )
                     // The field keeps room for a pill's rounded end; its text still lines up with the notes.
                     .padding(.horizontal, -QuickAddTitleField.sideInset)
                     TextField(
-                        "Notes", text: $note, prompt: Text("Notes").foregroundStyle(Color(.mutedForeground)), axis: .vertical
+                        "Notes", text: $model.note, prompt: Text("Notes").foregroundStyle(Color(.mutedForeground)), axis: .vertical
                     )
                     .font(ReadingType.body)
                     .foregroundStyle(Color(.foreground).opacity(0.85))
@@ -52,11 +52,11 @@ extension QuickAddSheet {
             }
             VStack(alignment: .leading, spacing: 10) {
                 setChips
-                if multiple && queue.isEmpty {
+                if model.multiple && model.queue.isEmpty {
                     Text("Return adds it to the list; send adds them all.").font(Theme.caption).foregroundStyle(Color(.mutedForeground))
                 }
                 addedLine
-                if let errorMessage {
+                if let errorMessage = model.errorMessage {
                     Text(errorMessage).foregroundStyle(Color(.destructive)).font(Theme.caption)
                 }
             }
@@ -70,10 +70,10 @@ extension QuickAddSheet {
 
     /// The new task's ring, in its priority's colour. There is nothing to complete yet, so it is only drawn.
     private var ring: some View {
-        let colour = ThemeToken.priority(priority).map { Color($0) } ?? Color(.mutedForeground)
+        let colour = ThemeToken.priority(model.priority).map { Color($0) } ?? Color(.mutedForeground)
         return Circle()
             .strokeBorder(colour, lineWidth: 2)
-            .background(colour.opacity(priority > 0 ? 0.16 : 0), in: Circle())
+            .background(colour.opacity(model.priority > 0 ? 0.16 : 0), in: Circle())
             .frame(width: Theme.checkSize, height: Theme.checkSize)
             .frame(height: QuickAddTitleField.lineHeight)
             .accessibilityHidden(true)
@@ -83,9 +83,9 @@ extension QuickAddSheet {
 
     /// The subtasks typed so far, then the field for the next: Return adds it and keeps the field open.
     @ViewBuilder private var cardSubtasks: some View {
-        if !subtasks.isEmpty || addingSubtask {
+        if !model.subtasks.isEmpty || model.addingSubtask {
             VStack(spacing: 0) {
-                ForEach(Array(subtasks.enumerated()), id: \.offset) { index, title in
+                ForEach(Array(model.subtasks.enumerated()), id: \.offset) { index, title in
                     subtaskRow {
                         Circle()
                             .strokeBorder(Color(.mutedForeground), lineWidth: 1.5)
@@ -94,7 +94,7 @@ extension QuickAddSheet {
                         Text(title).lineLimit(1)
                         Spacer(minLength: 4)
                         Button {
-                            withMotion(.snappy) { _ = subtasks.remove(at: index) }
+                            withMotion(.snappy) { _ = model.subtasks.remove(at: index) }
                         } label: {
                             Image(systemName: "xmark").font(.footnote).criaHitTarget()
                         }
@@ -102,15 +102,15 @@ extension QuickAddSheet {
                         .foregroundStyle(Color(.mutedForeground))
                         .accessibilityLabel("Remove subtask \(title)")
                     }
-                    if index < subtasks.count - 1 || addingSubtask {
+                    if index < model.subtasks.count - 1 || model.addingSubtask {
                         Rectangle().fill(Color(.border)).frame(height: 1)
                     }
                 }
-                if addingSubtask {
+                if model.addingSubtask {
                     subtaskRow {
                         SubtaskPlusRing(target: Theme.subtaskCheckSize).foregroundStyle(Color(.primary))
                         TextField(
-                            "New subtask", text: $subtaskLine, prompt: Text("New subtask").foregroundStyle(Color(.mutedForeground))
+                            "New subtask", text: $model.subtaskLine, prompt: Text("New subtask").foregroundStyle(Color(.mutedForeground))
                         )
                         .focused($focused, equals: .subtask)
                         .submitLabel(.next)
@@ -135,19 +135,21 @@ extension QuickAddSheet {
     private var setChips: some View {
         FlowChips(spacing: 8, lineSpacing: 12) {
             projectChip
-            if !dueISO.isEmpty { QuickAddDateChip(dueISO: dueISO) { pickerSheet = .date } }
-            if TaskDateText.showsStart(startISO, due: dueISO) { QuickAddStartChip(startISO: startISO) { pickerSheet = .start } }
-            if priority > 0 {
+            if !model.dueISO.isEmpty { QuickAddDateChip(dueISO: model.dueISO) { pickerSheet = .date } }
+            if TaskDateText.showsStart(model.startISO, due: model.dueISO) {
+                QuickAddStartChip(startISO: model.startISO) { pickerSheet = .start }
+            }
+            if model.priority > 0 {
                 priorityMenu {
                     CriaChip(
-                        text: TableCells.priorityName(priority) ?? "Priority \(priority)", systemImage: TaskSymbol.priority,
+                        text: TableCells.priorityName(model.priority) ?? "Priority \(model.priority)", systemImage: TaskSymbol.priority,
                         tint: Color(.warningText)
                     )
                     .touchExpanded(vertical: 6)
                 }
             }
-            if !reminders.isEmpty { reminderMenu(asIcon: false) }
-            ForEach(labelTitles, id: \.self) { title in
+            if !model.reminders.isEmpty { reminderMenu(asIcon: false) }
+            ForEach(model.labelTitles, id: \.self) { title in
                 Button { pickerSheet = .labels } label: {
                     CriaChip(text: title, systemImage: "tag", tint: labelTint(title)).touchExpanded(vertical: 6)
                 }
@@ -160,11 +162,11 @@ extension QuickAddSheet {
     }
 
     private var projectChip: some View {
-        let chip = resolveProjectChip(parsedProjectTitle: typedProjectTitle, projects: projects, projectLocalId: projectId)
+        let chip = model.projectChip
         let dot = Color(hexString: chip.color)
         return Menu {
-            Picker("Project", selection: projectPick) {
-                ForEach(projects, id: \.localId) { Text($0.title).tag($0.localId) }
+            Picker("Project", selection: $model.pickedProjectId) {
+                ForEach(model.projects, id: \.localId) { Text($0.title).tag($0.localId) }
             }
         } label: {
             CriaChip(
@@ -179,12 +181,12 @@ extension QuickAddSheet {
 
     private func priorityMenu(@ViewBuilder label: () -> some View) -> some View {
         Menu {
-            Picker("Priority", selection: priorityPick) { priorityOptions }
+            Picker("Priority", selection: $model.pickedPriority) { priorityOptions }
         } label: {
             label()
         }
         .accessibilityLabel("Priority")
-        .accessibilityValue(TableCells.priorityName(priority) ?? "None")
+        .accessibilityValue(TableCells.priorityName(model.priority) ?? "None")
     }
 
     var priorityOptions: some View {
@@ -195,7 +197,7 @@ extension QuickAddSheet {
 
     private func reminderMenu(asIcon: Bool) -> some View {
         QuickAddReminderMenu(
-            reminders: $reminders, hasDueDate: !dueISO.isEmpty, asIcon: asIcon, onCustom: { pickerSheet = .reminder }
+            reminders: $model.reminders, hasDueDate: !model.dueISO.isEmpty, asIcon: asIcon, onCustom: { pickerSheet = .reminder }
         )
     }
 
@@ -205,9 +207,9 @@ extension QuickAddSheet {
     private var bar: some View {
         HStack(spacing: 0) {
             ForEach(preferences.custom.quickAddActions) { barField($0) }
-            if !addingSubtask {
+            if !model.addingSubtask {
                 Button {
-                    addingSubtask = true
+                    model.addingSubtask = true
                     focused = .subtask
                 } label: {
                     SubtaskPlusRing(target: Theme.subtaskCheckSize)
@@ -232,13 +234,13 @@ extension QuickAddSheet {
     @ViewBuilder private func barField(_ action: QuickAddAction) -> some View {
         switch action {
         case .date:
-            if dueISO.isEmpty { barButton("Set due date", systemImage: TaskSymbol.due) { pickerSheet = .date } }
+            if model.dueISO.isEmpty { barButton("Set due date", systemImage: TaskSymbol.due) { pickerSheet = .date } }
         case .priority:
-            if priority == 0 { priorityMenu { QuickAddBarIcon(systemImage: TaskSymbol.priority) } }
+            if model.priority == 0 { priorityMenu { QuickAddBarIcon(systemImage: TaskSymbol.priority) } }
         case .reminders:
-            if reminders.isEmpty { reminderMenu(asIcon: true) }
+            if model.reminders.isEmpty { reminderMenu(asIcon: true) }
         case .labels:
-            if labelTitles.isEmpty { barButton("Labels", systemImage: "tag") { pickerSheet = .labels } }
+            if model.labelTitles.isEmpty { barButton("Labels", systemImage: "tag") { pickerSheet = .labels } }
         }
     }
 
@@ -251,7 +253,8 @@ extension QuickAddSheet {
     /// Ramble takes the send button's place only on an untouched card. Not when tasks are added one after another: the
     /// card empties on each send, and a second tap would land on Ramble.
     private var offersRamble: Bool {
-        onRamble != nil && aiStatus.isOfferable && aiStatus.notReadyMessage == nil && !hasUnsavedInput && !addAnother && !multiple
+        onRamble != nil && aiStatus.isOfferable && aiStatus.notReadyMessage == nil
+            && !model.hasUnsavedInput && !model.addAnother && !model.multiple
     }
 
     @ViewBuilder private var roundButton: some View {
@@ -265,12 +268,12 @@ extension QuickAddSheet {
             Button(action: sendPressed) {
                 roundLabel(
                     "arrow.up", colour: Color(.primaryForeground),
-                    fill: canSend ? Color(.primary) : Color(.mutedForeground).opacity(0.4)
+                    fill: model.canSend ? Color(.primary) : Color(.mutedForeground).opacity(0.4)
                 )
             }
             .buttonStyle(.plain)
-            .disabled(!canSend)
-            .accessibilityLabel(sendLabel)
+            .disabled(!model.canSend)
+            .accessibilityLabel(model.sendLabel)
         }
     }
 

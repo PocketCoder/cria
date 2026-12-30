@@ -12,16 +12,16 @@ extension QuickAddSheet {
                     ForEach(hidden) { hiddenAction($0) }
                 }
             }
-            Toggle("Add several tasks", systemImage: "list.bullet", isOn: $multiple)
-            Toggle("Keep open after adding", isOn: $addAnother)
+            Toggle("Add several tasks", systemImage: "list.bullet", isOn: $model.multiple)
+            Toggle("Keep open after adding", isOn: $model.addAnother)
             if onPhoto != nil {
                 Button("List from photo", systemImage: "camera") { requestHandOff(.photo) }
             }
             // Closing keeps what is typed for next time, so there has to be a way to be rid of it.
-            if hasUnsavedInput {
+            if model.hasUnsavedInput {
                 Button("Clear", systemImage: "trash", role: .destructive) {
-                    queue = []
-                    startNext(added: nil)
+                    model.clear()
+                    focusTitle()
                 }
             }
             Section("Type to set") {
@@ -40,7 +40,7 @@ extension QuickAddSheet {
         case .date:
             Button("Due date", systemImage: TaskSymbol.due) { pickerSheet = .date }
         case .priority:
-            Picker(selection: priorityPick) {
+            Picker(selection: $model.pickedPriority) {
                 priorityOptions
             } label: {
                 Label("Priority", systemImage: TaskSymbol.priority)
