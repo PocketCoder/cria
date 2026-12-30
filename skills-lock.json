@@ -9,7 +9,7 @@
         "claude-code"
       ],
       "mode": {
-        "claude-code": "copy"
+        "claude-code": "symlink"
       }
     },
     "ios-marketing-capture": {
