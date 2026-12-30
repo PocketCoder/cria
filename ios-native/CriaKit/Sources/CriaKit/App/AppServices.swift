@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Everything the signed-in app needs, built once per session: the local store, the sync coordinator and the
 /// outbox executors. Ported from the wiring in `src/App.tsx` and `src/sync/`.
@@ -16,6 +17,7 @@ public final class AppServices: Sendable {
     private let currentUser = CurrentUserCache()
     private let images = ImageDataCache()
     private let reactions = SerialQueue()
+    private let blobSweep = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
 
     public init(api: ApiClient, store: CriaStore, blobDirectory: URL, settings: UserSettingsService? = nil) async {
         self.api = api
@@ -37,6 +39,7 @@ public final class AppServices: Sendable {
     }
 
     public func start() async {
+        scheduleBlobSweep()
         // Task and comment links (copy link, share) need the server's address before any task screen opens.
         await rememberServerBase()
         await coordinator.start()
@@ -118,7 +121,16 @@ public final class AppServices: Sendable {
         try? await settings.save(change)
     }
 
+    private func scheduleBlobSweep() {
+        let next = BlobSweep.schedule(store: store, blobs: blobs)
+        blobSweep.withLock { current in
+            current?.cancel()
+            current = next
+        }
+    }
+
     public func stop() async {
+        blobSweep.withLock { $0?.cancel() }
         await coordinator.stop()
     }
 

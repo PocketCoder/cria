@@ -193,6 +193,18 @@ final class BlobSweepTests: XCTestCase {
         }
     }
 
+    func testTheScheduledSweepRunsAndCanBeCancelled() async throws {
+        let store = try makeStore()
+        let blobs = MemoryBlobStore()
+        blobs.put("old-orphan", modified: Date().addingTimeInterval(-90_000))
+        let cancelled = BlobSweep.schedule(store: store, blobs: blobs, delay: 60)
+        cancelled.cancel()
+        await cancelled.value
+        XCTAssertTrue(blobs.has("old-orphan"))
+        await BlobSweep.schedule(store: store, blobs: blobs, delay: 0).value
+        XCTAssertFalse(blobs.has("old-orphan"))
+    }
+
     func testBlobReferencedByOutboxOrDeadLetterIsKept() throws {
         let store = try makeStore()
         let blobs = MemoryBlobStore()
