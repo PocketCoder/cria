@@ -29,7 +29,7 @@ final class AssigneeTests: XCTestCase {
         let json = taskJSON(id: 5, title: "Task")
         let local = try XCTUnwrap(store.upsertTaskFromServer(try decodeFixture(TaskResponse.self, json), rawJSON: json))
         try await store.database.writer.write { try CriaStore.queueAssignees($0, ["sam"], toTask: local) }
-        let head = try XCTUnwrap(store.outboxHead())
+        let head = try XCTUnwrap(store.outboxRows().first)
         let transport = StubTransport { request, _ in
             let path = request.url?.path ?? ""
             return (200, path.hasSuffix("/users") ? users : "{}", ["Content-Type": "application/json"])

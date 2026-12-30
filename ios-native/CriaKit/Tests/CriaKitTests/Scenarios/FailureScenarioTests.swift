@@ -106,7 +106,7 @@ final class ServerFailureScenarioTests: XCTestCase {
 
         for round in 1...9 {
             await rig.drain()
-            let head = try XCTUnwrap(try rig.store.outboxHead())
+            let head = try XCTUnwrap(try rig.store.outboxRows().first)
             XCTAssertEqual(head.attempts, round)
             XCTAssertTrue(try rig.store.deadLetters().isEmpty, "round \(round): still inside the budget")
         }
@@ -128,7 +128,7 @@ final class ServerFailureScenarioTests: XCTestCase {
         rig.server.clearFaults()
         XCTAssertTrue(try rig.store.retryDeadLetter(id: dead.id))
         XCTAssertTrue(try rig.store.deadLetters().isEmpty)
-        let revived = try XCTUnwrap(try rig.store.outboxHead())
+        let revived = try XCTUnwrap(try rig.store.outboxRows().first)
         XCTAssertEqual(revived.attempts, 0, "a retried op gets a fresh budget")
         await rig.drain()
         XCTAssertEqual(rig.server.applied, ["create Behind", "create Flaky"])
@@ -143,7 +143,7 @@ final class ServerFailureScenarioTests: XCTestCase {
         rig.server.fail(times: 3, with: .status(500, "boom"))
         for expected in [2.0, 4.0, 8.0] {
             await rig.drainer.drain()
-            let head = try XCTUnwrap(try rig.store.outboxHead())
+            let head = try XCTUnwrap(try rig.store.outboxRows().first)
             let due = try Date(XCTUnwrap(head.nextAttemptAt), strategy: .iso8601)
             XCTAssertEqual(due.timeIntervalSince(rig.clock.now), expected, accuracy: 1.0)
             let before = rig.server.attempts.count
@@ -163,7 +163,7 @@ final class ServerFailureScenarioTests: XCTestCase {
         let task = try rig.create("Slow")
         rig.server.fail(with: .timeout) { $0.method == "PUT" }
         for _ in 1...14 { await rig.drain() }
-        let head = try XCTUnwrap(try rig.store.outboxHead())
+        let head = try XCTUnwrap(try rig.store.outboxRows().first)
         XCTAssertEqual(head.attempts, 0)
         XCTAssertTrue(try rig.store.deadLetters().isEmpty)
         XCTAssertEqual(rig.server.attempts.count, 14)

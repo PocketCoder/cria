@@ -47,8 +47,6 @@ final class UndoCenter {
     private var dismissTask: Task<Void, Never>?
     private var history: [Offer] = []
 
-    /// Whether there is anything for ⌘Z to take back.
-    var canUndo: Bool { !history.isEmpty }
     /// What the next undo takes back, e.g. "Task completed", for menus that offer it after the toast has gone.
     var nextMessage: String? { history.last?.message }
 

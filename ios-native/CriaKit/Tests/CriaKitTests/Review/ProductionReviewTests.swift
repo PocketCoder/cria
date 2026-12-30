@@ -173,7 +173,7 @@ final class ProductionReviewTests: XCTestCase {
         try seedProject(store)
         let task = try seedSyncedTask(store, serverId: 5)
         try store.deleteTask(localId: task, undoWindow: 6)
-        let head = try XCTUnwrap(try store.outboxHead())
+        let head = try XCTUnwrap(try store.outboxRows().first)
         XCTAssertNotNil(head.nextAttemptAt, "the delete waits out the undo window")
         XCTAssertTrue(try store.undoDeleteTask(localId: task))
         XCTAssertNotNil(try store.task(localId: task))

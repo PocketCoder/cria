@@ -81,11 +81,6 @@ public enum ShoppingItems {
     public static func selectedLabel(_ count: Int) -> String { "\(count) item\(count == 1 ? "" : "s") selected" }
 
     public static func addButtonLabel(_ count: Int) -> String { "Add \(count) task\(count == 1 ? "" : "s")" }
-
-    /// Items left to save after `savedIds` were created, so a retry skips them.
-    public static func withoutSaved(_ items: [DraftItem], savedIds: Set<Int>) -> [DraftItem] {
-        items.filter { !savedIds.contains($0.id) }
-    }
 }
 
 public extension CriaStore {

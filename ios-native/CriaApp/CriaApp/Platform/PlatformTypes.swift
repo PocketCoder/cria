@@ -242,14 +242,6 @@ extension PlatformColor {
         .secondaryLabelColor
         #endif
     }
-
-    static var editorSeparator: PlatformColor {
-        #if canImport(UIKit)
-        .separator
-        #else
-        .separatorColor
-        #endif
-    }
 }
 
 extension PlatformImage {

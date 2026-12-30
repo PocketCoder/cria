@@ -71,27 +71,3 @@ public enum Ramble {
         "\(count) task\(count == 1 ? "" : "s")"
     }
 }
-
-public extension CriaStore {
-    /// Creates one task from a quick-add line. An unknown or missing project falls back to `fallbackProjectId`.
-    /// Typed labels are applied best effort. Returns nil when the line has no title.
-    @discardableResult
-    func createFromQuickAdd(
-        line: String,
-        projects: [ProjectRecord],
-        fallbackProjectId: String,
-        mode: QuickAddMagicMode,
-        notes: String? = nil
-    ) throws -> TaskRecord? {
-        let parsed = parseQuickAdd(line, options: QuickAddOptions(mode: mode))
-        guard !parsed.title.isEmpty else { return nil }
-        let project = parsed.projectTitle.flatMap { findProject(titled: $0, in: projects) }
-        var input = TaskInput(title: parsed.title, projectLocalId: project?.localId ?? fallbackProjectId)
-        if let notes, !notes.isEmpty { input.description = Ramble.notesToHtml(notes) }
-        input.dueDate = parsed.dueDate
-        if let priority = parsed.priority, priority > 0 { input.priority = priority }
-        input.repeatAfter = parsed.repeatAfter ?? 0
-        input.repeatMode = parsed.repeatMode ?? 0
-        return try persistQuickAdd(input, labelTitles: parsed.labelTitles, assigneeUsernames: parsed.assigneeUsernames)
-    }
-}

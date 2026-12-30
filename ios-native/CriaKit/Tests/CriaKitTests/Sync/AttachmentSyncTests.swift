@@ -107,7 +107,7 @@ final class AttachmentUploadTests2: XCTestCase {
         let server = StubServer()
         await drain(store, server, blobs: blobs)
         XCTAssertTrue(server.requests.isEmpty)
-        XCTAssertEqual(try store.outboxHead()?.attempts, 0)
+        XCTAssertEqual(try store.outboxRows().first?.attempts, 0)
         XCTAssertTrue(blobs.has("att1"))
     }
 
@@ -140,7 +140,7 @@ final class AttachmentUploadTests2: XCTestCase {
         let server = StubServer()
         server.json("PUT /tasks/42/attachments", "boom", status: 503)
         await drain(store, server, blobs: blobs)
-        XCTAssertEqual(try store.outboxHead()?.attempts, 1)
+        XCTAssertEqual(try store.outboxRows().first?.attempts, 1)
         XCTAssertTrue(blobs.has("att1"))
     }
 
@@ -148,7 +148,7 @@ final class AttachmentUploadTests2: XCTestCase {
         let store = try makeStore()
         let blobs = MemoryBlobStore()
         try queue(store, blobs)
-        let head = try XCTUnwrap(try store.outboxHead())
+        let head = try XCTUnwrap(try store.outboxRows().first)
         let uploaded = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(uploadReply.utf8)) as? [String: Any])
         let first = try JSONSerialization.data(withJSONObject: try XCTUnwrap((uploaded["success"] as? [Any])?.first))
         try store.cacheUploadResult(opId: head.id, payload: head.payloadObject, uploaded: first)

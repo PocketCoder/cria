@@ -32,17 +32,6 @@ public enum LoginValidation {
         let text = error.localizedDescription
         return text.isEmpty ? "Sign-in failed." : text
     }
-
-    /// Nil means valid. Mismatch is checked before length, as in `validateNewPassword`.
-    public static func validateNewPassword(_ newPassword: String, confirm: String) -> String? {
-        if newPassword != confirm { return "Passwords do not match" }
-        if newPassword.count < 6 { return "Password must be at least 6 characters" }
-        return nil
-    }
-
-    public static func validateEmail(_ email: String) -> String? {
-        email.contains("@") ? nil : "Invalid email address"
-    }
 }
 
 public struct ValidationError: Error, Equatable, Sendable, CustomStringConvertible {

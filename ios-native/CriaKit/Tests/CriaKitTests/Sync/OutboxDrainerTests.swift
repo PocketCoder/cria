@@ -68,7 +68,7 @@ final class OutboxDrainerTests: XCTestCase {
 
         await drainer.drain()
         XCTAssertEqual(executor.executed, [1], "stops at the first failure so op 2 is not skipped ahead")
-        var head = try XCTUnwrap(try store.outboxHead())
+        var head = try XCTUnwrap(try store.outboxRows().first)
         XCTAssertEqual(head.attempts, 1)
         XCTAssertNotNil(head.nextAttemptAt)
 
@@ -77,7 +77,7 @@ final class OutboxDrainerTests: XCTestCase {
 
         clock.advance(3)
         await drainer.drain()
-        head = try XCTUnwrap(try store.outboxHead())
+        head = try XCTUnwrap(try store.outboxRows().first)
         XCTAssertEqual(head.attempts, 2)
 
         executor.fail(1, with: nil)
@@ -119,7 +119,7 @@ final class OutboxDrainerTests: XCTestCase {
         try enqueue(store, 1)
         try runSQL(store, "UPDATE outbox SET attempts = 9")
         await makeDrainer(store, ScriptedExecutor(failures: [1: NetworkError("offline")])).drain()
-        let head = try XCTUnwrap(try store.outboxHead(), "an hour on a train must not dead-letter the edit")
+        let head = try XCTUnwrap(try store.outboxRows().first, "an hour on a train must not dead-letter the edit")
         XCTAssertEqual(head.attempts, 9)
         XCTAssertEqual(try store.deadLetters().count, 0)
     }
@@ -129,7 +129,7 @@ final class OutboxDrainerTests: XCTestCase {
         try enqueue(store, 1)
         try runSQL(store, "UPDATE outbox SET created_at = '2000-01-01T00:00:00Z'")
         await makeDrainer(store, ScriptedExecutor(failures: [1: ApiError.conflictBlocked])).drain()
-        XCTAssertNotNil(try store.outboxHead())
+        XCTAssertNotNil(try store.outboxRows().first)
         XCTAssertEqual(try store.deadLetters().count, 0)
     }
 
@@ -141,7 +141,7 @@ final class OutboxDrainerTests: XCTestCase {
         try runSQL(store, "UPDATE outbox SET attempts = 9, created_at = ?", [created])
         let blocked = ApiError(status: 0, code: nil, message: "parent not synced", retryable: true, dependency: true)
         await makeDrainer(store, ScriptedExecutor(failures: [1: blocked])).drain()
-        let head = try XCTUnwrap(try store.outboxHead())
+        let head = try XCTUnwrap(try store.outboxRows().first)
         XCTAssertEqual(head.attempts, 9)
         XCTAssertEqual(try store.deadLetters().count, 0)
     }
@@ -184,7 +184,7 @@ final class OutboxDrainerTests: XCTestCase {
         XCTAssertEqual(try store.outboxRows().count, 1)
         XCTAssertEqual(try store.outboxRows().first?.attempts, 0)
         XCTAssertFalse(try store.retryDeadLetter(id: 999))
-        let head = try XCTUnwrap(try store.outboxHead())
+        let head = try XCTUnwrap(try store.outboxRows().first)
         try store.discardOutboxOp(id: head.id)
         XCTAssertEqual(try store.outboxRows().count, 0)
     }

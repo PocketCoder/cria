@@ -57,21 +57,6 @@ final class RambleTests: XCTestCase {
         XCTAssertEqual(Ramble.taskCount(3), "3 tasks")
     }
 
-    func testCreateFromQuickAddUsesProjectTokenAndFallback() throws {
-        let store = try makeStore()
-        let home = try seedProject(store, serverId: 10, title: "Home")
-        let inbox = try seedProject(store, serverId: 11, title: "Inbox")
-        let projects = try store.projects()
-        let named = try store.createFromQuickAdd(line: "Fix tap +Home !3", projects: projects, fallbackProjectId: inbox, mode: .vikunja,
-                                                 notes: "Needs <washer>")
-        XCTAssertEqual(named?.projectLocalId, home)
-        XCTAssertEqual(named?.priority, 3)
-        XCTAssertEqual(named?.description, "<p>Needs &lt;washer&gt;</p>")
-        let unknown = try store.createFromQuickAdd(line: "Call mum +Nowhere", projects: projects, fallbackProjectId: inbox, mode: .vikunja)
-        XCTAssertEqual(unknown?.projectLocalId, inbox)
-        XCTAssertNil(try store.createFromQuickAdd(line: "+Home", projects: projects, fallbackProjectId: inbox, mode: .vikunja))
-    }
-
     func testRambleFeatureParsesModelOutput() async throws {
         let reply = "Output:\n- Call the dentist next week\n- Email landlord ~ +Flat || Rent is late\n"
         let features = AIFeatures(model: StubModel(reply: reply))

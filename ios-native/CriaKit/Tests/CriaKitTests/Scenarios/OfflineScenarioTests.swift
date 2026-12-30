@@ -59,7 +59,7 @@ final class AirplaneModeScenarioTests: XCTestCase {
         rig.server.setNetworkDown(true)
         try rig.create("Offline task")
         for _ in 1...6 { await rig.drain(advance: 2) }  // each retry reaches the transport: the breaker trips at the 4th
-        XCTAssertEqual(try rig.store.outboxHead()?.attempts, 0)
+        XCTAssertEqual(try rig.store.outboxRows().first?.attempts, 0)
         XCTAssertEqual(rig.server.transportAttempts, 4, "the breaker stopped the last two calls reaching the network")
         rig.server.setNetworkDown(false)
         await rig.drain(advance: 2)
@@ -74,7 +74,7 @@ final class AirplaneModeScenarioTests: XCTestCase {
         await rig.coordinator.start(interval: 3600, reconcileInterval: 3600)
         rig.server.setNetworkDown(true)
         try rig.create("Queued offline")
-        _ = try await waitUntil { try rig.store.outboxHead()?.lastError != nil }
+        _ = try await waitUntil { try rig.store.outboxRows().first?.lastError != nil }
         rig.server.setNetworkDown(false)
         rig.clock.advance(65)
         // Any later outbox change triggers a drain, and the earlier op goes first.

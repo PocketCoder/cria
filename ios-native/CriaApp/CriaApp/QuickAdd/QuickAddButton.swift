@@ -1,24 +1,8 @@
 import CriaKit
 import SwiftUI
 
-/// Colours the typed line by what each part became. A token whose field was then set with a picker is struck
-/// through: the picker's value is the one that is saved.
+/// The field and colour of each part of the typed line.
 enum QuickAddPreview {
-    static func highlighted(_ result: QuickAddResult, overridden: Set<QuickAddField> = []) -> AttributedString {
-        var output = AttributedString()
-        for token in result.tokens {
-            var piece = AttributedString(token.text)
-            if let field = field(for: token.kind), overridden.contains(field) {
-                piece.foregroundColor = Color(.mutedForeground)
-                piece.strikethroughStyle = Text.LineStyle(pattern: .solid)
-            } else if let tint = tint(for: token.kind) {
-                piece.foregroundColor = tint
-                piece.font = Theme.rowTitle.weight(.semibold)
-            }
-            output += piece
-        }
-        return output
-    }
 
     static func field(for kind: QuickAddTokenKind) -> QuickAddField? {
         switch kind {

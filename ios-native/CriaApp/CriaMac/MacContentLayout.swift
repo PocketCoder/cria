@@ -31,11 +31,3 @@ struct MacPressStyle: ButtonStyle {
             .motion(.timingCurve(0.34, 1.56, 0.64, 1, duration: 0.18), value: configuration.isPressed)
     }
 }
-
-extension AnyTransition {
-    /// Popovers and panels: fade in from scale 0.97 and 4pt up over 140ms.
-    static var macPopover: AnyTransition {
-        .opacity.combined(with: .scale(scale: 0.97)).combined(with: .offset(y: 4))
-            .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.14))
-    }
-}

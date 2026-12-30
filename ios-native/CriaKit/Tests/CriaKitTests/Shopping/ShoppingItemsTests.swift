@@ -45,7 +45,6 @@ final class ShoppingItemsTests: XCTestCase {
         XCTAssertEqual(ShoppingItems.selected(items).map(\.id), [0])
         XCTAssertEqual(ShoppingItems.selectedLabel(1), "1 item selected")
         XCTAssertEqual(ShoppingItems.addButtonLabel(3), "Add 3 tasks")
-        XCTAssertEqual(ShoppingItems.withoutSaved(items, savedIds: [0]).map(\.id), [1, 2])
     }
 
     func testCreatesTasksAndTagsThem() throws {

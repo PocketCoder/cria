@@ -102,12 +102,10 @@ final class GeneralSettingsLanguageTests: XCTestCase {
     }
 
     func testChangesNameOnlyTheirField() throws {
-        XCTAssertEqual(GeneralSettings.changeLanguage("fr")?.settings, ["language": .string("fr")])
         XCTAssertEqual(GeneralSettings.changeTimezone("Europe/London")?.settings, ["timezone": .string("Europe/London")])
     }
 
     func testInvalidChangesAreRejected() {
-        XCTAssertNil(GeneralSettings.changeLanguage(""))
         XCTAssertNil(GeneralSettings.changeTimezone("Not/AZone"))
     }
 

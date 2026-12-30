@@ -66,12 +66,6 @@ enum LegibleTint {
         }
         return rgb.color
     }
-
-    /// Black or white, whichever reads better on a solid fill of colour `hex` (white when it does not parse).
-    static func onFill(_ hex: String?) -> Color {
-        guard let rgb = RGB(hex: hex) else { return .white }
-        return contrast(rgb.luminance, 1) >= contrast(rgb.luminance, 0) ? .white : .black
-    }
 }
 
 /// Spoken forms of dates and counts, so VoiceOver does not read ISO stamps or arrows.

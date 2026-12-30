@@ -153,10 +153,6 @@ final class SettingsModel {
         if saved { general.quickAddDefaults.store() }
     }
 
-    func setLanguage(_ code: String) async {
-        await save(GeneralSettings.changeLanguage(code)) { $0.language = code }
-    }
-
     /// `TimeZone.criaServerSetting` reads the stored identifier when tasks are pushed.
     func setTimezone(_ identifier: String) async {
         guard GeneralSettings.changeTimezone(identifier) != nil else { return }

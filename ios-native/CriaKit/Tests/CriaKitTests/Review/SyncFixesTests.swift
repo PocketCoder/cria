@@ -112,7 +112,7 @@ final class SyncFixesTests: XCTestCase {
         try store.database.writer.write { connection in
             try connection.enqueue(.task, localId: task.localId, operation: .update, payload: [:], at: isoNow())
         }
-        let firstOp = try XCTUnwrap(store.outboxHead()).id
+        let firstOp = try XCTUnwrap(store.outboxRows().first).id
         try store.markTaskSynced(localId: task.localId, serverId: 5, updatedAt: "server", lastSynced: "{}", opId: firstOp)
         let row = try store.database.writer.read { try Row.fetchOne($0, sql: "SELECT dirty, last_synced, server_id FROM tasks") }
         XCTAssertEqual(row?["dirty"] as Bool?, true)
@@ -145,7 +145,7 @@ final class SyncFixesTests: XCTestCase {
                 payload: ["task_local_id": "gone", "label_local_id": "label"], at: isoNow()
             )
         }
-        let head = try XCTUnwrap(store.outboxHead())
+        let head = try XCTUnwrap(store.outboxRows().first)
         let api = ApiClient(session: FakeSession(), core: HTTPCore(transport: StubTransport { _, _ in (500, "{}", [:]) }))
         try await TaskLinkExecutor().execute(head, api: api, store: store)
     }

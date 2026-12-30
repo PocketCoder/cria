@@ -112,24 +112,6 @@ extension CriaStore {
             """, arguments: [localId]).map(CommentRecord.init(row:))
     }
 
-    public func unreadCommentCount(forTask taskLocalId: String) throws -> Int {
-        try database.writer.read { connection in
-            try Int.fetchOne(connection, sql: """
-                SELECT COUNT(*) FROM task_comments WHERE task_local_id = ? AND read = 0 AND deleted = 0
-                """, arguments: [taskLocalId]) ?? 0
-        }
-    }
-
-    /// Client-side read tracking. Silent, like the TypeScript version.
-    public func markCommentsAsRead(taskLocalId: String) throws {
-        try database.writer.write { connection in
-            try connection.execute(
-                sql: "UPDATE task_comments SET read = 1 WHERE task_local_id = ? AND read = 0",
-                arguments: [taskLocalId]
-            )
-        }
-    }
-
     // MARK: Sync path (silent)
 
     static func encodeReactions(_ map: ReactionMap) -> String? {

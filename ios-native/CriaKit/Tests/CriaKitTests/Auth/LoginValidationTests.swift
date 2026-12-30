@@ -33,12 +33,4 @@ final class LoginValidationTests: XCTestCase {
         XCTAssertEqual(message(500, ""), "Server returned HTTP 500.")
         XCTAssertTrue(LoginValidation.message(for: NetworkError("x")).contains("reach the server"))
     }
-
-    func testAccountValidation() {
-        XCTAssertEqual(LoginValidation.validateNewPassword("abc", confirm: "abd"), "Passwords do not match")
-        XCTAssertEqual(LoginValidation.validateNewPassword("abc", confirm: "abc"), "Password must be at least 6 characters")
-        XCTAssertNil(LoginValidation.validateNewPassword("abcdef", confirm: "abcdef"))
-        XCTAssertEqual(LoginValidation.validateEmail("nope"), "Invalid email address")
-        XCTAssertNil(LoginValidation.validateEmail("a@b.c"))
-    }
 }

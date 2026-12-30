@@ -114,12 +114,6 @@ public struct GeneralSettings: Equatable, Sendable {
         SettingsChange(settings: ["discoverable_by_name": .bool(enabled)])
     }
 
-    /// Nil when `code` is empty.
-    public static func changeLanguage(_ code: String) -> SettingsChange? {
-        guard !code.isEmpty else { return nil }
-        return SettingsChange(settings: ["language": .string(code)])
-    }
-
     /// Nil when `identifier` is not a timezone this device knows.
     public static func changeTimezone(_ identifier: String) -> SettingsChange? {
         guard TimeZone(identifier: identifier) != nil else { return nil }

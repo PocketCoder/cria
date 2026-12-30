@@ -39,7 +39,7 @@ final class TaskExecutorTests: XCTestCase {
         try runSQL(store, "UPDATE projects SET server_id = NULL")
         _ = try store.createTask(TaskInput(title: "T", projectLocalId: project))
         await drain(store, server.api())
-        let head = try XCTUnwrap(try store.outboxHead())
+        let head = try XCTUnwrap(try store.outboxRows().first)
         XCTAssertEqual(head.attempts, 0)
         XCTAssertTrue(server.requests.isEmpty)
     }
@@ -47,7 +47,7 @@ final class TaskExecutorTests: XCTestCase {
     func testCrashedCreateReusesCachedServerId() async throws {
         let (store, server, api, project) = try setUpStore()
         let task = try store.createTask(TaskInput(title: "T", projectLocalId: project))
-        let head = try XCTUnwrap(try store.outboxHead())
+        let head = try XCTUnwrap(try store.outboxRows().first)
         try store.cacheCreateResponse(opId: head.id, payload: head.payload, serverId: 77)
         await drain(store, api)
         XCTAssertTrue(server.requests.isEmpty, "no API call when the id is cached")
@@ -126,6 +126,6 @@ final class TaskExecutorTests: XCTestCase {
         try store.toggleTaskLabel(taskLocalId: task, labelLocalId: label)
         await drain(store, api)
         XCTAssertTrue(server.requests.isEmpty)
-        XCTAssertEqual(try store.outboxHead()?.attempts, 0)
+        XCTAssertEqual(try store.outboxRows().first?.attempts, 0)
     }
 }

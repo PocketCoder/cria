@@ -45,13 +45,6 @@ public struct LoginService: Sendable {
         ApiClient(serverURL: base, token: token, core: core, resolver: resolver)
     }
 
-    /// Light healthcheck of `/info` (no auth). Confirms the URL is a reachable Vikunja instance.
-    public func probeServer(_ serverURL: String) async throws -> ServerInfo {
-        // A new address is probed afresh: the version decision is made per sign-in and server change.
-        resolver?.reprobe(server: serverURL)
-        return try await ApiClient(serverURL: serverURL, core: core).info()
-    }
-
     public func loginWithPassword(serverURL: String, username: String, password: String,
                                   longToken: Bool = true, totpPasscode: String? = nil) async throws -> PasswordLoginResult {
         let base = normalizeBase(serverURL)

@@ -266,22 +266,6 @@ struct CriaPrimaryButtonStyle: ButtonStyle {
     }
 }
 
-struct CriaSecondaryButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.headline)
-            .padding(.horizontal, 20)
-            .frame(minHeight: 50)
-            .foregroundStyle(Color(.primary))
-            .background(Color(.primarySoft), in: Capsule())
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .opacity(configuration.isPressed && reduceMotion ? 0.8 : 1)
-            .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0.4), value: configuration.isPressed)
-    }
-}
-
 /// A button with no box of its own, for rows in lists and forms: the Mac draws a grey rounded box behind each one,
 /// inside the row's own card. Text is primary (destructive for a destructive role) unless the label sets its own
 /// colour, a pointer over it shows the web rows' 5% wash, and the whole row stays clickable.

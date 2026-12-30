@@ -136,6 +136,6 @@ final class EntityExecutorTests: XCTestCase {
         let server = StubServer()
         await drain(store, server)
         XCTAssertTrue(server.requests.isEmpty)
-        XCTAssertEqual(try store.outboxHead()?.attempts, 0)
+        XCTAssertEqual(try store.outboxRows().first?.attempts, 0)
     }
 }

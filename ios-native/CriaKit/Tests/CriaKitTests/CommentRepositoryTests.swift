@@ -36,14 +36,12 @@ final class CommentRepositoryTests: XCTestCase {
         let store = try makeStore()
         let task = try seedTask(store)
         try store.replaceTaskCommentsFromServer(taskLocalId: task, [try comment(1, "a")])
-        XCTAssertEqual(try store.unreadCommentCount(forTask: task), 1)
-        try store.markCommentsAsRead(taskLocalId: task)
+        try runSQL(store, "UPDATE task_comments SET read = 1")
         try store.replaceTaskCommentsFromServer(taskLocalId: task, [try comment(1, "a edited")])
 
         let row = try XCTUnwrap(try store.comments(forTask: task).first)
         XCTAssertEqual(row.comment, "a edited")
         XCTAssertTrue(row.read)
-        XCTAssertEqual(try store.unreadCommentCount(forTask: task), 0)
     }
 
     func testSyncNeverOverwritesOrDeletesADirtyLocalEdit() throws {

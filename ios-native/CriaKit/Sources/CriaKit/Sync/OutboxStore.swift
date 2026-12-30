@@ -72,11 +72,6 @@ extension CriaStore {
         try database.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM outbox") ?? 0 }
     }
 
-    /// Always the oldest row, regardless of `next_attempt_at`: skipping a backing-off head would break FIFO.
-    public func outboxHead() throws -> OutboxRow? {
-        try database.writer.read { try Row.fetchOne($0, sql: "SELECT * FROM outbox ORDER BY id ASC LIMIT 1").map(OutboxRow.init(row:)) }
-    }
-
     /// The op the drain takes next: the oldest one not held for a conflict. An update to an item with an unresolved
     /// conflict is held, and so is every later op on that item, so its own changes still go out in order. An item the
     /// user has since deleted is not held: its update stands down and the delete goes out.
