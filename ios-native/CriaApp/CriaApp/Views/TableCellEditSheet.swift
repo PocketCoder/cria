@@ -91,7 +91,9 @@ private struct TableAssigneesEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $picking) {
-                AssigneePickerSheet(services: services, assigned: Set(live.value.map(\.userId))) { user in assign(user) }
+                AssigneePickerSheet(
+                    services: services, taskLocalId: taskLocalId, assigned: Set(live.value.map(\.userId))
+                ) { user in assign(user) }
             }
             .errorHaptic(failure)
             .failureAlert(message: $failure)
