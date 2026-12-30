@@ -32,7 +32,7 @@ enum ReminderActions {
 
     static func perform(_ actionIdentifier: String, taskLocalId: String, title: String) async {
         switch actionIdentifier {
-        case completeIdentifier: await complete(taskLocalId: taskLocalId)
+        case completeIdentifier: await complete(taskLocalId: taskLocalId, title: title)
         case snoozeIdentifier: await snooze(taskLocalId: taskLocalId, title: title)
         default: break
         }
@@ -40,12 +40,20 @@ enum ReminderActions {
 
     /// Marks the task done through its own short-lived store on the shared database, as the Siri intent does, then
     /// tells the running app (if there is one) to refresh. The outbox row is pushed the next time the app syncs.
-    private static func complete(taskLocalId: String) async {
-        guard SignedInFlag.isSignedIn(),
-              let store = try? CriaStore(database: CriaPaths.openDatabase()) else { return }
-        guard let step = try? store.updateTaskUndoable(localId: taskLocalId, patch: TaskPatch(done: true)) else { return }
-        // No toast here: the app shows Undo when it next opens or comes forward.
-        PendingUndo.save(step)
+    /// The app is not open to show a failure, so a notification says the task is still open.
+    private static func complete(taskLocalId: String, title: String) async {
+        guard SignedInFlag.isSignedIn() else { return }
+        do {
+            let store = try CriaStore(database: CriaPaths.openDatabase())
+            // No toast here: the app shows Undo when it next opens or comes forward.
+            PendingUndo.save(try store.updateTaskUndoable(localId: taskLocalId, patch: TaskPatch(done: true)))
+        } catch {
+            await LocalNotice.post(
+                identifier: "cria.complete-failed.\(taskLocalId)", title: "Could not complete “\(title)”",
+                body: ErrorMessage.text(for: error), userInfo: [NotificationRouter.taskKey: taskLocalId]
+            )
+            return
+        }
         NotificationCenter.default.post(name: .criaPendingUndo, object: nil)
         CrossProcessSignal.post()
         // A snoozed copy of this reminder has nothing left to say.
