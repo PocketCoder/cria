@@ -1,11 +1,11 @@
 import CriaKit
 import SwiftUI
 
-/// A date row: its icon (a flag for a Deadline), then the date and time as separate pills (a compact picker draws each). "Add" until a
-/// date is set; the trailing menu then removes the time or the whole date (`onChange("")` clears it).
+/// A date row: its icon (a calendar for the due date), then the date and time as separate pills (a compact picker draws
+/// each). "Add" until a date is set; the trailing menu then removes the time or the whole date (`onChange("")` clears it).
 struct DateFieldRow: View {
     let title: String
-    var systemImage = "flag"
+    var systemImage = TaskSymbol.due
     let iso: String?
     let onChange: (String) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -90,7 +90,7 @@ struct SpanSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                DateFieldRow(title: "Start", systemImage: TaskSymbol.when, iso: task.startDate) { save(\.startDate, $0) }
+                DateFieldRow(title: "Start", systemImage: TaskSymbol.start, iso: task.startDate) { save(\.startDate, $0) }
                 DateFieldRow(title: "End", systemImage: "calendar", iso: task.endDate) { save(\.endDate, $0) }
             }
             .criaSurface()

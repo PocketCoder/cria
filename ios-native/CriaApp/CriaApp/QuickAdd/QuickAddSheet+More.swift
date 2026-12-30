@@ -38,7 +38,7 @@ extension QuickAddSheet {
     private func hiddenAction(_ action: QuickAddAction) -> some View {
         switch action {
         case .date:
-            Button("Deadline", systemImage: "flag") { pickerSheet = .date }
+            Button("Due date", systemImage: TaskSymbol.due) { pickerSheet = .date }
         case .priority:
             Picker(selection: priorityPick) {
                 priorityOptions

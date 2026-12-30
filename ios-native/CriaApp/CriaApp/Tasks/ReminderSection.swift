@@ -7,7 +7,7 @@ import UserNotifications
 
 /// The reminder presets relative to the due date, shared by the Reminders section and the inspector's Add menu.
 let reminderPresets: [(title: String, period: Int)] = [
-    ("At the deadline", 0), ("5 minutes before", -300), ("1 hour before", -3600)
+    ("When it's due", 0), ("5 minutes before", -300), ("1 hour before", -3600)
 ]
 
 /// The due date, its repeat and the reminders, together. Reminders ride the task update, so each change is queued
@@ -34,13 +34,18 @@ struct ReminderSection: View {
             // The inspector's field box has the due date and repeat; this section keeps the reminders.
             if task.dueDate != nil && !task.done { postponeMenu }
             #else
-            if hasDates { datesRow }
+            if hasDates {
+                dateRow("Due", TaskSymbol.due, task.dueDate, .due)
+                dateRow("Starts", TaskSymbol.start, task.startDate, .start)
+                // An end belongs to a span, so it is offered once there is a start.
+                if Self.isSet(task.startDate) || Self.isSet(task.endDate) { dateRow("Ends", "calendar", task.endDate, .end) }
+            }
             if !(task.dueDate ?? "").isEmpty && !task.done { postponeMenu }
             if showsRepeat {
                 RepeatRow(task: task, apply: apply, onCustom: onCustomRepeat)
             }
             #endif
-            // Position as identity: two reminders can read the same ("1 day before deadline" twice).
+            // Position as identity: two reminders can read the same ("1 day before it's due" twice).
             ForEach(Array(reminders.enumerated()), id: \.offset) { _, reminder in
                 ReminderRow(services: services, taskLocalId: task.localId, reminder: reminder, state: state)
             }
@@ -52,27 +57,30 @@ struct ReminderSection: View {
         }
     }
 
-    private var hasDates: Bool { [task.dueDate, task.startDate, task.endDate].contains { !($0 ?? "").isEmpty } }
+    private var hasDates: Bool { [task.dueDate, task.startDate, task.endDate].contains(where: Self.isSet) }
 
-    /// The due date, or the start and end span, or both, in one row whose menu sets any of them.
-    private var datesRow: some View {
-        let summary = TaskDatesSummary.text(task, display: dateDisplay)
-        return Menu {
-            TaskDatesMenuItems(task: task, apply: apply, onPickDate: onPickDate)
-        } label: {
+    private static func isSet(_ iso: String?) -> Bool { !(iso ?? "").isEmpty }
+
+    /// One date, by name; a tap opens its sheet. Due is red once today or past.
+    private func dateRow(_ title: String, _ symbol: String, _ iso: String?, _ field: TaskDateField) -> some View {
+        let value = iso.flatMap { $0.isEmpty ? nil : TaskDateText.value($0, now: Date(), display: dateDisplay) }
+        let pressing = field == .due && !task.done && iso.map { DueDates.isDeadlinePressing($0, now: Date()) } == true
+        return Button { onPickDate(field) } label: {
             HStack {
-                Label("Dates", systemImage: "calendar").foregroundStyle(Color(.foreground))
+                Label(title, systemImage: symbol).foregroundStyle(Color(.foreground))
                 Spacer()
-                Text(summary).foregroundStyle(Color(.primary)).lineLimit(1)
+                Text(value ?? "Add").foregroundStyle(pressing ? Color(.destructive) : Color(.primary)).lineLimit(1)
             }
+            .contentShape(Rectangle())
         }
-        .accessibilityValue(summary)
+        .accessibilityLabel(title)
+        .accessibilityValue(value ?? "None")
     }
 
     #if os(macOS)
     private static var sectionTitle: LocalizedStringKey { "Reminders" }
     #else
-    private static var sectionTitle: LocalizedStringKey { "Deadline & reminders" }
+    private static var sectionTitle: LocalizedStringKey { "Dates & reminders" }
     #endif
 
     /// Reminders are stored on the server either way, but this phone only alerts when the OS and Cria's switch allow it.
@@ -142,14 +150,17 @@ struct ReminderSection: View {
                 Section {
                     presetButtons
                 } header: {
-                    if !DueDates.hasTimeOfDay(due) { Text("The deadline has no time, so these count from midnight") }
+                    Text(DueDates.hasTimeOfDay(due)
+                        ? "Remind me before it's due" : "Remind me before it's due (no time set, so midnight)")
                 }
             }
-            Button("In one hour", systemImage: "timer") {
-                add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600))))
+            Section("Remind me at a set time") {
+                Button("In one hour", systemImage: "timer") {
+                    add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600))))
+                }
+                Button("Pick a date and time…", systemImage: "clock") { state.customReminderStart = defaultCustomDate }
             }
-            Button("Custom…", systemImage: "clock") { state.customReminderStart = defaultCustomDate }
-            Button("Relative to a date…", systemImage: "calendar.badge.clock") { state.addingRelativeReminder = true }
+            Button("Before or after a date…", systemImage: "calendar.badge.clock") { state.addingRelativeReminder = true }
         } label: {
             Label("Add reminder", systemImage: "bell.badge").foregroundStyle(Color(.primary))
         }
@@ -176,7 +187,7 @@ struct ReminderSection: View {
         if let dayBefore = QuickAddReminder.daysBeforeDue(days: 1, minute: nil).input(dueDate: task.dueDate),
            let period = dayBefore.period {
             Button { add(dayBefore) } label: {
-                Text("Day before")
+                Text("The day before")
                 if let when = presetTime(period) { Text(when) }
             }
         }

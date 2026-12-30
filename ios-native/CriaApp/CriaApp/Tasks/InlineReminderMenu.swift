@@ -1,7 +1,7 @@
 import CriaKit
 import SwiftUI
 
-/// The open card's reminder button: the presets that count from the deadline, an hour from now, tomorrow at 09:00, or
+/// The open card's reminder button: the presets that count from the due date, an hour from now, tomorrow at 09:00, or
 /// a custom date and time. The bell fills while the task has a reminder; listing and editing them are in All details.
 struct InlineReminderMenu: View {
     let services: AppServices
@@ -25,16 +25,20 @@ struct InlineReminderMenu: View {
     var body: some View {
         Menu {
             if task.dueDate != nil {
-                Section("From the deadline") {
+                Section("Remind me before it's due") {
                     ForEach(reminderPresets, id: \.period) { preset in
                         Button(preset.title) { add(ReminderInput(period: preset.period, relativeTo: .dueDate)) }
                     }
+                    if let dayBefore = QuickAddReminder.daysBeforeDue(days: 1, minute: nil).input(dueDate: task.dueDate) {
+                        Button("The day before") { add(dayBefore) }
+                    }
                 }
             }
-            Button("In one hour") { add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600)))) }
-            Button("Tomorrow at 09:00") { add(ReminderInput(triggerAt: DueDates.timedISO(Self.tomorrowMorning))) }
-            Divider()
-            Button("Custom…") { choosingTime = true }
+            Section("Remind me at a set time") {
+                Button("In one hour") { add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600)))) }
+                Button("Tomorrow at 09:00") { add(ReminderInput(triggerAt: DueDates.timedISO(Self.tomorrowMorning))) }
+                Button("Pick a date and time…") { choosingTime = true }
+            }
         } label: {
             Image(systemName: reminders.value.isEmpty ? "bell" : "bell.fill")
                 .frame(width: size, height: size)

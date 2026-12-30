@@ -78,21 +78,24 @@ struct InspectorRemindersValue: View {
     private var addMenu: some View {
         Menu {
             if task.dueDate != nil {
-                ForEach(reminderPresets, id: \.period) { preset in
-                    Button(preset.title) { add(ReminderInput(period: preset.period, relativeTo: .dueDate)) }
+                Section("Remind me before it's due") {
+                    ForEach(reminderPresets, id: \.period) { preset in
+                        Button(preset.title) { add(ReminderInput(period: preset.period, relativeTo: .dueDate)) }
+                    }
+                    // The day before at the time set in Settings, not 24 hours before (as the iOS section does).
+                    if let dayBefore = QuickAddReminder.daysBeforeDue(days: 1, minute: nil).input(dueDate: task.dueDate) {
+                        Button("The day before") { add(dayBefore) }
+                    }
                 }
-                // The day before at the time set in Settings, not 24 hours before (as the iOS section does).
-                if let dayBefore = QuickAddReminder.daysBeforeDue(days: 1, minute: nil).input(dueDate: task.dueDate) {
-                    Button("Day before") { add(dayBefore) }
+            }
+            Section("Remind me at a set time") {
+                Button("In one hour") { add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600)))) }
+                Button("Pick a date and time…") {
+                    customDate = defaultCustomDate
+                    choosingTime = true
                 }
-                Divider()
             }
-            Button("In one hour") { add(ReminderInput(triggerAt: DueDates.timedISO(Date().addingTimeInterval(3600)))) }
-            Button("At a time…") {
-                customDate = defaultCustomDate
-                choosingTime = true
-            }
-            Button("Relative to a date…") { state.addingRelativeReminder = true }
+            Button("Before or after a date…") { state.addingRelativeReminder = true }
         } label: {
             Text("Add").font(.system(size: 13)).foregroundStyle(Color(.primary))
         }

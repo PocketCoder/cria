@@ -18,7 +18,7 @@ enum SearchFilterChips {
         if query.onlyOpen {
             chips.append(SearchFilterChip(id: "overdue", text: "Overdue", systemImage: "exclamationmark.circle", tint: Color(.destructive)))
         } else if let due = dueText(start: query.dueDateStart, end: query.dueDateEnd, display: display, now: now) {
-            chips.append(SearchFilterChip(id: "due", text: due, systemImage: "flag", tint: Color(.foreground)))
+            chips.append(SearchFilterChip(id: "due", text: due, systemImage: TaskSymbol.due, tint: Color(.foreground)))
         }
         if let label = query.labelTitle {
             chips.append(SearchFilterChip(id: "label", text: label, systemImage: "tag", tint: Color(.info)))

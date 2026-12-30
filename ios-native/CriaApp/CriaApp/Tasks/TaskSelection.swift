@@ -71,7 +71,7 @@ private struct TaskSelectionHost: ViewModifier {
             #endif
             .motion(.snappy, value: selection.isActive)
             .sheet(isPresented: $scheduling) {
-                DateSheet(title: "Deadline", iso: nil) { iso, _ in perform { $0.bulkSchedule($1, dueDate: iso) } }
+                DateSheet(title: "Due date", iso: nil) { iso, _ in perform { $0.bulkSchedule($1, dueDate: iso) } }
             }
             .sheet(isPresented: $moving) {
                 BulkMoveSheet(services: services) { projectId in perform { $0.bulkMove($1, toProject: projectId) } }

@@ -10,12 +10,15 @@ struct CriaCalendar: View {
     @Binding var selection: Date
     /// False while no date is chosen: no day is drawn as picked, and `selection` is only where the arrow keys start.
     private let hasSelection: Bool
+    /// The last day that can be picked; nil for no limit.
+    private let latest: Date?
     @AppStorage(GeneralSettings.weekStartDefaultsKey) private var weekStart = GeneralSettings.defaultWeekStart
     @State private var month: Date
 
-    init(selection: Binding<Date>, hasSelection: Bool = true) {
+    init(selection: Binding<Date>, hasSelection: Bool = true, latest: Date? = nil) {
         _selection = selection
         self.hasSelection = hasSelection
+        self.latest = latest
         _month = State(initialValue: Self.startOfMonth(selection.wrappedValue))
     }
 
@@ -106,6 +109,8 @@ struct CriaCalendar: View {
         }
         .buttonStyle(.plain)
         .macPointer()
+        .disabled(!isAllowed(day))
+        .opacity(isAllowed(day) ? 1 : 0.4)
         .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -129,8 +134,13 @@ struct CriaCalendar: View {
         return (0..<7).map { String(symbols[(start + $0) % 7].prefix(2)) }
     }
 
+    private func isAllowed(_ day: Date) -> Bool {
+        latest.map { calendar.startOfDay(for: day) <= calendar.startOfDay(for: $0) } ?? true
+    }
+
     /// The chosen day at the selection's time of day.
     private func pick(_ day: Date) {
+        guard isAllowed(day) else { return }
         let time = calendar.dateComponents([.hour, .minute, .second], from: selection)
         selection = calendar.date(
             bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: time.second ?? 0, of: day

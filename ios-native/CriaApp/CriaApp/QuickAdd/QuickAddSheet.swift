@@ -31,7 +31,7 @@ struct QuickAddSheet: View {
     @State var priority = 0
     @State var dueISO = ""
     /// The When (start) date picked with its chip; "" for none.
-    @State var whenISO = ""
+    @State var startISO = ""
     @State var labelTitles: [String] = []
     @State var reminders: [QuickAddReminder] = []
     /// Fields set with a picker: the typed line no longer changes them.
@@ -115,7 +115,7 @@ struct QuickAddSheet: View {
         .sheet(item: $pickerSheet, onDismiss: { focusTitle() }, content: { which in
             QuickAddPickerSheetView(
                 which: which, services: services, dueISO: dueISO, labelTitles: $labelTitles, reminders: $reminders,
-                onDue: { setDue($0) }, whenISO: whenISO, onWhen: { whenISO = $0 }
+                onDue: { setDue($0) }, startISO: startISO, onStart: { startISO = $0 }
             )
         })
         #if !os(macOS)

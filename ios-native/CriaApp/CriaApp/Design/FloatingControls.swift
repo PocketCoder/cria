@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The symbols for a task's fields, one meaning each: the star is only a favourite and the flag only a deadline.
 enum TaskSymbol {
-    /// The start date, the task's "When".
-    static let when = "calendar"
+    /// The due date, the one that decides the day a task falls under.
+    static let due = "calendar"
+    static let start = "arrow.right.circle"
     static let priority = "exclamationmark"
 }
 

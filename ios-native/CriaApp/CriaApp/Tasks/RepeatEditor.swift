@@ -132,14 +132,15 @@ struct RepeatEditorSheet: View {
                     Text("A month here is 30 days. For the same date every month, choose Monthly.")
                 }
                 Section {
-                    Picker("Count from", selection: $fromCompletion) {
-                        Text("Deadline").tag(false)
-                        Text("Completion").tag(true)
+                    let every = count == 1 ? unit.title(count: 1) : "\(count) \(unit.title(count: count))"
+                    Picker("If I finish late", selection: $fromCompletion) {
+                        choice("Keep to the schedule", "Stays due every \(every), whenever you tick it off.").tag(false)
+                        choice("Restart when I finish", "Next due \(count) \(unit.title(count: count)) after you tick it off.").tag(true)
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
                 } header: {
-                    Text("Next dates count from")
+                    Text("If I finish late")
                 }
             }
             .criaSurface()
@@ -156,5 +157,12 @@ struct RepeatEditorSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func choice(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(detail).font(Theme.caption).foregroundStyle(Color(.mutedForeground))
+        }
     }
 }

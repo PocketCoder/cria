@@ -65,7 +65,7 @@ struct TaskQuickActions: View {
             }
         }
         Button(Self.addSubtaskTitle, systemImage: "plus.square.on.square") { onRequest(.subtask) }
-        DeadlineMenu(dueDate: target.dueDate, onSet: { write(TaskPatch(dueDate: $0)) }, onPickDate: { onRequest(.date) })
+        DueDateMenu(dueDate: target.dueDate, onSet: { write(TaskPatch(dueDate: $0)) }, onPickDate: { onRequest(.date) })
         Menu("Priority", systemImage: "exclamationmark.circle") {
             ForEach(TableCells.priorityNames.indices.reversed(), id: \.self) { level in
                 Button {
@@ -137,15 +137,21 @@ struct TaskQuickActions: View {
     }
 }
 
-/// The Deadline submenu of the row, card and bar menus: the presets, a date sheet and clearing it.
-struct DeadlineMenu: View {
+/// The due date submenu of the row, card and bar menus: the presets, a date sheet and clearing it.
+struct DueDateMenu: View {
     let dueDate: String?
     /// An empty value clears the date, as the task's own date rows do.
     let onSet: (String) -> Void
     let onPickDate: () -> Void
 
+    #if os(macOS)
+    private static let title = "Due Date"
+    #else
+    private static let title = "Due date"
+    #endif
+
     var body: some View {
-        Menu("Deadline", systemImage: "flag") {
+        Menu(Self.title, systemImage: TaskSymbol.due) {
             ForEach(QuickAddDatePreset.allCases, id: \.self) { preset in
                 Button(preset.title) { onSet(preset.isoWithDefaultTime) }
             }
@@ -156,7 +162,7 @@ struct DeadlineMenu: View {
     }
 }
 
-/// The prompts a quick menu opens: a subtask's name, the deadline sheet, and an alert when something did not save.
+/// The prompts a quick menu opens: a subtask's name, the due date sheet, and an alert when something did not save.
 struct TaskQuickPrompts: ViewModifier {
     let services: AppServices
     /// Nil until something is asked for, on a board, whose cards share one set of prompts.
@@ -184,7 +190,7 @@ struct TaskQuickPrompts: ViewModifier {
             #endif
             .sheet(isPresented: showing(.date)) {
                 if let target {
-                    DateSheet(title: "Deadline", iso: target.dueDate) { iso, _ in
+                    DateSheet(title: "Due date", iso: target.dueDate) { iso, _ in
                         attempt { try undo.updateTask(services, localId: target.localId, patch: TaskPatch(dueDate: iso)) }
                     }
                 }

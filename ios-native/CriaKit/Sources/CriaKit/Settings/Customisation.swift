@@ -8,7 +8,7 @@ public enum SwipeAction: String, CaseIterable, Sendable {
         switch self {
         case .none: return "None"
         case .complete: return "Complete"
-        case .schedule: return "Deadline"
+        case .schedule: return "Due date"
         case .star: return "Favourites"
         case .delete: return "Delete"
         }
@@ -22,7 +22,7 @@ public enum QuickAddAction: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .date: return "Deadline"
+        case .date: return "Due date"
         case .priority: return "Priority"
         case .reminders: return "Reminders"
         case .labels: return "Labels"

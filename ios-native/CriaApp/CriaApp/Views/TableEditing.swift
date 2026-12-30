@@ -7,8 +7,8 @@ enum TableDateField: String {
 
     var title: String {
         switch self {
-        case .due: return "Deadline"
-        case .start: return "When"
+        case .due: return "Due date"
+        case .start: return "Start date"
         case .end: return "End date"
         }
     }
@@ -81,8 +81,8 @@ struct TableEditCell: View {
         switch column {
         case .labels: return "Labels"
         case .assignees: return "Assignees"
-        case .dueDate: return "Deadline"
-        case .startDate: return "When"
+        case .dueDate: return "Due date"
+        case .startDate: return "Start date"
         default: return "End"
         }
     }
@@ -91,8 +91,8 @@ struct TableEditCell: View {
         switch column {
         case .labels: return "tag"
         case .assignees: return "person"
-        case .dueDate: return "flag"
-        case .startDate: return TaskSymbol.when
+        case .dueDate: return TaskSymbol.due
+        case .startDate: return TaskSymbol.start
         default: return "calendar"
         }
     }
@@ -118,10 +118,9 @@ struct TableEditCell: View {
         }
     }
 
-    /// The wide grid's text: When in marigold, a pressing deadline in red, else the text colour.
+    /// The wide grid's text: a pressing due date in red, else the text colour.
     private var wideColour: Color {
         guard value != nil else { return Color(.mutedForeground) }
-        if column == .startDate { return Color(.warningText) }
         return column == .dueDate && tint == Color(.destructive) ? tint : Color(.foreground)
     }
 

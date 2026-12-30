@@ -68,9 +68,12 @@ job attaches it to the rolling `nightly` release (which also holds the Mac build
   Newsreader reading face (`ReadingType`, fonts in `CriaApp/Fonts/`, OFL). Due chips turn red only when
   `DueDates.isDeadlinePressing` (today or overdue). A list row opens in place as `InlineTaskCard` through the
   shell's `\.inlineTaskState`; set it to nil where rows must open the task directly (the Mac inspector does).
-- **Symbols, glass and motion:** When is `TaskSymbol.when` (calendar), Priority is `TaskSymbol.priority`
-  (exclamation mark), the star is only a favourite and the flag only a deadline; the due date is called "Deadline" in
-  the interface. Toasts use `floatingGlass()`. Anything that slides, grows or scrolls animates with `withMotion` or
+- **Task dates:** `due_date` is "Due" and alone decides the day a task falls under; `start_date` is "Starts", muted, and hidden
+  on the due day. Never call them "Deadline" or "When". Their words come from `TaskDateText`, their chips from `CriaChip.due`
+  and `.start`, and one `DateSheet(task:editing:)` edits both.
+- **Symbols, glass and motion:** Due is `TaskSymbol.due` (calendar), Starts is `TaskSymbol.start`, Priority is
+  `TaskSymbol.priority` (exclamation mark), the star is only a favourite and the flag only the timeline's due marker.
+  Toasts use `floatingGlass()`. Anything that slides, grows or scrolls animates with `withMotion` or
   `.motion(_:value:)`, and enters with `slideTransition()`, which honour Reduce Motion.
 - **Accessibility:** small iOS buttons need a 44pt tap area: `touchExpanded` widens one by set amounts, `criaHitTarget()`
   brings one up to 44pt. Text on a surface uses the `...Text` tokens; `ThemeTokensTests` holds the contrast minimums,

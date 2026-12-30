@@ -13,7 +13,7 @@ struct ShortcutsHelp: View {
         ("Go to", [("g o", "Today"), ("g u", "Upcoming"), ("⌘1 ⌘2 ⌘3", "Today, Upcoming, Inbox"), ("g a", "Labels"),
                    ("g m", "Teams")]),
         ("Project views", [("g l", "List"), ("g k", "Board"), ("g t", "Table"), ("g g", "Gantt")]),
-        ("Tasks", [("j k", "Next and previous task"), ("Return", "Open it"), ("t", "Toggle done"), ("d", "Deadline"),
+        ("Tasks", [("j k", "Next and previous task"), ("Return", "Open it"), ("t", "Toggle done"), ("d", "Due date"),
                    ("p", "Priority"), ("l", "Labels"), ("m", "Move to project"), ("a", "Assign"), ("c", "Colour"),
                    ("s", "Add to or remove from Favourites"),
                    ("u", "Go to its project"), (".", "Copy identifier"), ("..", "Copy identifier and title"),

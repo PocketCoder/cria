@@ -119,7 +119,7 @@ struct TodayEmptyView: View {
     }
 
     private func detail(_ item: TaskListItem) -> String {
-        let when = item.task.dueDate.map { "due \(DueDates.label($0, now: Date(), display: dateDisplay))" } ?? "no deadline"
+        let when = item.task.dueDate.map { "due \(DueDates.label($0, now: Date(), display: dateDisplay))" } ?? "no due date"
         return [item.projectTitle, when].compactMap { $0 }.joined(separator: " · ")
     }
 

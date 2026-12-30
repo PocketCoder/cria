@@ -15,8 +15,8 @@ public enum TableViewColumn: String, CaseIterable, Sendable {
         case .priority: return "Priority"
         case .labels: return "Labels"
         case .assignees: return "Assignees"
-        case .dueDate: return "Deadline"
-        case .startDate: return "When"
+        case .dueDate: return "Due date"
+        case .startDate: return "Start date"
         case .endDate: return "End Date"
         case .percentDone: return "% Done"
         case .updated: return "Updated"
@@ -194,7 +194,7 @@ public enum TableCells {
         }
     }
 
-    /// The text for the sort in force, such as "Deadline, earliest first", or nil for no sort.
+    /// The text for the sort in force, such as "Due date, earliest first", or nil for no sort.
     public static func sortSummary(_ keys: [TableSortKey]) -> String? {
         guard let key = keys.first else { return nil }
         let order: String

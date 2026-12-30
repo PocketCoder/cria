@@ -47,7 +47,7 @@ struct TaskMacMenuItems: View {
             Button("Add Subtask\u{2026}", systemImage: "plus.square.on.square", action: onAddSubtask)
         }
         Divider()
-        DeadlineMenu(dueDate: task.dueDate, onSet: { write(TaskPatch(dueDate: $0)) }, onPickDate: onPickDate)
+        DueDateMenu(dueDate: task.dueDate, onSet: { write(TaskPatch(dueDate: $0)) }, onPickDate: onPickDate)
         if let onDefer {
             Menu("Postpone", systemImage: "clock.arrow.circlepath") {
                 ForEach(DeferPreset.allCases, id: \.self) { preset in

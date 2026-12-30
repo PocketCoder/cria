@@ -33,7 +33,7 @@ struct FilterSuggestionRow: View {
 
     /// Field names in words; the query itself keeps the field's own name.
     private static let fieldTitles = [
-        "done": "Done", "priority": "Priority", "percentDone": "Progress", "dueDate": "Deadline", "startDate": "Start date",
+        "done": "Done", "priority": "Priority", "percentDone": "Progress", "dueDate": "Due date", "startDate": "Start date",
         "endDate": "End date", "doneAt": "Completed on", "created": "Created", "updated": "Updated", "labels": "Labels",
         "assignees": "Assignees", "project": "Project", "reminders": "Reminders", "created_by": "Created by"
     ]

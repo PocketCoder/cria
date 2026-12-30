@@ -50,7 +50,7 @@ struct RelativeReminderSheet: View {
             Form {
                 if anchors.isEmpty {
                     Section {
-                        Text("Set a due, start or end date first. A relative reminder counts from one of them.")
+                        Text("Set a due, start or end date first. The reminder is set before or after one of them.")
                             .foregroundStyle(Color(.mutedForeground))
                     }
                 } else {
@@ -92,7 +92,7 @@ struct RelativeReminderSheet: View {
         .presentationDetents([.medium, .large])
     }
 
-    /// "2 hours before deadline: 11 Oct 2026 15:00", or what to fix.
+    /// "2 hours before it's due: 11 Oct 2026 15:00", or what to fix.
     private var caption: String {
         guard let task, let chosen = anchor ?? anchors.first else { return "" }
         let words = ReminderText.relative(period: period, anchor: chosen.rawValue)
@@ -128,8 +128,8 @@ struct RelativeReminderSheet: View {
 
     private static func name(of anchor: ReminderAnchor) -> String {
         switch anchor {
-        case .dueDate: return "Deadline"
-        case .startDate: return "When"
+        case .dueDate: return "Due date"
+        case .startDate: return "Start date"
         case .endDate: return "End date"
         }
     }
