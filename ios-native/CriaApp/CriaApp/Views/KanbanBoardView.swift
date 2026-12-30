@@ -176,6 +176,7 @@ extension KanbanBoardView {
             }
             #endif
             columnsScroller(plan)
+                .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in endStaleDrag() })
                 #if os(iOS)
                 .overlay { if draggedId != nil { KanbanEdgePager(turn: turnPage) } }
                 #endif
@@ -230,11 +231,11 @@ extension KanbanBoardView {
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $shownColumn, anchor: .leading)
         #else
+        .modifier(MacKanbanEdgeScroll(dragging: draggedId != nil))
         .onScrollPhaseChange { _, phase in boardScroll.phaseChanged(to: phase, dragging: draggedId != nil) }
         #endif
         // The Mac's scroller (flashed on appear) is the only hint that more lies past the window's edge.
         .scrollIndicators(Theme.horizontalScrollIndicators)
-        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in endStaleDrag() })
     }
 
     @ViewBuilder private func notices(hidden hiddenCount: Int) -> some View {
