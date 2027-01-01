@@ -2,7 +2,7 @@ name: CI
 
 # Tests, nightlies and releases. GitHub often has no Mac free, so every run needs at most ONE Mac job:
 #
-#   push to dev, pull request   plan -> test   (a draft pull request runs nothing until it is marked ready)
+#   push to dev or main, PR     plan -> test   (a draft pull request runs nothing until it is marked ready)
 #   00:00 UTC, or by hand       plan -> build -> publish-nightly   (always from dev; nothing else may start one)
 #   tag v*                      plan -> build -> publish-release
 #
@@ -13,7 +13,7 @@ name: CI
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
     tags: ['v*']
   pull_request:
     branches: [dev]
@@ -64,6 +64,8 @@ jobs:
       sha: ${{ steps.what.outputs.sha }}
       ios: ${{ steps.what.outputs.ios }}
       mac: ${{ steps.what.outputs.mac }}
+      kit: ${{ steps.what.outputs.kit }}
+      kit_filter: ${{ steps.what.outputs.kit_filter }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,10 +89,10 @@ jobs:
           fi
 
       # Each app counts as changed when its files differ from:
-      #   a pull request   its base
+      #   a pull request   its base, file by file (scripts/ci-select.sh, which also picks the tests)
       #   a push           the last push whose run was green (a run that failed or was superseded proved nothing)
       #   a nightly        the commit that app was last published from (tags nightly-ios and nightly-mac)
-      # A release, a test run by hand, or nothing to compare with means everything.
+      # A push to main, a release, a test run by hand, or nothing to compare with means everything.
       - name: Work out what changed
         id: what
         run: |
@@ -98,11 +100,12 @@ jobs:
           ios_base="" mac_base=""
           case "$KIND:$GITHUB_EVENT_NAME" in
             nightly:*) ios_base=refs/tags/nightly-ios mac_base=refs/tags/nightly-mac ;;
-            test:pull_request) ios_base=HEAD^1 mac_base=HEAD^1 ;;
             test:push)
-              ios_base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=dev&event=push&status=success&per_page=1" \
-                --jq '.workflow_runs[0].head_sha // ""')" || ios_base=""
-              mac_base="$ios_base" ;;
+              if [ "$GITHUB_REF" = refs/heads/dev ]; then
+                ios_base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=dev&event=push&status=success&per_page=1" \
+                  --jq '.workflow_runs[0].head_sha // ""')" || ios_base=""
+                mac_base="$ios_base"
+              fi ;;
           esac
           # A base git cannot find is an error to git diff, so it counts as changed too.
           changed() { # base paths...
@@ -113,8 +116,14 @@ jobs:
           app=ios-native/CriaApp
           {
             echo "sha=$(git rev-parse HEAD)"
-            echo "ios=$(changed "$ios_base" ios-native scripts/add-entitlements.sh ":!$app/CriaMac")"
-            echo "mac=$(changed "$mac_base" ios-native/CriaKit $app/CriaMac $app/CriaApp $app/CriaWidgets $app/project.yml)"
+            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              scripts/ci-select.sh HEAD^1 HEAD
+            else
+              ios="$(changed "$ios_base" ios-native scripts/add-entitlements.sh ":!$app/CriaMac")"
+              mac="$(changed "$mac_base" ios-native/CriaKit $app/CriaMac $app/CriaApp $app/CriaWidgets $app/project.yml)"
+              printf 'ios=%s\nmac=%s\n' "$ios" "$mac"
+              if [ "$ios" = true ] || [ "$mac" = true ]; then echo "kit=true"; else echo "kit=false"; fi
+            fi
           } | tee -a "$GITHUB_OUTPUT"
 
       # The script comes from the commit of this workflow file, because an old tag released again may not have it.
@@ -128,7 +137,7 @@ jobs:
   test:
     name: Lint, tests and builds
     needs: plan
-    if: needs.plan.outputs.kind == 'test' && (needs.plan.outputs.ios == 'true' || needs.plan.outputs.mac == 'true')
+    if: needs.plan.outputs.kind == 'test' && (needs.plan.outputs.kit == 'true' || needs.plan.outputs.ios == 'true' || needs.plan.outputs.mac == 'true')
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -144,9 +153,11 @@ jobs:
         run: swiftlint lint --strict
 
       - name: Unit tests (CriaKit)
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.plan.outputs.kit == 'true' }}
         working-directory: ios-native/CriaKit
-        run: swift test
+        env:
+          FILTER: ${{ needs.plan.outputs.kit_filter }}
+        run: swift test ${FILTER:+--filter "$FILTER"}
 
       # On whichever iPhone simulator this runner image has, so a new Xcode does not break the name.
       - name: Build the iOS app and run its tests
