@@ -138,7 +138,8 @@ project and `CriaKit` as iOS; the `CriaMac` target compiles `CriaMac/` plus the 
   - **Tests:** a push to `dev` or a pull request (not a draft) runs `test` (SwiftLint, CriaKit tests, iOS app tests, Mac build). It
     skips what the change cannot affect, comparing with the last push whose run was green, so a green run means
     everything up to that commit is tested. A pull request tests only what `scripts/ci-select.sh` picks, and anything
-    it does not recognise runs everything. A push to `main` runs everything.
+    it does not recognise runs everything. A push to `main` runs everything. The test job boots the
+    simulator first so it overlaps the compiling, and builds the Mac app for arm64 only.
   - **Nightly:** at 00:00 UTC, or by hand (`gh workflow run ci.yml --ref dev -f nightly=true`) and never from anything
     else. `plan` checks that `dev` has passed, `build` makes the real thing (unsigned `.ipa`; signed, packaged,
     launch-checked `Cria (Nightly)` DMG and zip, signed for Sparkle), and `publish-nightly` writes the rolling `nightly`
