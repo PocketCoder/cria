@@ -11,6 +11,15 @@ session needs before touching code.
 The earlier Tauri 2 + React app (desktop, and a deprecated iOS build) is archived on the `archive/tauri` branch, with
 its own AGENTS.md. It is not built, tested or released, and `main` and `dev` hold only the Swift apps.
 
+## Pull requests and CI
+
+Actions minutes are limited, so don't spend them on unfinished work.
+
+- Open PRs as drafts. Test locally, get the PR reviewed, then mark it ready. CI skips drafts.
+- If CI fails, read the log before retrying.
+- After 2 CI tries per task, stop and tell the user what broke.
+- Never delete, skip or weaken a test, and never push with `--no-verify`.
+
 ## Commands
 
 ```sh
@@ -18,11 +27,15 @@ cd ios-native/CriaApp && xcodegen generate     # regenerate CriaApp.xcodeproj fr
 cd ios-native/CriaKit && swift test            # CriaKit unit tests
 cd ios-native && swiftlint lint --strict       # what CI runs
 scripts/bump.sh <patch|minor|major|X.Y.Z>      # bump VERSION
+git config core.hooksPath .githooks            # once per clone: turns on the pre-push checks
 scripts/screenshots.sh <ios|mac>               # marketing screenshots, into screenshots/ (needs a Mac)
 ```
 
 App builds need Xcode on a Mac (see `ios-native/README.md`). **Always** run `swift test` and `swiftlint lint --strict`
 before declaring a change done where you can; macOS CI is the gate for the app targets.
+
+The pre-push hook (`.githooks/pre-push`) runs lint, type checks and tests for what a push changes. Off a Mac it can only
+lint (if SwiftLint is installed) and says what it did not run.
 
 ## Current state
 
@@ -122,7 +135,7 @@ project and `CriaKit` as iOS; the `CriaMac` target compiles `CriaMac/` plus the 
   (a `Binding(get:set:)` in `MacSettingsView` did it once).
 - **CI layout:** [ci.yml](.github/workflows/ci.yml) does tests, nightlies and releases. GitHub often has no Mac free, so
   each run has at most one Mac job; keep it that way. `plan` (Linux) decides what to do and what changed.
-  - **Tests:** a push to `dev` or a pull request runs `test` (SwiftLint, CriaKit tests, iOS app tests, Mac build). It
+  - **Tests:** a push to `dev` or a pull request (not a draft) runs `test` (SwiftLint, CriaKit tests, iOS app tests, Mac build). It
     skips what the change cannot affect, comparing with the last push whose run was green, so a green run means
     everything up to that commit is tested. `main` has no run.
   - **Nightly:** at 00:00 UTC, or by hand (`gh workflow run ci.yml --ref dev -f nightly=true`) and never from anything

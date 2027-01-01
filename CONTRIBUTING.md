@@ -17,7 +17,13 @@ macOS version, and your Vikunja version. Remove server addresses, tokens, and pr
    (cd ios-native && swiftlint lint --strict)
    ```
 
-5. Open a pull request into `dev`. Start its title with `feat:`, `fix:`, or `docs:`, which sorts it in the release notes.
+   Turn on the pre-push hook, which runs the checks for what you changed:
+
+   ```sh
+   git config core.hooksPath .githooks
+   ```
+
+5. Open a draft pull request into `dev`, and mark it ready once it has been tested and reviewed. CI skips drafts. Start its title with `feat:`, `fix:`, or `docs:`, which sorts it in the release notes.
 
 Building the apps is covered in the [README](README.md#building).
 

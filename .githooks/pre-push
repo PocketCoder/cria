@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Lint, type checks and tests for what a push changes. Turn on once per clone:
+#   git config core.hooksPath .githooks
+# The Swift compiler is the type check. The paths follow the "Work out what changed" step of .github/workflows/ci.yml.
+# Only a Mac can build CriaKit and the apps; elsewhere those are reported as not run, and CI has to cover them.
+# macOS bash is 3.2, so no bash 4 features.
+set -euo pipefail
+
+refs="$(cat)"
+# Git sets GIT_DIR and friends for hooks, which confuses the package resolver.
+unset $(git rev-parse --local-env-vars)
+cd "$(git rev-parse --show-toplevel)"
+
+lint=false kit=false ios=false mac=false
+touched() { ! git diff --quiet "$base" "$local_sha" -- "$@" ':!*.md'; }
+app=ios-native/CriaApp
+
+while read -r _ local_sha _ remote_sha; do
+  # Nothing to check when a ref is being deleted.
+  if [ -z "$local_sha" ] || [[ "$local_sha" =~ ^0+$ ]]; then continue; fi
+  # Compare with what the remote has; for a new branch, with where it left dev; failing both, with nothing.
+  if [[ ! "$remote_sha" =~ ^0+$ ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    base="$remote_sha"
+  else
+    base="$(git merge-base "$local_sha" origin/dev 2>/dev/null || git hash-object -t tree /dev/null)"
+  fi
+  if touched ios-native; then lint=true; fi
+  if touched ios-native/CriaKit; then kit=true; fi
+  if touched ios-native ":!$app/CriaMac"; then ios=true; fi
+  if touched ios-native/CriaKit $app/CriaMac $app/CriaApp $app/CriaWidgets $app/project.yml; then mac=true; fi
+done <<< "$refs"
+
+if [ "$lint" = false ]; then echo "pre-push: no code changes, nothing to check."; exit 0; fi
+
+on_mac=false
+if [ "$(uname)" = Darwin ]; then on_mac=true; fi
+
+# On a Mac every tool is required. Elsewhere a missing one is reported, not fatal.
+have() {
+  if command -v "$1" >/dev/null; then return 0; fi
+  if [ "$on_mac" = true ]; then echo "pre-push: $1 is not installed." >&2; exit 1; fi
+  echo "pre-push: NOT RUN, no $1: $2" >&2
+  return 1
+}
+
+if have swiftlint "lint"; then (cd ios-native && swiftlint lint --strict); fi
+
+if [ "$on_mac" = false ]; then
+  echo "pre-push: NOT RUN, not a Mac: type checks and tests. CI has to cover them." >&2
+  exit 0
+fi
+
+if [ "$kit" = true ]; then have swift "CriaKit tests"; (cd ios-native/CriaKit && swift test); fi
+
+if [ "$ios" = true ] || [ "$mac" = true ]; then
+  have xcodegen "app builds"
+  have xcodebuild "app builds"
+  (cd $app && xcodegen generate)
+fi
+
+if [ "$ios" = true ]; then
+  device="$(xcrun simctl list devices available \
+    | awk '/^-- /{ios = /^-- iOS/} ios && /^ +iPhone/' \
+    | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | tail -n 1 || true)"
+  if [ -z "$device" ]; then echo "pre-push: no iPhone simulator available." >&2; exit 1; fi
+  (cd $app && xcodebuild test -quiet -project CriaApp.xcodeproj -scheme CriaApp \
+    -destination "id=$device" CODE_SIGNING_ALLOWED=NO)
+fi
+
+if [ "$mac" = true ]; then
+  (cd $app && xcodebuild build -quiet -project CriaApp.xcodeproj -scheme CriaMac \
+    -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO)
+fi

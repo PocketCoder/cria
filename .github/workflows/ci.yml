@@ -2,7 +2,7 @@ name: CI
 
 # Tests, nightlies and releases. GitHub often has no Mac free, so every run needs at most ONE Mac job:
 #
-#   push to dev, pull request   plan -> test
+#   push to dev, pull request   plan -> test   (a draft pull request runs nothing until it is marked ready)
 #   00:00 UTC, or by hand       plan -> build -> publish-nightly   (always from dev; nothing else may start one)
 #   tag v*                      plan -> build -> publish-release
 #
@@ -17,6 +17,8 @@ on:
     tags: ['v*']
   pull_request:
     branches: [dev]
+    # ready_for_review is not among the defaults, and without it a draft marked ready would not be tested.
+    types: [opened, synchronize, reopened, ready_for_review]
   # GitHub reads the schedule from main. The jobs build dev.
   schedule:
     - cron: '0 0 * * *'
@@ -46,6 +48,8 @@ concurrency:
 jobs:
   plan:
     name: Plan
+    # The other jobs need this one, so skipping it skips them all.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # Long enough to wait for tests that are still running or being retried.
     timeout-minutes: 120
