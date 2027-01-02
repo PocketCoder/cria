@@ -147,19 +147,6 @@ jobs:
         with:
           swiftlint: 'true'
 
-      # On whichever iPhone simulator this runner image has, so a new Xcode does not break the name. Booted here, not by
-      # xcodebuild after the build, so that the minutes it takes overlap with the compiling. boot returns at once.
-      - name: Boot the iPhone simulator
-        if: needs.plan.outputs.ios == 'true'
-        run: |
-          set -euo pipefail
-          DEVICE="$(xcrun simctl list devices available -j \
-            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid // empty')"
-          [ -n "$DEVICE" ] || { echo "No iPhone simulator available" >&2; exit 1; }
-          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
-          # Only a head start: xcodebuild boots it itself if this did not.
-          xcrun simctl boot "$DEVICE" || true
-
       # The checks do not depend on each other, so one failing does not hide the rest.
       - name: Lint
         working-directory: ios-native
@@ -172,10 +159,15 @@ jobs:
           FILTER: ${{ needs.plan.outputs.kit_filter }}
         run: swift test ${FILTER:+--filter "$FILTER"}
 
+      # On whichever iPhone simulator this runner image has, so a new Xcode does not break the name.
       - name: Build the iOS app and run its tests
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.plan.outputs.ios == 'true' }}
         working-directory: ios-native/CriaApp
         run: |
+          set -euo pipefail
+          DEVICE="$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid // empty')"
+          [ -n "$DEVICE" ] || { echo "No iPhone simulator available" >&2; exit 1; }
           xcodebuild test \
             -project CriaApp.xcodeproj \
             -scheme CriaApp \
